@@ -1,0 +1,30 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# Local data, caches and outputs never belong in the repo
+.spa/
+output/
+*.duckdb
+*.duckdb.wal
+*.duckdb.tmp/
+*.pkl
+*.parquet
+ground_truth.json
+
+# Secrets and machine-specific settings
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+.idea/
+.vscode/
+.DS_Store

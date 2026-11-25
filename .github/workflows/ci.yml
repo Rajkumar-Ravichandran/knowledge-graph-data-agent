@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Point SPA_HOME outside the checkout
+        run: echo "SPA_HOME=$RUNNER_TEMP/spa" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e '.[dev,stats,mcp,graph]'
+
+      - name: Lint
+        run: |
+          python -m ruff check .
+          python -m ruff format --check .
+
+      - name: Publish gate
+        run: python scripts/verify_publish_ready.py
+
+      - name: Leak scan
+        run: python scripts/scan_sensitive.py
+
+      - name: Tests
+        run: python -m pytest -q
+
+      - name: Validate knowledge graph
+        run: python -m spa.cli kg validate --strict
+
+      - name: Generate demo data
+        run: python -m spa.cli data generate
+
+      - name: Eval (gold mode)
+        run: python -m eval.run_eval --mode gold
+
+      - name: Eval agent harness
+        run: python -m spa.cli eval-agent
+
+      - name: Plugin bundle parity
+        run: python scripts/check_plugin_parity.py --strict
+
+      - name: Upload scorecard
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-scorecard-py${{ matrix.python-version }}
+          path: ${{ env.SPA_HOME }}/output/eval/
+          if-no-files-found: ignore

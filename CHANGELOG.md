@@ -1,0 +1,113 @@
+# Changelog
+
+All notable changes to this project are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/).
+
+## Unreleased
+
+### Added
+
+- `docs/PUBLISH.md`, `scripts/verify_publish_ready.py`, and `make publish-check` for the
+  pre-push gate.
+- `.claude/settings.json` so Claude Code loads repo hooks without the plugin bundle.
+- `docs/MAINTAINER_SCOPE.md` for optional planned-work references in parity checks.
+
+### Changed
+
+- Reporting weeks are **Sunday through Saturday** (`spa.periods`, KG `operating-calendar`).
+- CI runs `eval-agent`, plugin parity, and installs `.[dev,stats,mcp,graph]`.
+- Maintainer planning files removed from the tree (archived outside the repo before publish).
+
+### Security
+
+- Hardened KG freshness probes, SQL guard, Slack approval, Neo4j Cypher planning, VOC index
+  format, and archive writes (see project tests under `tests/test_*security*` patterns).
+
+## 0.1.0
+
+First public release of the template, with the fictional Acme Support domain.
+
+### Knowledge graph
+
+- Typed markdown nodes, one per file, with the type set by directory: metric, table,
+  segment, dimension, dimension-value, sql-pattern, lexicon, entity, vendor,
+  business-context, analysis-pattern, analytical, data-incident, finding, reference.
+- 122 Acme Support nodes: 6 metrics, 4 tables, 5 segments, 6 dimensions, 10 SQL patterns,
+  lexicon with acronym collisions, 34 dimension values, business context, vendors, six
+  domains, methodology, findings, data incidents, a contact-driver taxonomy and friction
+  points. `TARGETS.md` with monthly targets and intention-to-target bands; `SOURCES.md`.
+- `SCHEMA.md` and a validator (`spa kg validate`, `--strict`, `--fail-stale`, `--files`):
+  required fields, enums, id rules, cross-references, canonical headings, and every SQL
+  pattern checked by the guard and the query contract. Generated `INDEX.md` (`spa kg index`).
+- A `_template.md` for every node folder and templates in `_templates/`.
+
+### Query path
+
+- Deterministic resolver gate (`spa kg resolve`): metrics, segments, dimensions, filters,
+  windows, grain, tiers 1 to 4, tables and join keys, mandatory filters, overlapping data
+  incidents and prior findings, and clarifying questions instead of guesses.
+- Read-only SQL guard on the sqlglot syntax tree: one `SELECT`, no write nodes, no file, URL
+  or settings functions, no locking reads.
+- Query contract driven by table nodes: documented tables only, mandatory filters as
+  top-level `AND` conditions per scope and join kind, column checks with spelling hints, and
+  known-literal warnings.
+- Metric SQL builder from node definitions (`spa metric`), with segments, dimensions,
+  filters, grains and join paths.
+- Result cache outside the repository, keyed by normalised SQL and the data's identity
+  (`spa cache clear`); retries for transient errors; optional JSONL or OpenTelemetry tracing.
+- Backends: DuckDB (read-only, external access off, timeout) and stubs for Databricks,
+  Snowflake, BigQuery and Postgres, configured in `config/warehouse.yaml` with `${ENV}`
+  placeholders; `register_backend` for your own adapter.
+- Schema drift against the warehouse (`spa kg drift`) and table drafts from live metadata
+  (`spa kg draft-table`).
+
+### Analysis and quality
+
+- Root cause analysis (`spa rca`): significance test, data-incident and volume checks,
+  exact rate/mix decomposition per reachable dimension, joint drill-down, and an evidence file
+  for the judge (`--out`).
+- Statistics (significance, confidence intervals, change detection, forecasting) and causal
+  estimators (difference in differences, event study, staggered DiD, propensity score
+  matching, IV/2SLS, double machine learning, sensitivity). Every causal estimator refuses
+  to run without a confirmed Modeling Brief.
+- Data-quality checks, forward-window helpers, and a business review against targets with
+  intention-to-target bands.
+- Voice of customer: synthetic transcripts, TF-IDF search (optional embeddings), trending
+  and friction-point monitoring.
+- Deterministic L1 judge (`spa judge`): required sections, SIGNAL lines, valid ranges,
+  grounding against evidence, locked computed sections, and checked `## Notes`.
+
+### Curation
+
+- Staged drafts in `knowledge_graph/_staged/` with a `staging:` block, reviewed with
+  `spa kg review` (list, diff, approve, reject, reindex). Approval validates the draft,
+  refuses `TODO` placeholders and regenerates `INDEX.md` and `KG_PENDING_COMMITS.md`.
+- `spa new-domain` scaffolds a subject area under `knowledge_graph/domains/`.
+- Repository crawler that stages table and SQL-pattern drafts from SQL models, with a
+  manifest for incremental runs.
+- Freshness, frontmatter audit and fix, index count and node enrichment scripts.
+
+### Agent layer and packaging
+
+- `AGENTS.md` routing core with tiers, skills and policies; `CLAUDE.md` pointer.
+- 24 skills, `analyst` and `specialist` subagents, 5 slash commands.
+- Hooks: mutating-SQL guard for shell commands, and a session-start hook that creates a
+  scratch directory and injects the routing core.
+- Cursor rules: routing core, warehouse access, document workflow.
+- Claude Code plugin bundle built deterministically into `plugin/`, with a manifest of
+  hashes, a parity check against the sources, and a launcher that manages its own virtual
+  environment.
+- MCP server over the graph with a markdown backend and an optional Neo4j backend, plus
+  migration, validation and diagnosis scripts; graph export and an offline HTML view.
+- Approval-gated Slack bridge and a label-gated pull request review sweep.
+
+### Evals, tooling and docs
+
+- Golden SQL, trap and RCA prompts (`spa eval`), and resolver, SQL result match and RCA
+  suites for a live agent function (`spa eval-agent`), with a no-model baseline.
+- Leak scanner with generic rules and a private denylist kept outside the repository
+  (`spa scan`).
+- `spa doctor`, `scripts/setup.sh`, git hooks, pre-commit configuration, CI workflow.
+- Guides: onboarding (markdown and HTML), cheatsheet, architecture, authoring, extending,
+  warehouse setup, troubleshooting, security, roadmap, style guide.

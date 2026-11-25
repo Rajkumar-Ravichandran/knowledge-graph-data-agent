@@ -1,0 +1,421 @@
+"""Crawler: classification, extraction, fetching (local + mocked GitHub), manifest, drafts, CLI."""
+
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import json
+
+import pytest
+import yaml
+from test_tools_kgfixture import load_script, make_kg
+
+from spa.crawler import Manifest, run_crawl
+from spa.crawler.classify import Category, classify
+from spa.crawler.extract import (
+    extract,
+    extract_config,
+    extract_doc,
+    extract_sql,
+    sql_strings_in_code,
+)
+from spa.crawler.fetcher import FetchError, GitHubClient, fetch, parse_github, source_key, wanted
+from spa.kg.loader import parse_markdown
+
+DAY = dt.date(2026, 1, 10)
+PIPELINE_SQL = """
+-- daily rollup
+WITH recent AS (SELECT * FROM ops.orders o WHERE o.order_date >= '2025-01-01')
+INSERT INTO mart.daily_orders
+SELECT r.region, COUNT(*) AS n_orders, SUM(r.amount) AS revenue
+FROM recent r JOIN ops.customers cu ON r.customer_id = cu.customer_id
+WHERE cu.is_test = FALSE AND r.status <> 'void'
+GROUP BY r.region;
+"""
+
+
+# ---------------------------------------------------------------- classify
+
+
+@pytest.mark.parametrize(
+    ("path", "content", "expected"),
+    [
+        ("etl/a.sql", "", Category.SQL),
+        ("etl/job.py", 'Q = """SELECT a FROM t"""', Category.PYTHON_SQL),
+        ("etl/util.py", "def f(): return 1", Category.SKIP),
+        ("conf/job.yaml", "", Category.CONFIG),
+        ("README.md", "", Category.DOC),
+        ("poetry.lock", "", Category.SKIP),
+        (".env", "", Category.SKIP),
+        ("img/logo.png", "", Category.SKIP),
+    ],
+)
+def test_classify(path, content, expected):
+    assert classify(path, content) == expected
+
+
+# ---------------------------------------------------------------- extract
+
+
+def test_extract_sql_lineage_columns_filters():
+    f = extract_sql(PIPELINE_SQL)
+    assert f.target_tables == ["mart.daily_orders"]
+    assert set(f.source_tables) == {"ops.orders", "ops.customers"}
+    assert "recent" in f.ctes and "recent" not in f.source_tables
+    assert "order_date" in f.columns["ops.orders"]
+    assert {"customer_id", "is_test"} <= set(f.columns["ops.customers"])
+    assert ("n_orders", "COUNT(*)") in f.aggregates
+    assert any("is_test = FALSE" in c for c in f.filters)
+    assert any(t == "ops.customers" and "customer_id" in cond for t, cond in f.joins)
+    assert f.parse_errors == 0
+
+
+def test_extract_sql_single_table_attributes_bare_columns():
+    f = extract_sql(
+        "SELECT channel, COUNT(*) AS n FROM tickets WHERE is_test = FALSE GROUP BY channel"
+    )
+    assert f.source_tables == ["tickets"]
+    assert set(f.columns["tickets"]) == {"channel", "is_test"}
+
+
+def test_extract_sql_regex_fallback_on_garbage():
+    f = extract_sql("SELECT FROM WHERE ((( FROM raw.events JOIN raw.users")
+    assert f.parse_errors >= 1
+    assert {"raw.events", "raw.users"} <= set(f.source_tables)
+
+
+def test_extract_sql_multiple_statements_and_comments():
+    f = extract_sql("-- only a comment;\nSELECT a FROM x.one; SELECT b FROM x.two;")
+    assert f.source_tables == ["x.one", "x.two"]
+    assert len(f.statements) == 2
+
+
+def test_sql_strings_in_code_replaces_fstring_fields():
+    code = (
+        'q = f"""SELECT o.id FROM ops.orders o WHERE o.status = \'{status}\'"""\nx = """not sql"""'
+    )
+    (sql,) = sql_strings_in_code(code)
+    assert "{status}" not in sql
+    assert extract_sql(sql).source_tables == ["ops.orders"]
+
+
+def test_extract_config_rules_and_table_refs():
+    text = "source: ops.orders\nfile: data.csv\nhost: api.example.com\nmin_volume: 30\nfilters:\n  exclude_test: true\n"
+    f = extract_config(text, "job.yml")
+    assert f.format == "yaml"
+    assert f.table_refs == ["ops.orders"]
+    assert {"key": "min_volume", "value": 30} in f.rules
+    assert {"key": "filters.exclude_test", "value": True} in f.rules
+    assert extract_config('{"target": 0.8}', "x.json").rules == [{"key": "target", "value": 0.8}]
+    assert extract_config("[s]\nlimit = 5\n", "x.toml").rules == [{"key": "s.limit", "value": 5}]
+    assert extract_config("[s]\ncutoff = 7\n", "x.ini").rules == [{"key": "s.cutoff", "value": "7"}]
+    assert extract_config("a: [unclosed", "bad.yaml").error
+
+
+def test_extract_doc_headings_refs_and_sql_blocks():
+    text = "# Orders\n\nBuilds `mart.daily_orders` from `ops.orders`.\n\n## SQL\n\n```sql\nSELECT 1 AS x FROM ops.orders\n```\n"
+    facts, blocks = extract_doc(text)
+    assert facts.title == "Orders"
+    assert facts.headings == [(1, "Orders"), (2, "SQL")]
+    assert facts.table_refs == ["mart.daily_orders", "ops.orders"]
+    assert facts.summary.startswith("Builds")
+    assert blocks == ["SELECT 1 AS x FROM ops.orders"]
+    assert extract("d.md", text, Category.DOC).sql.source_tables == ["ops.orders"]
+
+
+# ---------------------------------------------------------------- fetch
+
+
+def test_parse_github_and_source_key(tmp_path):
+    assert parse_github("acme/pipelines") == ("acme", "pipelines")
+    assert parse_github("https://github.com/acme/pipelines.git") == ("acme", "pipelines")
+    assert parse_github(str(tmp_path)) is None
+    assert source_key("acme/pipelines") == "github:acme/pipelines"
+
+
+def test_wanted_filters_dirs_subpath_and_types():
+    assert not wanted("node_modules/x/a.sql")
+    assert wanted("sql/a.sql", subpath="sql")
+    assert not wanted("other/a.sql", subpath="sql")
+    assert wanted("a.SQL", include=["sql"]) and not wanted("a.md", include=[".sql"])
+
+
+def test_fetch_local_skips_binary_and_unchanged(tmp_path):
+    (tmp_path / "a.sql").write_text("SELECT 1 FROM t")
+    (tmp_path / "b.bin").write_bytes(b"\x00\x01binary")
+    (tmp_path / ".git").mkdir()
+    (tmp_path / ".git" / "config").write_text("x")
+    first = fetch(str(tmp_path))
+    paths = {f.path: f for f in first.files}
+    assert set(paths) == {"a.sql"}
+    sha = hashlib.sha256(b"SELECT 1 FROM t").hexdigest()
+    assert paths["a.sql"].sha == sha
+    second = fetch(str(tmp_path), known={"a.sql": sha})
+    assert second.skipped_unchanged == 1 and second.files[0].content is None
+
+
+class FakeResponse:
+    def __init__(self, status, payload=None, content=b"", text=""):
+        self.status_code, self._payload, self.content, self.text = status, payload, content, text
+
+    def json(self):
+        return self._payload
+
+
+class FakeSession:
+    def __init__(self, routes):
+        self.routes, self.seen = routes, []
+
+    def get(self, url, headers=None, timeout=None):
+        self.seen.append((url, headers))
+        for key, resp in self.routes.items():
+            if key in url:
+                return resp.pop(0) if isinstance(resp, list) else resp
+        return FakeResponse(404)
+
+
+def _github_routes():
+    tree = {
+        "tree": [
+            {"path": "sql/a.sql", "type": "blob", "sha": "s1", "size": 20},
+            {"path": "sql/b.sql", "type": "blob", "sha": "s2", "size": 20},
+            {"path": "docs", "type": "tree", "sha": "d"},
+        ]
+    }
+    return {
+        "/repos/acme/pipes/git/trees/main": FakeResponse(200, tree),
+        "/repos/acme/pipes": FakeResponse(200, {"default_branch": "main"}),
+        "/main/sql/a.sql": FakeResponse(200, content=b"SELECT x FROM ops.a"),
+        "/main/sql/b.sql": FakeResponse(200, content=b"SELECT y FROM ops.b"),
+    }
+
+
+def test_fetch_github_uses_tree_shas_for_incremental():
+    session = FakeSession(_github_routes())
+    client = GitHubClient(session=session, token="t0k", sleep=lambda s: None)
+    res = fetch("acme/pipes", known={"sql/a.sql": "s1"}, client=client)
+    assert res.ref == "main" and res.skipped_unchanged == 1
+    fetched = [f for f in res.files if f.content is not None]
+    assert [f.path for f in fetched] == ["sql/b.sql"]
+    assert not any("a.sql" in url and "raw" in url for url, _ in session.seen)
+    assert session.seen[0][1]["Authorization"] == "Bearer t0k"
+
+
+def test_github_client_retries_5xx_and_reports_rate_limit():
+    routes = {"/repos/acme/x": [FakeResponse(502), FakeResponse(200, {"default_branch": "dev"})]}
+    client = GitHubClient(session=FakeSession(routes), token="", sleep=lambda s: None)
+    assert client.default_branch("acme", "x") == "dev" and client.calls == 2
+    limited = GitHubClient(
+        session=FakeSession({"/repos": FakeResponse(403, text="API rate limit exceeded")}),
+        token="",
+        sleep=lambda s: None,
+    )
+    with pytest.raises(FetchError, match="rate limit"):
+        limited.default_branch("acme", "x")
+    with pytest.raises(FetchError, match="not found"):
+        GitHubClient(session=FakeSession({}), token="").default_branch("acme", "private")
+
+
+def test_truncated_tree_is_an_error():
+    routes = {"/git/trees/": FakeResponse(200, {"truncated": True, "tree": []})}
+    with pytest.raises(FetchError, match="truncated"):
+        GitHubClient(session=FakeSession(routes), token="").tree("acme", "big", "main")
+
+
+# ---------------------------------------------------------------- end to end
+
+
+@pytest.fixture()
+def repo(tmp_path):
+    src = tmp_path / "src"
+    (src / "etl").mkdir(parents=True)
+    (src / "etl" / "daily.sql").write_text(PIPELINE_SQL)
+    (src / "etl" / "report.sql").write_text(
+        "SELECT t.channel, AVG(t.handle_seconds) AS aht, t.priority FROM tickets t "
+        "WHERE t.is_test = FALSE GROUP BY t.channel, t.priority"
+    )
+    (src / "etl" / "conf.yaml").write_text("source: ops.orders\nlookback_days: 28\n")
+    (src / "README.md").write_text("# Pipelines\n\nWrites `mart.daily_orders`.\n")
+    return src
+
+
+def test_run_crawl_stages_drafts_and_records_manifest(tmp_path, repo):
+    kg = make_kg(tmp_path / "kg")
+    manifest = tmp_path / "m.json"
+    report = run_crawl(str(repo), kg_root=kg, manifest_path=manifest, today=DAY)
+    by_id = {a.node_id: a for a in report.artifacts}
+    assert {"orders", "customers", "daily_orders"} <= set(by_id)
+    assert by_id["tickets"].change_type == "update"  # known table, new columns
+    assert by_id["report"].node_type == "sql-pattern"  # aggregates over known tables only
+    meta, body = parse_markdown((kg / by_id["orders"].draft_path).read_text())
+    assert meta["staging"]["change_type"] == "new"
+    assert meta["staging"]["target_node"] == "core/tables/orders.md"
+    assert meta["date_column"] == "order_date"
+    assert "Read by `etl/daily.sql`" in body and "Mentioned in `etl/conf.yaml`" in body
+    upd, _ = parse_markdown((kg / by_id["tickets"].draft_path).read_text())
+    assert {"handle_seconds", "priority"} <= set(upd["columns"])
+    assert upd["columns"]["ticket_id"] == "Primary key."  # live content preserved
+    assert not (kg / "core" / "tables" / "orders.md").exists()  # never writes live nodes
+
+    m = Manifest.load(manifest)
+    assert len(m.crawls) == 1 and m.crawls[0].stats["by_category"]["sql"] == 2
+    assert set(m.files[str(repo.resolve())]) == {
+        "etl/daily.sql",
+        "etl/report.sql",
+        "etl/conf.yaml",
+        "README.md",
+    }
+
+
+def test_staged_drafts_pass_core_review_checks(tmp_path, repo):
+    from spa.kg import review
+
+    kg = make_kg(tmp_path / "kg")
+    run_crawl(str(repo), kg_root=kg, manifest_path=tmp_path / "m.json", today=DAY)
+    for draft in review.list_drafts(kg):
+        problems = [p.message for p in review.check_draft(draft, kg)]
+        assert not [p for p in problems if "staging" in p or "target_node" in p], (
+            draft.id,
+            problems,
+        )
+
+
+def test_incremental_recrawl_and_force(tmp_path, repo):
+    kg = make_kg(tmp_path / "kg")
+    manifest = tmp_path / "m.json"
+    run_crawl(str(repo), kg_root=kg, manifest_path=manifest, today=DAY)
+    again = run_crawl(str(repo), kg_root=kg, manifest_path=manifest, today=DAY)
+    assert again.record.stats["fetched"] == 0 and again.record.stats["unchanged"] == 4
+    assert again.artifacts == []
+    assert again.record.crawl_id.endswith("-002")
+    (repo / "etl" / "daily.sql").write_text(
+        PIPELINE_SQL.replace("r.amount", "r.amount, o2.extra_col")
+    )
+    changed = run_crawl(str(repo), kg_root=kg, manifest_path=manifest, today=DAY)
+    assert changed.record.stats["fetched"] == 1
+    forced = run_crawl(str(repo), kg_root=kg, manifest_path=manifest, force=True, today=DAY)
+    assert forced.record.stats["fetched"] == 4
+
+
+def test_recrawl_merges_new_columns_into_existing_draft(tmp_path, repo):
+    kg = make_kg(tmp_path / "kg")
+    manifest = tmp_path / "m.json"
+    run_crawl(str(repo), kg_root=kg, manifest_path=manifest, today=DAY)
+    draft = kg / "_staged" / "tables" / "orders.md"
+    edited = draft.read_text().replace(
+        "order_date: 'TODO: describe'", "order_date: Order date (reviewed)."
+    )
+    draft.write_text(edited)
+    (repo / "etl" / "more.sql").write_text("SELECT o.discount FROM ops.orders o")
+    run_crawl(str(repo), kg_root=kg, manifest_path=manifest, today=DAY)
+    meta, _ = parse_markdown(draft.read_text())
+    assert meta["columns"]["order_date"] == "Order date (reviewed)."  # reviewer edit kept
+    assert "discount" in meta["columns"]
+
+
+def test_dry_run_writes_nothing(tmp_path, repo):
+    kg = make_kg(tmp_path / "kg")
+    manifest = tmp_path / "m.json"
+    report = run_crawl(str(repo), kg_root=kg, manifest_path=manifest, dry_run=True, today=DAY)
+    assert report.facts and report.artifacts == []
+    assert not manifest.exists()
+    assert not list((kg / "_staged").rglob("*.md"))
+
+
+def test_manifest_status_refresh(tmp_path, repo):
+    kg = make_kg(tmp_path / "kg")
+    manifest_path = tmp_path / "m.json"
+    run_crawl(str(repo), kg_root=kg, manifest_path=manifest_path, today=DAY)
+    m = Manifest.load(manifest_path)
+    arts = {a.node_id: a for a in m.crawls[0].artifacts}
+    (kg / arts["orders"].draft_path).rename(kg / "core" / "tables" / "orders.md")  # "promoted"
+    (kg / arts["customers"].draft_path).rename(kg / "_staged" / "_rejected" / "customers.md")
+    (kg / arts["daily_orders"].draft_path).unlink()
+    assert m.refresh_status(kg) == 3
+    assert arts["orders"].status == "promoted"
+    assert arts["customers"].status == "rejected"
+    assert arts["daily_orders"].status == "removed"
+    row = m.summary()[0]
+    assert row["promoted"] == 1 and row["rejected"] == 1
+    m.save(manifest_path)
+    assert Manifest.load(manifest_path).crawls[0].artifacts[0].status in {
+        "promoted",
+        "rejected",
+        "removed",
+        "staged",
+    }
+
+
+def test_manifest_default_path_from_env(monkeypatch, tmp_path):
+    from spa.crawler.manifest import default_manifest_path
+
+    monkeypatch.setenv("SPA_CRAWL_MANIFEST", str(tmp_path / "x.json"))
+    assert default_manifest_path() == tmp_path / "x.json"
+    monkeypatch.delenv("SPA_CRAWL_MANIFEST")
+    monkeypatch.setenv("SPA_HOME", str(tmp_path / "home"))
+    assert default_manifest_path() == tmp_path / "home" / "crawl" / "crawl_manifest.json"
+
+
+def test_github_crawl_end_to_end_with_mock(tmp_path):
+    kg = make_kg(tmp_path / "kg")
+    client = GitHubClient(session=FakeSession(_github_routes()), token="", sleep=lambda s: None)
+    report = run_crawl(
+        "acme/pipes", kg_root=kg, manifest_path=tmp_path / "m.json", client=client, today=DAY
+    )
+    assert report.record.source == "github:acme/pipes" and report.record.ref == "main"
+    assert {a.node_id for a in report.artifacts} == {"a", "b"}
+    assert report.record.stats["api_calls"] >= 3
+
+
+# ---------------------------------------------------------------- CLI
+
+
+def test_cli_crawl_list_show(tmp_path, repo, capsys):
+    cli = load_script("crawl_github")
+    kg = make_kg(tmp_path / "kg")
+    base = ["--manifest", str(tmp_path / "m.json"), "--kg-root", str(kg)]
+    assert cli.main(base + ["crawl", str(repo), "--dry-run"]) == 0
+    assert "(dry run)" in capsys.readouterr().out
+    assert cli.main(base + ["crawl", str(repo)]) == 0
+    out = capsys.readouterr().out
+    assert "staged new" in out and "spa kg review" in out
+    assert cli.main(base + ["list"]) == 0
+    listing = capsys.readouterr().out
+    crawl_id = listing.splitlines()[1].split()[0]
+    assert cli.main(base + ["show", crawl_id]) == 0
+    assert json.loads(capsys.readouterr().out)["crawl_id"] == crawl_id
+    assert cli.main(base + ["show", "crawl-nope"]) == 1
+
+
+def test_cli_reports_fetch_errors(tmp_path, capsys):
+    cli = load_script("crawl_github")
+    assert (
+        cli.main(["--manifest", str(tmp_path / "m.json"), "crawl", str(tmp_path / "missing" / "x")])
+        == 2
+    )
+
+
+def test_generated_yaml_is_plain(tmp_path, repo):
+    kg = make_kg(tmp_path / "kg")
+    run_crawl(str(repo), kg_root=kg, manifest_path=tmp_path / "m.json", today=DAY)
+    text = (kg / "_staged" / "tables" / "orders.md").read_text()
+    assert "last_verified: 2026-01-10" in text
+    assert yaml.safe_load(text.split("---")[1])["alias"]
+
+
+def test_split_statements_ignores_quotes_and_semicolons_in_comments():
+    from spa.crawler.extract import extract_sql, split_statements
+
+    sql = (
+        "-- don't count test rows; they skew AHT\n"
+        "SELECT a FROM t1;\n"
+        "/* it's the second; query */ SELECT b FROM t2 WHERE s = 'x;y';\n"
+        "SELECT c FROM t3"
+    )
+    parts = split_statements(sql)
+    assert len(parts) == 3
+    assert parts[1].endswith("WHERE s = 'x;y'") and parts[2] == "SELECT c FROM t3"
+    assert {"t1", "t2", "t3"} <= set(extract_sql(sql).source_tables)
+    # One apostrophe in a comment used to open a "string" that swallowed the rest of the file.
+    lone = "-- don't count test rows\nSELECT a FROM t1;\nSELECT b FROM t2"
+    assert split_statements(lone)[1:] == ["SELECT b FROM t2"]

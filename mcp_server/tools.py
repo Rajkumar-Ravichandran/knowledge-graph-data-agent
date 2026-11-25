@@ -1,0 +1,147 @@
+"""Tool definitions and dispatch, independent of the MCP SDK so they can be tested directly."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from mcp_server.kgstore import DIR_TO_TYPE, BaseStore
+from mcp_server.staging import StagingError, stage_draft
+
+NODE_TYPES = sorted(set(DIR_TO_TYPE.values()))
+
+
+def _schema(properties: dict[str, Any], required: list[str] | None = None) -> dict[str, Any]:
+    return {
+        "type": "object",
+        "properties": properties,
+        "required": required or [],
+        "additionalProperties": False,
+    }
+
+
+TOOL_SPECS: list[dict[str, Any]] = [
+    {
+        "name": "kg_search",
+        "description": "Search knowledge graph nodes by id, title, alias and body text. "
+        "Use this first when you do not know the exact node id.",
+        "inputSchema": _schema(
+            {
+                "query": {"type": "string"},
+                "type": {"type": "string", "enum": NODE_TYPES},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 10},
+            },
+            ["query"],
+        ),
+    },
+    {
+        "name": "kg_get_node",
+        "description": "One node's frontmatter, body (excerpt unless full=true) and edges. "
+        "Accepts an id or an exact alias.",
+        "inputSchema": _schema(
+            {"id": {"type": "string"}, "full": {"type": "boolean", "default": False}}, ["id"]
+        ),
+    },
+    {
+        "name": "kg_get_metric_context",
+        "description": "Everything needed to compute a metric in one call: formula, source "
+        "table, mandatory filters, known literals, joinable segments and dimensions, SQL "
+        "patterns, open data incidents, active findings and caveats (quirks).",
+        "inputSchema": _schema({"metric": {"type": "string"}}, ["metric"]),
+    },
+    {
+        "name": "kg_neighbors",
+        "description": "Nodes connected to a node, up to depth 3, optionally one relationship.",
+        "inputSchema": _schema(
+            {
+                "id": {"type": "string"},
+                "depth": {"type": "integer", "minimum": 1, "maximum": 3, "default": 1},
+                "relationship": {"type": "string"},
+            },
+            ["id"],
+        ),
+    },
+    {
+        "name": "kg_list_by_type",
+        "description": "All nodes of one type.",
+        "inputSchema": _schema({"type": {"type": "string", "enum": NODE_TYPES}}, ["type"]),
+    },
+    {
+        "name": "kg_stats",
+        "description": "Node and edge counts by type and relationship, plus the backend name.",
+        "inputSchema": _schema({}),
+    },
+    {
+        "name": "kg_stage_draft",
+        "description": "Propose a new or changed node as a staged draft for human review. "
+        "Never edits live nodes. A person approves drafts with `spa kg review`.",
+        "inputSchema": _schema(
+            {
+                "type": {"type": "string", "enum": NODE_TYPES},
+                "id": {"type": "string"},
+                "fields": {"type": "object", "description": "Frontmatter besides id/type."},
+                "body": {"type": "string", "description": "Markdown body with canonical headings."},
+                "evidence": {"type": "string", "description": "What the proposal is based on."},
+                "change_type": {"type": "string", "enum": ["new", "update", "deprecate"]},
+                "target_node": {"type": "string"},
+            },
+            ["type", "id", "body", "evidence"],
+        ),
+    },
+]
+
+CYPHER_SPEC: dict[str, Any] = {
+    "name": "kg_cypher",
+    "description": "Run a read-only Cypher query against the Neo4j backend. Writes are rejected.",
+    "inputSchema": _schema({"query": {"type": "string"}, "params": {"type": "object"}}, ["query"]),
+}
+
+
+def available_tools(store: BaseStore) -> list[dict[str, Any]]:
+    tools = list(TOOL_SPECS)
+    if hasattr(store, "cypher"):
+        tools.append(CYPHER_SPEC)
+    return tools
+
+
+def call_tool(store: BaseStore, name: str, args: dict[str, Any] | None, kg_root: Path) -> Any:
+    """Run one tool. Expected failures come back as {"error": ...}, never as exceptions."""
+    args = args or {}
+    spec = next((t for t in available_tools(store) if t["name"] == name), None)
+    if spec is None:
+        return {"error": f"unknown tool {name!r}"}
+    missing = [k for k in spec["inputSchema"]["required"] if k not in args]
+    if missing:
+        return {"error": f"missing argument(s): {', '.join(missing)}"}
+    if hasattr(store, "refresh"):
+        store.refresh()
+    try:
+        if name == "kg_search":
+            return store.search(args["query"], args.get("type"), args.get("limit", 10))
+        if name == "kg_get_node":
+            return store.get_node(args["id"], bool(args.get("full", False)))
+        if name == "kg_get_metric_context":
+            return store.metric_context(args["metric"])
+        if name == "kg_neighbors":
+            return store.neighbors(args["id"], args.get("depth", 1), args.get("relationship"))
+        if name == "kg_list_by_type":
+            return store.list_by_type(args["type"])
+        if name == "kg_stats":
+            return store.stats()
+        if name == "kg_stage_draft":
+            path = stage_draft(
+                kg_root,
+                args["type"],
+                args["id"],
+                args.get("fields"),
+                args["body"],
+                args["evidence"],
+                change_type=args.get("change_type", "new"),
+                target_node=args.get("target_node"),
+                store=store,
+            )
+            rel = path.relative_to(kg_root).as_posix()
+            return {"staged": rel, "next": f"review with: spa kg review diff {args['id']}"}
+        return store.cypher(args["query"], args.get("params") or {})  # kg_cypher
+    except (KeyError, ValueError, StagingError, PermissionError) as e:
+        return {"error": str(e.args[0] if e.args else e)}

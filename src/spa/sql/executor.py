@@ -1,0 +1,62 @@
+"""The only path from the agent to the warehouse: guard, then contract, then cache or backend."""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass, field
+
+import pandas as pd
+
+from spa.errors import ContractViolation
+from spa.kg.loader import Graph, load_graph
+from spa.retry import with_retry
+from spa.sql.backends import Backend, get_backend
+from spa.sql.cache import QueryCache
+from spa.sql.contract import check_contract
+from spa.tracing import span
+
+
+@dataclass
+class QueryResult:
+    sql: str
+    df: pd.DataFrame
+    warnings: list[str] = field(default_factory=list)
+    tables: list[str] = field(default_factory=list)
+    cached: bool = False
+    elapsed_s: float = 0.0
+
+
+def run_sql(
+    sql: str,
+    graph: Graph | None = None,
+    backend: Backend | None = None,
+    cache: QueryCache | None = None,
+    use_cache: bool = True,
+    allow_unknown_tables: bool = False,
+) -> QueryResult:
+    """Execute one read-only query that satisfies the KG query contract.
+
+    Raises UnsafeSQLError for anything but a single SELECT, ContractViolation when a KG rule is
+    broken (for example a missing mandatory filter).
+    """
+    graph = graph or load_graph()
+    backend = backend or get_backend()
+    with span("run_sql", backend=backend.name, sql=sql[:2000]) as rec:
+        contract = check_contract(sql, graph, backend.dialect, allow_unknown_tables)
+        rec["contract_errors"] = len(contract.errors)
+        if not contract.ok:
+            raise ContractViolation(contract.errors)
+        cache = cache or QueryCache()
+        token = getattr(backend, "cache_token", None)
+        cache_ns = f"{backend.name}|{token()}" if callable(token) else backend.name
+        t0 = time.perf_counter()
+        if use_cache and (hit := cache.get(sql, cache_ns)) is not None:
+            rec.update(cached=True, rows=len(hit))
+            return QueryResult(sql, hit, contract.warnings, contract.tables, True, 0.0)
+        df = with_retry()(backend.query)(sql)
+        if use_cache:
+            cache.put(sql, cache_ns, df)
+        rec.update(cached=False, rows=len(df))
+        return QueryResult(
+            sql, df, contract.warnings, contract.tables, False, round(time.perf_counter() - t0, 3)
+        )

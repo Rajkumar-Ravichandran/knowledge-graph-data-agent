@@ -1,0 +1,63 @@
+[project]
+name = "service-performance-data-agent"
+version = "0.1.0"
+description = "Template for a knowledge-graph-grounded data agent: KG-gated SQL, query contracts, quality gates, evals."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+dependencies = [
+    "duckdb>=1.1",
+    "pandas>=2.2",
+    "numpy>=1.26",
+    "pyyaml>=6.0",
+    "sqlglot>=25.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff==0.17.6", "pre-commit>=3.7"]
+# Heavier statistics and causal estimators (spa.analytics falls back without them).
+stats = ["scipy>=1.11", "statsmodels>=0.14", "scikit-learn>=1.4"]
+# Optional econml backend for double machine learning.
+causal-ml = ["econml>=0.15"]
+# Voice-of-customer embeddings (TF-IDF search needs no extra packages).
+voc = ["sentence-transformers>=2.6"]
+# Model Context Protocol server over the knowledge graph.
+mcp = ["mcp>=1.2"]
+# Graph build/visualise and the optional Neo4j backend.
+graph = ["networkx>=3.2", "neo4j>=5.14"]
+# Optional integrations: archive to object storage, chat webhooks, tracing.
+integrations = ["boto3>=1.34", "requests>=2.31", "opentelemetry-api>=1.24"]
+# Optional Google Drive/Docs helpers.
+google = [
+    "google-auth>=2.29",
+    "google-auth-oauthlib>=1.2",
+    "google-api-python-client>=2.120",
+    "google-auth-httplib2>=0.2",
+]
+
+[project.scripts]
+spa = "spa.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/spa"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+# plugin/ is generated from the sources by scripts/build_plugin.py; markdown is prose.
+extend-exclude = ["plugin", "*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["spa"]

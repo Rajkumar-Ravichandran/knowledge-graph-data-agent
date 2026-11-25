@@ -1,0 +1,64 @@
+# Optional: load the knowledge graph into a Neo4j database you run, on demand.
+# Requires repository secrets NEO4J_URI, NEO4J_USER and NEO4J_PASSWORD. Without them the job
+# exits early with a notice. The markdown KG stays the system of record either way.
+name: migrate-kg
+
+on:
+  workflow_dispatch:
+    inputs:
+      clean:
+        description: "Wipe the database before loading"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEO4J_URI: ${{ secrets.NEO4J_URI }}
+      NEO4J_USER: ${{ secrets.NEO4J_USER }}
+      NEO4J_PASSWORD: ${{ secrets.NEO4J_PASSWORD }}
+    steps:
+      - name: Check secrets
+        id: secrets
+        run: |
+          if [ -z "$NEO4J_URI" ] || [ -z "$NEO4J_USER" ] || [ -z "$NEO4J_PASSWORD" ]; then
+            echo "::notice::NEO4J_URI / NEO4J_USER / NEO4J_PASSWORD secrets are not set; skipping."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.secrets.outputs.configured == 'true'
+
+      - uses: actions/setup-python@v5
+        if: steps.secrets.outputs.configured == 'true'
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        if: steps.secrets.outputs.configured == 'true'
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e . neo4j
+
+      - name: Validate the markdown KG first
+        if: steps.secrets.outputs.configured == 'true'
+        run: python -c "import sys; from spa.kg.validate import validate; r = validate(); [print(i) for i in r.errors()]; sys.exit(1 if r.errors() else 0)"
+
+      - name: Plan
+        if: steps.secrets.outputs.configured == 'true'
+        run: python mcp_server/migrate_kg.py --dry-run
+
+      - name: Migrate
+        if: steps.secrets.outputs.configured == 'true'
+        run: python mcp_server/migrate_kg.py ${{ inputs.clean && '--clean' || '' }}
+
+      - name: Validate migration
+        if: steps.secrets.outputs.configured == 'true'
+        run: python mcp_server/validate_migration.py

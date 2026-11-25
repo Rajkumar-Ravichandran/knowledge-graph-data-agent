@@ -1,0 +1,12 @@
+# Replace the placeholder team with your own GitHub team or usernames.
+# Later rules win, so the general rule comes first.
+*                       @your-org/data-agent-maintainers
+
+# Knowledge content: domain experts review metric, table and finding changes.
+/knowledge_graph/       @your-org/data-agent-maintainers @your-org/data-agent-domain-experts
+
+# Safety-critical code paths.
+/src/spa/sql/           @your-org/data-agent-maintainers
+/hooks/                 @your-org/data-agent-maintainers
+/scripts/scan_sensitive.py @your-org/data-agent-maintainers
+/.github/               @your-org/data-agent-maintainers

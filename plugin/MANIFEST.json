@@ -1,0 +1,1204 @@
+{
+  "generated_by": "scripts/build_plugin.py",
+  "name": "service-performance-data-agent",
+  "version": "0.1.0",
+  "not_bundled": [],
+  "files": {
+    ".claude-plugin/plugin.json": {
+      "sha256": "9c80b67f6ea8e0a79fe847fb3adccc50ff803bb648772cd570728ec57b728be7",
+      "source": ".claude-plugin/plugin.json"
+    },
+    "AGENTS.md": {
+      "sha256": "02c8b6fa105879570a0a95c87305ef05d4f14dee23bbd637045fdf0099a5efd9",
+      "source": "AGENTS.md"
+    },
+    "CLAUDE.md": {
+      "sha256": "51bcabe68dd3319d11fb5b44035472c25c1a56ba4028c9e3b5542ef677b5275d",
+      "source": "CLAUDE.md"
+    },
+    "README.md": {
+      "sha256": "720b7756ae8be9460ea815a3fec797da28bf6836b03e774fc6a1c87cead3413e",
+      "source": "generated"
+    },
+    "agents/analyst.md": {
+      "sha256": "19cf8e8537f6278672fde5600b93ecce5f3be990f87e97e501f1018a701b6202",
+      "source": "agents/analyst.md"
+    },
+    "agents/specialist.md": {
+      "sha256": "4ed30eaad376f7ed9d1665d74b79fcbf7bd934404da89cde54c83b6e7417efff",
+      "source": "agents/specialist.md"
+    },
+    "commands/spa-contribute.md": {
+      "sha256": "8c399fb293fcf7c59b506c5db7aca274d0253621b20093f3c7f268cd35a190c4",
+      "source": "commands/spa-contribute.md"
+    },
+    "commands/spa-doctor.md": {
+      "sha256": "bfd7ad169d2bc67683d8160893e529602ca5160de241349d698c841707972ecc",
+      "source": "commands/spa-doctor.md"
+    },
+    "commands/spa-external-contribute.md": {
+      "sha256": "ab6c4558b3b8ac127db93d4431df0283ec66f7cf3a78cffe75917585ef7e1de6",
+      "source": "commands/spa-external-contribute.md"
+    },
+    "commands/spa-pr-review-sweep.md": {
+      "sha256": "925d6611eb3c2ed0945b9e612146dfc76a14fd9efcdb799e6d1199de6235439d",
+      "source": "commands/spa-pr-review-sweep.md"
+    },
+    "commands/spa.md": {
+      "sha256": "4fa0d08a74173ce058a7e0fa4ebb004225281dc4bca706a2ced411cb2dd8917a",
+      "source": "commands/spa.md"
+    },
+    "config/palette.yaml": {
+      "sha256": "046bdea5b1b808ce93b895768c852fa5e88bf864eec0bd1b52a5fe6ac0859bed",
+      "source": "config/palette.yaml"
+    },
+    "config/warehouse.yaml": {
+      "sha256": "79a007c5355614479d41a5b45ffc2a2be477ab14fcd1dc74b9f3092f45ee5aa8",
+      "source": "config/warehouse.yaml"
+    },
+    "eval/README.md": {
+      "sha256": "553d4c31da0b7744112cd7e6d71ec5e572114942d1f48fdeffcafcc3a8572e57",
+      "source": "eval/README.md"
+    },
+    "eval/__init__.py": {
+      "sha256": "683ca2a92749441388e3e4f005038daa83ac4b5167827532651795555128f2be",
+      "source": "eval/__init__.py"
+    },
+    "eval/golden.yaml": {
+      "sha256": "4af4b5a712a170fad028f0e0962747bfdce93db748aaddcdebea903e552be649",
+      "source": "eval/golden.yaml"
+    },
+    "eval/resolver_golden.yaml": {
+      "sha256": "4dc5ff17868a2ab5aa81cdc87aa0005e31f0b3e9caeba62a275abe146e7fca6d",
+      "source": "eval/resolver_golden.yaml"
+    },
+    "eval/run_eval.py": {
+      "sha256": "008fdfc69d8e6b931a5e2120e4da52fb957fdbadbeb54b86a77e7247002c216c",
+      "source": "eval/run_eval.py"
+    },
+    "hooks/guard_mutating_sql.py": {
+      "sha256": "631e489f6670f6a3150d9c55d4e91e4c6add866feb76293758c0d1c2b0769059",
+      "source": "hooks/guard_mutating_sql.py"
+    },
+    "hooks/hooks.json": {
+      "sha256": "1df392309f6502c33d7d8022c738da8a51747c50a9dbf20f9d89324b2c6360c5",
+      "source": "hooks/hooks.json"
+    },
+    "hooks/routing-core.md": {
+      "sha256": "050c6288919884cd922dd349e6665c3883faf36ba040bbdded387bc177ae8a7c",
+      "source": "generated"
+    },
+    "hooks/session_start.sh": {
+      "sha256": "9deaed317b5710996bfcf03629e7d6b08a432cf7d8b0012db0f0caf854268561",
+      "source": "hooks/session_start.sh"
+    },
+    "knowledge_graph/INDEX.md": {
+      "sha256": "240ac4c53ba38b820e11955eb1fd6d278d2f8187642b4a3a0f7c1d7ed7b0ca0c",
+      "source": "knowledge_graph/INDEX.md"
+    },
+    "knowledge_graph/README.md": {
+      "sha256": "ec6459ea4ec215e5c299065a5fd5a18672b6f21419af91572546473c0ef359dd",
+      "source": "knowledge_graph/README.md"
+    },
+    "knowledge_graph/SCHEMA.md": {
+      "sha256": "013d342422e9089fa8a627a1197d359dd3d7fb9cf2db04f0f4eaebed3c7a9409",
+      "source": "knowledge_graph/SCHEMA.md"
+    },
+    "knowledge_graph/SOURCES.md": {
+      "sha256": "d4df1ff56a6137a7b6e21b468c68cded62d66eda62489a7435160c6fde43bdd2",
+      "source": "knowledge_graph/SOURCES.md"
+    },
+    "knowledge_graph/TARGETS.md": {
+      "sha256": "272b0507c9ea1fae12bb7f689e6a8be6f0cc01e02c2e3dc18ae0f4d620019a58",
+      "source": "knowledge_graph/TARGETS.md"
+    },
+    "knowledge_graph/_staged/_rejected/.gitkeep": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "source": "knowledge_graph/_staged/_rejected/.gitkeep"
+    },
+    "knowledge_graph/_staged/_template.md": {
+      "sha256": "cfb5564030c87f3bce7e3b4ea7277ebfb54fba63b9f284d4563bbfb2216dde3d",
+      "source": "knowledge_graph/_staged/_template.md"
+    },
+    "knowledge_graph/_staged/findings/partner-b-chat-fcr-recovery.md": {
+      "sha256": "d0ead1f9d6a36ff296712b0e16d1adca21f99a872a6454c852c5baf7e000e528",
+      "source": "knowledge_graph/_staged/findings/partner-b-chat-fcr-recovery.md"
+    },
+    "knowledge_graph/_staged/lexicon/ces.md": {
+      "sha256": "833127bd8cf913308fcc4f497f262981890b612d402c8e7e4f0250bb3d48f289",
+      "source": "knowledge_graph/_staged/lexicon/ces.md"
+    },
+    "knowledge_graph/_templates/data-incident.md": {
+      "sha256": "77edf131f188fe083061041f6569042ed264bcc80653d37c1617ce47f8eccbd6",
+      "source": "knowledge_graph/_templates/data-incident.md"
+    },
+    "knowledge_graph/_templates/dimension.md": {
+      "sha256": "e7af140b3bf2d1038742a47a097cf0cca562a8f52178b5c2864f07dfa0e83588",
+      "source": "knowledge_graph/_templates/dimension.md"
+    },
+    "knowledge_graph/_templates/finding.md": {
+      "sha256": "6f46f7981a2e426c6ec809f16b7dd2ec94cc0ee4029032a20795f3dbce505b35",
+      "source": "knowledge_graph/_templates/finding.md"
+    },
+    "knowledge_graph/_templates/lexicon.md": {
+      "sha256": "0c1961f96f1ca73718499bc0ca247207233b8ff13e0a0c40dfe28ac50a2c109d",
+      "source": "knowledge_graph/_templates/lexicon.md"
+    },
+    "knowledge_graph/_templates/metric.md": {
+      "sha256": "fb901e28ca429451f5d913e8781d95b8a0e1342f122c796aac1e5d32308c4f05",
+      "source": "knowledge_graph/_templates/metric.md"
+    },
+    "knowledge_graph/_templates/segment.md": {
+      "sha256": "14c0ecadabd53f4a8e9fb734f258ed9412954716359c8fb770e031d2811917b0",
+      "source": "knowledge_graph/_templates/segment.md"
+    },
+    "knowledge_graph/_templates/sql-pattern.md": {
+      "sha256": "2413a7c71df77451acd560470c3b18e9830fc87e9281d539d58a11aa9e29b7ea",
+      "source": "knowledge_graph/_templates/sql-pattern.md"
+    },
+    "knowledge_graph/_templates/table.md": {
+      "sha256": "f37947e9a8da4b950542bc8073365d34362aed52c18ec916600903c50d03a37f",
+      "source": "knowledge_graph/_templates/table.md"
+    },
+    "knowledge_graph/context/business-context/_template.md": {
+      "sha256": "72b081a81a71dde77b8896863966e51941bd2e0fafe7f11fb436f2d51bcbbf17",
+      "source": "knowledge_graph/context/business-context/_template.md"
+    },
+    "knowledge_graph/context/business-context/company-overview.md": {
+      "sha256": "cc3e77b500cf2b68c2f8585a489019178fa8cff9dd6d8385217d8d5132aae2b6",
+      "source": "knowledge_graph/context/business-context/company-overview.md"
+    },
+    "knowledge_graph/context/business-context/operating-calendar.md": {
+      "sha256": "22be1a384a8ad1b2e56c504c6a12347541ecc9eaf00f516fcee06e585e056809",
+      "source": "knowledge_graph/context/business-context/operating-calendar.md"
+    },
+    "knowledge_graph/context/business-context/plan-entitlements.md": {
+      "sha256": "1fa8c18653729037462c38568a9e7354240194c858769776f87865b55845b6ef",
+      "source": "knowledge_graph/context/business-context/plan-entitlements.md"
+    },
+    "knowledge_graph/context/business-context/support-model.md": {
+      "sha256": "4713146ab380c49d14838565802ee754cdfd2211fd2eab1cfb0184039abafa3f",
+      "source": "knowledge_graph/context/business-context/support-model.md"
+    },
+    "knowledge_graph/context/business-context/survey-program.md": {
+      "sha256": "6e932706c74428e583b930ab903cc28ab6621e294cf4ba96e1ed464df71807f2",
+      "source": "knowledge_graph/context/business-context/survey-program.md"
+    },
+    "knowledge_graph/context/business-context/vendor-model.md": {
+      "sha256": "519ef7d4f4b21da198b61779f576fbde3fa812e8495eacdab2b3502c5ed64085",
+      "source": "knowledge_graph/context/business-context/vendor-model.md"
+    },
+    "knowledge_graph/context/vendors/_template.md": {
+      "sha256": "51c155645db0f5000f6927b12f13595f072e5369e35de5fb9f9e36fc7b827daf",
+      "source": "knowledge_graph/context/vendors/_template.md"
+    },
+    "knowledge_graph/context/vendors/vendor-inhouse.md": {
+      "sha256": "f76b5901742a0094246f1c1133eb23bace2cf04f0a8ed26894444f8e8b005ea8",
+      "source": "knowledge_graph/context/vendors/vendor-inhouse.md"
+    },
+    "knowledge_graph/context/vendors/vendor-partner-a.md": {
+      "sha256": "fb64214915795689757ef0bfacb97ed99025c99d86a21de796cddcec8f7195be",
+      "source": "knowledge_graph/context/vendors/vendor-partner-a.md"
+    },
+    "knowledge_graph/context/vendors/vendor-partner-b.md": {
+      "sha256": "8afe85bfebcf6c250aa43ed1c43233c20256063103fba1e1584626526d7e4a67",
+      "source": "knowledge_graph/context/vendors/vendor-partner-b.md"
+    },
+    "knowledge_graph/core/dimensions/_template.md": {
+      "sha256": "055db9175a1b2df3f420e847ce6d6f976d2a44b154248c1eb48edfa39e692c52",
+      "source": "knowledge_graph/core/dimensions/_template.md"
+    },
+    "knowledge_graph/core/dimensions/channel.md": {
+      "sha256": "2d9f6c23e57ec2a7835df8f0c7de117db2a9784b9e64de259ad867fdb4da740c",
+      "source": "knowledge_graph/core/dimensions/channel.md"
+    },
+    "knowledge_graph/core/dimensions/plan_tier.md": {
+      "sha256": "40264dc84fda5ee4210c730d305b22294310b73a273eb10226a39552b23a47ab",
+      "source": "knowledge_graph/core/dimensions/plan_tier.md"
+    },
+    "knowledge_graph/core/dimensions/region.md": {
+      "sha256": "16a8418cf8a05fa3d995e5103f2b29a597f5ae78ef5fd0a2435b3607be0d3824",
+      "source": "knowledge_graph/core/dimensions/region.md"
+    },
+    "knowledge_graph/core/dimensions/team.md": {
+      "sha256": "d6e3d20592ad5adeddf572efc93181e2ef6301b55205c2c563854a62573e3e05",
+      "source": "knowledge_graph/core/dimensions/team.md"
+    },
+    "knowledge_graph/core/dimensions/topic.md": {
+      "sha256": "f3b60ce0a8cdf8730f9bffcde475950159d8bdf393c404a8c9dda11aa805030d",
+      "source": "knowledge_graph/core/dimensions/topic.md"
+    },
+    "knowledge_graph/core/dimensions/vendor.md": {
+      "sha256": "b1d91822e68d64116de985c33c2b29ca29988a81923c3df198cf8129ee717969",
+      "source": "knowledge_graph/core/dimensions/vendor.md"
+    },
+    "knowledge_graph/core/entities/_template.md": {
+      "sha256": "ff1db8aeadbe913782fed9d3ca7bfea21ec244b205d447eb21075df92898189d",
+      "source": "knowledge_graph/core/entities/_template.md"
+    },
+    "knowledge_graph/core/entities/agent.md": {
+      "sha256": "a5069e6c7d194433dc5b923841057a057583756398361a7a18456b55d4c7f4bd",
+      "source": "knowledge_graph/core/entities/agent.md"
+    },
+    "knowledge_graph/core/entities/contact.md": {
+      "sha256": "52b855d7085dc27b1630947822ad10e22ceb22490b7a907f35c9437b4a7f1e8e",
+      "source": "knowledge_graph/core/entities/contact.md"
+    },
+    "knowledge_graph/core/entities/customer.md": {
+      "sha256": "2ea0767aab3c8d273f7012b4bfecc40921c3825209edeea291271ea2fb60dafd",
+      "source": "knowledge_graph/core/entities/customer.md"
+    },
+    "knowledge_graph/core/entities/survey_response.md": {
+      "sha256": "aac0d437e86fbcf3d4b4c40d6797bb6e40fcb11cfb4559d0541f806d697a4ed7",
+      "source": "knowledge_graph/core/entities/survey_response.md"
+    },
+    "knowledge_graph/core/lexicon/_template.md": {
+      "sha256": "02a2f457b537e857d300eed282f980a2e592e63eef73098293712ceeb12c32bd",
+      "source": "knowledge_graph/core/lexicon/_template.md"
+    },
+    "knowledge_graph/core/lexicon/acme-glossary.md": {
+      "sha256": "4504c3a72a8321c7d9bbc9e6238245fdede91197a259bae19877c896a30ae3f5",
+      "source": "knowledge_graph/core/lexicon/acme-glossary.md"
+    },
+    "knowledge_graph/core/lexicon/acronym-collisions.md": {
+      "sha256": "d8c9bb2e9a9ae96554617bdf4f1447d84f22144f54e597411165e8922b021b80",
+      "source": "knowledge_graph/core/lexicon/acronym-collisions.md"
+    },
+    "knowledge_graph/core/lexicon/bpo.md": {
+      "sha256": "b6b4de1e469c9c08d429356e945dcb9f4396e7b8d2e5c865859df4e950994f27",
+      "source": "knowledge_graph/core/lexicon/bpo.md"
+    },
+    "knowledge_graph/core/lexicon/deflection.md": {
+      "sha256": "c5473adbcb1ec8703eb738467716350d23bbc0632b7a77e033bfd059a402fc8e",
+      "source": "knowledge_graph/core/lexicon/deflection.md"
+    },
+    "knowledge_graph/core/lexicon/queue.md": {
+      "sha256": "566831ba7119c9dbfc8cf2d391247685e7de4453d98424a776e5e120058e4d17",
+      "source": "knowledge_graph/core/lexicon/queue.md"
+    },
+    "knowledge_graph/core/metrics/aht_minutes.md": {
+      "sha256": "8eaa40700a1e6a3daefb3dc91bba51fcacbde0df4bb2c6cb1cde45d8774b350e",
+      "source": "knowledge_graph/core/metrics/aht_minutes.md"
+    },
+    "knowledge_graph/core/metrics/contact_volume.md": {
+      "sha256": "bf4615742534b7cd8ad9b802548edfacb5402a2527a78a5815f4474199766fff",
+      "source": "knowledge_graph/core/metrics/contact_volume.md"
+    },
+    "knowledge_graph/core/metrics/csat_rate.md": {
+      "sha256": "84f9bb10d5f985d444d09584c83037ad6e3825e186817abfc6bd55734a57b4b6",
+      "source": "knowledge_graph/core/metrics/csat_rate.md"
+    },
+    "knowledge_graph/core/metrics/fcr_rate.md": {
+      "sha256": "546f427673dc159d6c865b3a89aef3f9d9292be4d0fd66f9b4326fd8806ef243",
+      "source": "knowledge_graph/core/metrics/fcr_rate.md"
+    },
+    "knowledge_graph/core/metrics/nps.md": {
+      "sha256": "f0da70f26b1fc02ecab3be6cecaf7aa4c3083f847ee0050d74c5bd8b9679f094",
+      "source": "knowledge_graph/core/metrics/nps.md"
+    },
+    "knowledge_graph/core/metrics/transfer_rate.md": {
+      "sha256": "b84e97efb6c92033bacf021f85ed192b717b8eea2dc7226e4c4a92025d744c95",
+      "source": "knowledge_graph/core/metrics/transfer_rate.md"
+    },
+    "knowledge_graph/core/segments/_template.md": {
+      "sha256": "44819e52c263743163179a56e3914d7f017df4a6e6a5fbc938ac51c24acdce1e",
+      "source": "knowledge_graph/core/segments/_template.md"
+    },
+    "knowledge_graph/core/segments/enterprise.md": {
+      "sha256": "e1b9dc90dfe90a216eafa577f0b9081526dc3dbb4c129dd60e28a831a775a663",
+      "source": "knowledge_graph/core/segments/enterprise.md"
+    },
+    "knowledge_graph/core/segments/new_customers.md": {
+      "sha256": "4b6e5d60c5089442239fba12af585356e860d3071a56c32dca4c8b79459726c2",
+      "source": "knowledge_graph/core/segments/new_customers.md"
+    },
+    "knowledge_graph/core/segments/outsourced.md": {
+      "sha256": "64f55a5bbadd465336dcf7652b216cd3267f24419bceff40eac1b58a5ad49cd6",
+      "source": "knowledge_graph/core/segments/outsourced.md"
+    },
+    "knowledge_graph/core/segments/self_serve.md": {
+      "sha256": "150617ef420d8692d95312211097fe736d1fe164605894d4433c65c7ab85ae28",
+      "source": "knowledge_graph/core/segments/self_serve.md"
+    },
+    "knowledge_graph/core/segments/tenured_customers.md": {
+      "sha256": "3b3ad3c69051269a6f92e74df354c23949f59a4edf0008bf85664e07180d5d48",
+      "source": "knowledge_graph/core/segments/tenured_customers.md"
+    },
+    "knowledge_graph/core/sql-patterns/_template.md": {
+      "sha256": "e3a6a42b02dbc7e0fb025ee66b3c56ad8137d5aec96f29d66136f52a8f9d8490",
+      "source": "knowledge_graph/core/sql-patterns/_template.md"
+    },
+    "knowledge_graph/core/sql-patterns/csat_by_resolution_outcome.md": {
+      "sha256": "051048ba9f2d20df2edd7cd56cf34cd63cb6e9f9d010a3d13a6429749cf2bb78",
+      "source": "knowledge_graph/core/sql-patterns/csat_by_resolution_outcome.md"
+    },
+    "knowledge_graph/core/sql-patterns/metric_by_vendor_channel.md": {
+      "sha256": "692442a843916211a6070ac757bd824d9b3654b962d959b6ec7324916a492a32",
+      "source": "knowledge_graph/core/sql-patterns/metric_by_vendor_channel.md"
+    },
+    "knowledge_graph/core/sql-patterns/monthly_aht_by_channel.md": {
+      "sha256": "4ae92cd3cfb74783db2e5c2fc341a21c2fdc66d7d800b35b95b001d38e81e2a1",
+      "source": "knowledge_graph/core/sql-patterns/monthly_aht_by_channel.md"
+    },
+    "knowledge_graph/core/sql-patterns/nps_by_vendor.md": {
+      "sha256": "47034506547b5ac6adc0ea20c1d7fa1e3a7385ec4f6ad1f5ab461a247e7097b0",
+      "source": "knowledge_graph/core/sql-patterns/nps_by_vendor.md"
+    },
+    "knowledge_graph/core/sql-patterns/rate_mix_inputs.md": {
+      "sha256": "e1fd05a524c4d88edd31fd08fa7afc5354a554f6eaebc148040c1dad94445d5c",
+      "source": "knowledge_graph/core/sql-patterns/rate_mix_inputs.md"
+    },
+    "knowledge_graph/core/sql-patterns/survey_coverage_daily.md": {
+      "sha256": "aaa6f3d4670cd960f6847901d002eb341e5322f842eaee7ae15beb7c5c582abe",
+      "source": "knowledge_graph/core/sql-patterns/survey_coverage_daily.md"
+    },
+    "knowledge_graph/core/sql-patterns/survey_metric_by_segment.md": {
+      "sha256": "563c203db7bf0167a4009d0b5b0a383e472ed3fb4af4919d0070edd1479ee5dc",
+      "source": "knowledge_graph/core/sql-patterns/survey_metric_by_segment.md"
+    },
+    "knowledge_graph/core/sql-patterns/topic_volume_vs_baseline.md": {
+      "sha256": "2fb7c139c87bd28d0e92d6006281bfa83ebd9a88656d810ce59acf74ab75a25d",
+      "source": "knowledge_graph/core/sql-patterns/topic_volume_vs_baseline.md"
+    },
+    "knowledge_graph/core/sql-patterns/transfer_rate_by_team.md": {
+      "sha256": "6978e24e3eae18702c8e5608b31592a72bc5bcae1ec3608993e90313a9573954",
+      "source": "knowledge_graph/core/sql-patterns/transfer_rate_by_team.md"
+    },
+    "knowledge_graph/core/sql-patterns/weekly_metric_trend.md": {
+      "sha256": "6f82d1ca8b6a86b5046a4686b71e6dad3127f0889465dd159e7b63c1d755f1c3",
+      "source": "knowledge_graph/core/sql-patterns/weekly_metric_trend.md"
+    },
+    "knowledge_graph/core/tables/agents.md": {
+      "sha256": "47f84cd43b72883cce9b17019ceea3013e5658449edb1e3b369b9dcab41a9941",
+      "source": "knowledge_graph/core/tables/agents.md"
+    },
+    "knowledge_graph/core/tables/contacts.md": {
+      "sha256": "a50ca0a55ee637543ba4dbb4cb2a30e39a66f68bcd8317f232b377bc8b5bbd2a",
+      "source": "knowledge_graph/core/tables/contacts.md"
+    },
+    "knowledge_graph/core/tables/customers.md": {
+      "sha256": "47dca844b00b5bce78f61ead8c1f4e1b4e553295fb37bab19a62fa281436bb28",
+      "source": "knowledge_graph/core/tables/customers.md"
+    },
+    "knowledge_graph/core/tables/surveys.md": {
+      "sha256": "a3e3e34bf1328e6309e79013b9e0b49e1f2d668dd41afd347317cf0bfbcf8b9c",
+      "source": "knowledge_graph/core/tables/surveys.md"
+    },
+    "knowledge_graph/dimension-values/_template.md": {
+      "sha256": "ef7559566abbea35949eb0d3b3b03fc998744e71ae6828e0083c28199aaf9baf",
+      "source": "knowledge_graph/dimension-values/_template.md"
+    },
+    "knowledge_graph/dimension-values/acquisition-channels/_template.md": {
+      "sha256": "1aa5dfc8b0c8529e6144eacd29da52def7e7178a356f2685a593a6e5c0367630",
+      "source": "knowledge_graph/dimension-values/acquisition-channels/_template.md"
+    },
+    "knowledge_graph/dimension-values/acquisition-channels/acquisition-partner-referral.md": {
+      "sha256": "850fb5de553823aa6c0f2324891a4202871b5007dc03e7f46be785a58ba94f0c",
+      "source": "knowledge_graph/dimension-values/acquisition-channels/acquisition-partner-referral.md"
+    },
+    "knowledge_graph/dimension-values/acquisition-channels/acquisition-sales-led.md": {
+      "sha256": "a5feaf0b3deea6e4fdf8b3021d67e350891ffd36aee86a49c1d7a95a716e1d13",
+      "source": "knowledge_graph/dimension-values/acquisition-channels/acquisition-sales-led.md"
+    },
+    "knowledge_graph/dimension-values/acquisition-channels/acquisition-self-signup.md": {
+      "sha256": "bacf1febe222c549c1017dbbf8a2e56951264bc410a73162cfa9ab4101e18fa1",
+      "source": "knowledge_graph/dimension-values/acquisition-channels/acquisition-self-signup.md"
+    },
+    "knowledge_graph/dimension-values/add-ons/_template.md": {
+      "sha256": "a3a25f0601a03eeba20667b8c826ccc2518640c5eb41f10a0497dcc814a04fff",
+      "source": "knowledge_graph/dimension-values/add-ons/_template.md"
+    },
+    "knowledge_graph/dimension-values/add-ons/addon-ai-assist.md": {
+      "sha256": "4102ff37a2ee17010fb4648018f6e2b3c3573a380ce63bc43d21fa48d1af29e9",
+      "source": "knowledge_graph/dimension-values/add-ons/addon-ai-assist.md"
+    },
+    "knowledge_graph/dimension-values/add-ons/addon-analytics.md": {
+      "sha256": "bb8e5399733d756bf2f04761960e72b13a087f1949105a1f27e3301881118258",
+      "source": "knowledge_graph/dimension-values/add-ons/addon-analytics.md"
+    },
+    "knowledge_graph/dimension-values/add-ons/addon-premium-support.md": {
+      "sha256": "b3171af7d1d1b6b66f5e01e0041d192ce9e6775818c27206d2a7aca6e95ae4a7",
+      "source": "knowledge_graph/dimension-values/add-ons/addon-premium-support.md"
+    },
+    "knowledge_graph/dimension-values/agent-tenure/_template.md": {
+      "sha256": "86aa73f614385273f825963de00edbfe97fe4ce77b832ffddd75fcc3bbd030b1",
+      "source": "knowledge_graph/dimension-values/agent-tenure/_template.md"
+    },
+    "knowledge_graph/dimension-values/agent-tenure/agent-tenure-0-179d.md": {
+      "sha256": "15c2cb4b35d63dac4c2ab796a841da689626dbbfb52fe9bfb827b424a45fe87c",
+      "source": "knowledge_graph/dimension-values/agent-tenure/agent-tenure-0-179d.md"
+    },
+    "knowledge_graph/dimension-values/agent-tenure/agent-tenure-180-364d.md": {
+      "sha256": "57e369c79d5087a3fc0b48456e59a51b2076f161e4ef17da99a1fd8c9a53f2ee",
+      "source": "knowledge_graph/dimension-values/agent-tenure/agent-tenure-180-364d.md"
+    },
+    "knowledge_graph/dimension-values/agent-tenure/agent-tenure-365-729d.md": {
+      "sha256": "15f67837eff04cbce83bffd5e3e5ae37473ab22a4c07065a995c8853d11e3912",
+      "source": "knowledge_graph/dimension-values/agent-tenure/agent-tenure-365-729d.md"
+    },
+    "knowledge_graph/dimension-values/agent-tenure/agent-tenure-730d-plus.md": {
+      "sha256": "342fde49886139b45d9b572731a46197dd3c60d4e9c8d234286f4c2d96769795",
+      "source": "knowledge_graph/dimension-values/agent-tenure/agent-tenure-730d-plus.md"
+    },
+    "knowledge_graph/dimension-values/agent-tenure/agent-tenure-pre-hire.md": {
+      "sha256": "5c78fc243e79622bad0caf6e189f9b1a5375372608dc525eb0502c4a29d98366",
+      "source": "knowledge_graph/dimension-values/agent-tenure/agent-tenure-pre-hire.md"
+    },
+    "knowledge_graph/dimension-values/channels/_template.md": {
+      "sha256": "c58d568c1317c1442cc56f5bcad569f10a6508445363a2954f7f137a8e121638",
+      "source": "knowledge_graph/dimension-values/channels/_template.md"
+    },
+    "knowledge_graph/dimension-values/channels/channel-chat.md": {
+      "sha256": "1fa0ee4e305bc9fda65a1fba217c9576d20ed2d8549d991524119c3730437040",
+      "source": "knowledge_graph/dimension-values/channels/channel-chat.md"
+    },
+    "knowledge_graph/dimension-values/channels/channel-email.md": {
+      "sha256": "f4b34e55e6c3ebc992a59d02386bc6e69f90ee93a22e4fdf728cc9a65b9ed876",
+      "source": "knowledge_graph/dimension-values/channels/channel-email.md"
+    },
+    "knowledge_graph/dimension-values/channels/channel-phone.md": {
+      "sha256": "0c0dcaf71dd41f6f41c398ccb93365a110cad86b3895c54e7e59d034bc2573cf",
+      "source": "knowledge_graph/dimension-values/channels/channel-phone.md"
+    },
+    "knowledge_graph/dimension-values/contact-topics/_template.md": {
+      "sha256": "a077bd2f770f145e4e01fc6cc2bf1f88582982b078c321dcf9bb5001fe43fe49",
+      "source": "knowledge_graph/dimension-values/contact-topics/_template.md"
+    },
+    "knowledge_graph/dimension-values/contact-topics/topic-billing.md": {
+      "sha256": "f9970689b352883c3714620c8cc33cf4d841e9fe357b8b34555a462ba38ba048",
+      "source": "knowledge_graph/dimension-values/contact-topics/topic-billing.md"
+    },
+    "knowledge_graph/dimension-values/contact-topics/topic-bug.md": {
+      "sha256": "674b35033a4f31b7fbc594084f55a7ae909d2ff80a9ea7dd4d68595d5f2b2128",
+      "source": "knowledge_graph/dimension-values/contact-topics/topic-bug.md"
+    },
+    "knowledge_graph/dimension-values/contact-topics/topic-cancel.md": {
+      "sha256": "6324f93be476bd811cfee62b0cad1036fae9fa30b585087f3a4ec2d4bdc9b6c7",
+      "source": "knowledge_graph/dimension-values/contact-topics/topic-cancel.md"
+    },
+    "knowledge_graph/dimension-values/contact-topics/topic-how-to.md": {
+      "sha256": "fbc7e6cb07d76920963ec01ed72e08f067408e10ad3532584014e9b8febca38a",
+      "source": "knowledge_graph/dimension-values/contact-topics/topic-how-to.md"
+    },
+    "knowledge_graph/dimension-values/contact-topics/topic-login.md": {
+      "sha256": "134d4856baaadee0a808f771f07a36b3efd731da4bb1fbd1fbab142a6566a9d1",
+      "source": "knowledge_graph/dimension-values/contact-topics/topic-login.md"
+    },
+    "knowledge_graph/dimension-values/customer-tenure/_template.md": {
+      "sha256": "6fb0ba24c62b697b3488dfa0863cdc35f7ef7b34fc4b0c95c13996c9d2345277",
+      "source": "knowledge_graph/dimension-values/customer-tenure/_template.md"
+    },
+    "knowledge_graph/dimension-values/customer-tenure/customer-tenure-0-89d.md": {
+      "sha256": "1cda1307b9699aa68b6ddd7ae08f1a819041ac43224860767e3fd476d7cba473",
+      "source": "knowledge_graph/dimension-values/customer-tenure/customer-tenure-0-89d.md"
+    },
+    "knowledge_graph/dimension-values/customer-tenure/customer-tenure-365-729d.md": {
+      "sha256": "1cc94cff6d4ade5a6b636ad2c4546a36baaeb9a7c80f4d1843cda6d8652f5203",
+      "source": "knowledge_graph/dimension-values/customer-tenure/customer-tenure-365-729d.md"
+    },
+    "knowledge_graph/dimension-values/customer-tenure/customer-tenure-730d-plus.md": {
+      "sha256": "166ddd0a5cee2ef94f13d176f2b577f26f33af5f7eaae5964d7b37837e87d7d0",
+      "source": "knowledge_graph/dimension-values/customer-tenure/customer-tenure-730d-plus.md"
+    },
+    "knowledge_graph/dimension-values/customer-tenure/customer-tenure-90-364d.md": {
+      "sha256": "7dab22471adc583a60c02b7c127102a5d0071db02fec93f64a58d4b88f431253",
+      "source": "knowledge_graph/dimension-values/customer-tenure/customer-tenure-90-364d.md"
+    },
+    "knowledge_graph/dimension-values/customer-tenure/customer-tenure-pre-signup.md": {
+      "sha256": "d1ee012d3291f230ef6d6e98cdb664804fb159e12f2fa525d73d4cbea8df34d0",
+      "source": "knowledge_graph/dimension-values/customer-tenure/customer-tenure-pre-signup.md"
+    },
+    "knowledge_graph/dimension-values/migration-types/_template.md": {
+      "sha256": "2059cac866b15849675bdfb12f476bdd5ae5c6c7998d1adbca05dc2463e11e5f",
+      "source": "knowledge_graph/dimension-values/migration-types/_template.md"
+    },
+    "knowledge_graph/dimension-values/migration-types/migration-legacy-import.md": {
+      "sha256": "c75cd1e5f4996f07118956ab48efa615633e0458b090ccdaf00195665492c1a3",
+      "source": "knowledge_graph/dimension-values/migration-types/migration-legacy-import.md"
+    },
+    "knowledge_graph/dimension-values/migration-types/migration-plan-downgrade.md": {
+      "sha256": "2c6290b50364948c49522de8874ee92c39b5ce5e36855ce65ab3e0c422d2b50c",
+      "source": "knowledge_graph/dimension-values/migration-types/migration-plan-downgrade.md"
+    },
+    "knowledge_graph/dimension-values/migration-types/migration-plan-upgrade.md": {
+      "sha256": "08022dbdfc15375e392d045500f545a8d370c55e582dee04ba93249a1f0b8b38",
+      "source": "knowledge_graph/dimension-values/migration-types/migration-plan-upgrade.md"
+    },
+    "knowledge_graph/dimension-values/plan-tiers/_template.md": {
+      "sha256": "b322d03aafa2c8c6c57b7d47233c4c31b3f51a74121b4f755497f808b5cfd07a",
+      "source": "knowledge_graph/dimension-values/plan-tiers/_template.md"
+    },
+    "knowledge_graph/dimension-values/plan-tiers/plan-basic.md": {
+      "sha256": "bf75be9976f46bdb1c1f0f16381122cfbe1e132ea7521f1a964fb641ae2944f5",
+      "source": "knowledge_graph/dimension-values/plan-tiers/plan-basic.md"
+    },
+    "knowledge_graph/dimension-values/plan-tiers/plan-enterprise.md": {
+      "sha256": "051d72eaf9b86e87aa117fdafabe5261be97702a491e5017f73eb06995fe1f47",
+      "source": "knowledge_graph/dimension-values/plan-tiers/plan-enterprise.md"
+    },
+    "knowledge_graph/dimension-values/plan-tiers/plan-pro.md": {
+      "sha256": "b950494da273b1db64190eaeb3e564da86b83037631a6c46f95afd6406912c55",
+      "source": "knowledge_graph/dimension-values/plan-tiers/plan-pro.md"
+    },
+    "knowledge_graph/dimension-values/quality-sub-markers/_template.md": {
+      "sha256": "ebd9c752b7a1f29fa608986c9b4a60b1b5b92b1ee4e3bf20b25c6c485b0a6f4d",
+      "source": "knowledge_graph/dimension-values/quality-sub-markers/_template.md"
+    },
+    "knowledge_graph/dimension-values/quality-sub-markers/quality-csat-detractor.md": {
+      "sha256": "6a4214f4b3fb1f9f863b04c98def4c01da24756984335f77f81d7268ca70d8e5",
+      "source": "knowledge_graph/dimension-values/quality-sub-markers/quality-csat-detractor.md"
+    },
+    "knowledge_graph/dimension-values/quality-sub-markers/quality-nps-promoter.md": {
+      "sha256": "e3c304990f1933371ef83e6245839dc4d6090e9bf2697a7ff2f379816e830617",
+      "source": "knowledge_graph/dimension-values/quality-sub-markers/quality-nps-promoter.md"
+    },
+    "knowledge_graph/dimension-values/quality-sub-markers/quality-resolved-first-contact.md": {
+      "sha256": "ba398a3f6ffbc6380d745f44ef03039c5fcf9862a4b46ab94675a93f6cbc64da",
+      "source": "knowledge_graph/dimension-values/quality-sub-markers/quality-resolved-first-contact.md"
+    },
+    "knowledge_graph/dimension-values/quality-sub-markers/quality-transferred.md": {
+      "sha256": "e0fe05e7f652849672bf68217e7af2349a4c3af7645e975d84d50287676039b5",
+      "source": "knowledge_graph/dimension-values/quality-sub-markers/quality-transferred.md"
+    },
+    "knowledge_graph/domains/_template.md": {
+      "sha256": "949cadca21d0d19653978580a193e8ea2189000b693ad4e5edd866146cb21d61",
+      "source": "knowledge_graph/domains/_template.md"
+    },
+    "knowledge_graph/domains/account-health/README.md": {
+      "sha256": "9312077035d69f0b98b238a12fc79db45d495ebf41bdbe61819ee03a095fd97b",
+      "source": "knowledge_graph/domains/account-health/README.md"
+    },
+    "knowledge_graph/domains/account-health/business-context/_template.md": {
+      "sha256": "a6992b1fb1f46c995e9db0898cdd232d275c8ca0d42472963b1f2d8817e88830",
+      "source": "knowledge_graph/domains/account-health/business-context/_template.md"
+    },
+    "knowledge_graph/domains/account-health/business-context/account-health-score.md": {
+      "sha256": "de2f11c0a60cade75e61298b095e276568f665a855cacd86065d7ae2a287ea42",
+      "source": "knowledge_graph/domains/account-health/business-context/account-health-score.md"
+    },
+    "knowledge_graph/domains/account-health/sql-patterns/_template.md": {
+      "sha256": "84cab9c29ebe95ab3c9c8b5e8ff6a3eb191bb1a0317cf71ce82a24eedaad61d9",
+      "source": "knowledge_graph/domains/account-health/sql-patterns/_template.md"
+    },
+    "knowledge_graph/domains/account-health/sql-patterns/account_contact_intensity.md": {
+      "sha256": "5cb6caba55e2f6d4b02fa0a0343ecc15a8050762c1efd4024a66eacc0b7af865",
+      "source": "knowledge_graph/domains/account-health/sql-patterns/account_contact_intensity.md"
+    },
+    "knowledge_graph/domains/agent-hub/README.md": {
+      "sha256": "2f57f1ad758e9a84f4cfa1b0c86e26a29eb77d83f0f364145f1ea3398eaf37c7",
+      "source": "knowledge_graph/domains/agent-hub/README.md"
+    },
+    "knowledge_graph/domains/agent-hub/analytical/_template.md": {
+      "sha256": "1db4987851c4cd0ecb5968078d6ca0a9268e059cee493ce8188306a77ecb1868",
+      "source": "knowledge_graph/domains/agent-hub/analytical/_template.md"
+    },
+    "knowledge_graph/domains/agent-hub/analytical/agent-ranking-policy.md": {
+      "sha256": "6fb72ed1872514c9adedc413771936a47bdbb3c69a2af6803581f81fb706d2b7",
+      "source": "knowledge_graph/domains/agent-hub/analytical/agent-ranking-policy.md"
+    },
+    "knowledge_graph/domains/agent-hub/business-context/_template.md": {
+      "sha256": "abc6b10d732f6a148cd194d842e3fab275744c6839fb6b0a3427819a19e1c3ba",
+      "source": "knowledge_graph/domains/agent-hub/business-context/_template.md"
+    },
+    "knowledge_graph/domains/agent-hub/business-context/agent-hub-model.md": {
+      "sha256": "011f41a9c295b3d40bd0bc2063479f172febc0f707ae198233b53f1a039a5c55",
+      "source": "knowledge_graph/domains/agent-hub/business-context/agent-hub-model.md"
+    },
+    "knowledge_graph/domains/agent-hub/sql-patterns/_template.md": {
+      "sha256": "315e035edaecacfe4045a8e69bae5faa4b567f6f8340c78161c04c6a7368c951",
+      "source": "knowledge_graph/domains/agent-hub/sql-patterns/_template.md"
+    },
+    "knowledge_graph/domains/agent-hub/sql-patterns/agent_scorecard.md": {
+      "sha256": "f5d77e93d7cccd303e3a5df40c13c4d203bab737982b9028d6ae1d98bd8f813c",
+      "source": "knowledge_graph/domains/agent-hub/sql-patterns/agent_scorecard.md"
+    },
+    "knowledge_graph/domains/ai-assist/README.md": {
+      "sha256": "aa30316b4fb2332dee7b0cdf20cf4d76c2fd4c6629aaa926388c16dcf4166ae8",
+      "source": "knowledge_graph/domains/ai-assist/README.md"
+    },
+    "knowledge_graph/domains/ai-assist/analytical/_template.md": {
+      "sha256": "7225e5efff753835beaf6c96b23e90b48a3ba0bb9ac548737a58cc53b3220af0",
+      "source": "knowledge_graph/domains/ai-assist/analytical/_template.md"
+    },
+    "knowledge_graph/domains/ai-assist/analytical/ai-assist-evaluation-design.md": {
+      "sha256": "9b1b006ae97b8ffc836d6dfa2135397dee23640c9ed0535ea5a1845d0e58f278",
+      "source": "knowledge_graph/domains/ai-assist/analytical/ai-assist-evaluation-design.md"
+    },
+    "knowledge_graph/domains/ai-assist/business-context/_template.md": {
+      "sha256": "a85049c57351659a016a3f8502231499bfbe020e9cc646dee4b8208e5f6a8002",
+      "source": "knowledge_graph/domains/ai-assist/business-context/_template.md"
+    },
+    "knowledge_graph/domains/ai-assist/business-context/ai-assist-overview.md": {
+      "sha256": "70c9a988025c75e70244396b1102e462b55e90402a8cb8901943ffad1e6454cb",
+      "source": "knowledge_graph/domains/ai-assist/business-context/ai-assist-overview.md"
+    },
+    "knowledge_graph/domains/partner-channel/README.md": {
+      "sha256": "f45d6756e4cae63ac37bbe2d3dda3bf4733376742f966d69fddb185f94325fed",
+      "source": "knowledge_graph/domains/partner-channel/README.md"
+    },
+    "knowledge_graph/domains/partner-channel/analytical/_template.md": {
+      "sha256": "e9039b3b3b4fbfc78a3d79775166a648f72a0deceb9853d56bb31c8217787a49",
+      "source": "knowledge_graph/domains/partner-channel/analytical/_template.md"
+    },
+    "knowledge_graph/domains/partner-channel/analytical/partner-channel-proxy-policy.md": {
+      "sha256": "611b2543d77ffe698daa7443eb73eb512c433c18efb22c0fbd02dcea4365d173",
+      "source": "knowledge_graph/domains/partner-channel/analytical/partner-channel-proxy-policy.md"
+    },
+    "knowledge_graph/domains/partner-channel/business-context/_template.md": {
+      "sha256": "422bf5c22ee2036d037cbf90aa26ef3a0002088d456f24235caf7a02d7de05a9",
+      "source": "knowledge_graph/domains/partner-channel/business-context/_template.md"
+    },
+    "knowledge_graph/domains/partner-channel/business-context/partner-channel-overview.md": {
+      "sha256": "ae51b4cf804ddd4f58e2bbcdc9f6319a5b4363aa485a21dd20ce43c92cf42e57",
+      "source": "knowledge_graph/domains/partner-channel/business-context/partner-channel-overview.md"
+    },
+    "knowledge_graph/domains/proactive-success/README.md": {
+      "sha256": "48f830f06e2b5154172a7190a3a8f5cd378f3bc31e466410cb35ad18ea527eb6",
+      "source": "knowledge_graph/domains/proactive-success/README.md"
+    },
+    "knowledge_graph/domains/proactive-success/business-context/_template.md": {
+      "sha256": "28da350d6551407b80489ab3518fa765504f369ed197eb4b6830b40184430c59",
+      "source": "knowledge_graph/domains/proactive-success/business-context/_template.md"
+    },
+    "knowledge_graph/domains/proactive-success/business-context/proactive-success-playbook.md": {
+      "sha256": "9f5e01cc9c904af46fe864e8b305445521f1f7a728d43721b1eb2a7ab4a6d036",
+      "source": "knowledge_graph/domains/proactive-success/business-context/proactive-success-playbook.md"
+    },
+    "knowledge_graph/domains/proactive-success/sql-patterns/_template.md": {
+      "sha256": "f93ee78cc454dc8cb698fcfc4f41d802b446891a1855df912d5117c37abdc950",
+      "source": "knowledge_graph/domains/proactive-success/sql-patterns/_template.md"
+    },
+    "knowledge_graph/domains/proactive-success/sql-patterns/enterprise_repeat_contact_accounts.md": {
+      "sha256": "f8def925645e42b9269fb83458ae7f733d8f36f82a17f890a451c9098361a487",
+      "source": "knowledge_graph/domains/proactive-success/sql-patterns/enterprise_repeat_contact_accounts.md"
+    },
+    "knowledge_graph/domains/program-fcr-uplift/README.md": {
+      "sha256": "196e8fea3ea33bcdf0dfaeba38e510695bdf95109338c7f35ea3e220e25c46bd",
+      "source": "knowledge_graph/domains/program-fcr-uplift/README.md"
+    },
+    "knowledge_graph/domains/program-fcr-uplift/analytical/_template.md": {
+      "sha256": "d20f32a63ef8eb812dd48abacef107228b5e2ede8553d190af37462ccd08d8ee",
+      "source": "knowledge_graph/domains/program-fcr-uplift/analytical/_template.md"
+    },
+    "knowledge_graph/domains/program-fcr-uplift/analytical/program-fcr-uplift-measurement.md": {
+      "sha256": "78705a095e67daf5f99c5030c7f03735b598fd17263405ea2ae5d90ab1bf66fa",
+      "source": "knowledge_graph/domains/program-fcr-uplift/analytical/program-fcr-uplift-measurement.md"
+    },
+    "knowledge_graph/domains/program-fcr-uplift/business-context/_template.md": {
+      "sha256": "da7649d4218aafb348a5e1bc3dc91feb5bda25d50dd989f9b6ff60f64f913451",
+      "source": "knowledge_graph/domains/program-fcr-uplift/business-context/_template.md"
+    },
+    "knowledge_graph/domains/program-fcr-uplift/business-context/program-fcr-uplift-charter.md": {
+      "sha256": "6eb29178a5be980f15bb95d0a0010eab21565cfb97447e449a3812f00099d7ef",
+      "source": "knowledge_graph/domains/program-fcr-uplift/business-context/program-fcr-uplift-charter.md"
+    },
+    "knowledge_graph/domains/program-fcr-uplift/sql-patterns/_template.md": {
+      "sha256": "347cd175782858621a9effae7fae49d7ee1d89132de4dc2c0ebfe193d04051e9",
+      "source": "knowledge_graph/domains/program-fcr-uplift/sql-patterns/_template.md"
+    },
+    "knowledge_graph/domains/program-fcr-uplift/sql-patterns/fcr_by_topic_quarter.md": {
+      "sha256": "b5cafacb053a13f56ea9cb6f636a4f41d39ad582f8f5e0d41c979bbff89ec91d",
+      "source": "knowledge_graph/domains/program-fcr-uplift/sql-patterns/fcr_by_topic_quarter.md"
+    },
+    "knowledge_graph/log/data-incidents/_template.md": {
+      "sha256": "dd03bc920d7370ebd702a61ebe033ef60fa6e29396768ef82db367f9e9e75bdc",
+      "source": "knowledge_graph/log/data-incidents/_template.md"
+    },
+    "knowledge_graph/log/data-incidents/survey-gap-2025-12.md": {
+      "sha256": "3a867d96f953195b267fdf0dbfcdfb72800969ff88a3eed2eaf759964797b1ef",
+      "source": "knowledge_graph/log/data-incidents/survey-gap-2025-12.md"
+    },
+    "knowledge_graph/log/data-incidents/tenure-dates-precede-activity.md": {
+      "sha256": "70378156236472d07d0e63d49f7ed3377a2de916d1e3e9ce0cfb357c72474c01",
+      "source": "knowledge_graph/log/data-incidents/tenure-dates-precede-activity.md"
+    },
+    "knowledge_graph/log/findings/2025-08-25-partner-b-chat-fcr-drop.md": {
+      "sha256": "3097dcbdc643eb44f781dce203412b90533a4c807681cb51afd1bec92efcfa02",
+      "source": "knowledge_graph/log/findings/2025-08-25-partner-b-chat-fcr-drop.md"
+    },
+    "knowledge_graph/log/findings/2025-10-14-login-outage-volume-spike.md": {
+      "sha256": "45134dc41df7e41670879850c6604d33a9a4a9e7951363b7797ba0624bedd2fc",
+      "source": "knowledge_graph/log/findings/2025-10-14-login-outage-volume-spike.md"
+    },
+    "knowledge_graph/log/findings/2025-12-15-aht-mix-shift-2025.md": {
+      "sha256": "9621ede23104ac3e88e32b82f37072bf54cbf098fc2411704e60656114a246f5",
+      "source": "knowledge_graph/log/findings/2025-12-15-aht-mix-shift-2025.md"
+    },
+    "knowledge_graph/log/findings/2025-12-20-csat-tracks-fcr.md": {
+      "sha256": "dc0d23cc0ce8f6048ec47a3f91a11fc9f5656043828adf24903d73e2ac400d41",
+      "source": "knowledge_graph/log/findings/2025-12-20-csat-tracks-fcr.md"
+    },
+    "knowledge_graph/log/findings/2025-12-20-partner-b-structural-fcr-gap.md": {
+      "sha256": "d9d27af1e8a228a671be294dfcefe8d1c50dee1dfe10499d9f844847e4426054",
+      "source": "knowledge_graph/log/findings/2025-12-20-partner-b-structural-fcr-gap.md"
+    },
+    "knowledge_graph/log/findings/_template.md": {
+      "sha256": "cfa4d12b3a84349a26a5807f6733a360dd55b385ca94404f329061b6fd4eb22b",
+      "source": "knowledge_graph/log/findings/_template.md"
+    },
+    "knowledge_graph/methodology/analysis-patterns/_template.md": {
+      "sha256": "26db1de1adf635d8a987e21b8089359c089beff7033e675e571883a5a7654066",
+      "source": "knowledge_graph/methodology/analysis-patterns/_template.md"
+    },
+    "knowledge_graph/methodology/analysis-patterns/monthly-business-review.md": {
+      "sha256": "7514c8a16045d16f976a92b8d78e252c432e3676504c191667e2b18e4398c444",
+      "source": "knowledge_graph/methodology/analysis-patterns/monthly-business-review.md"
+    },
+    "knowledge_graph/methodology/analysis-patterns/program-impact-evaluation.md": {
+      "sha256": "f817e0e285cf24087a7bb7afd38d3b1f079d23b7b05548e1f5c0ccf0eb65a32f",
+      "source": "knowledge_graph/methodology/analysis-patterns/program-impact-evaluation.md"
+    },
+    "knowledge_graph/methodology/analysis-patterns/rca-rate-mix.md": {
+      "sha256": "d84190d9c30e7d9eeb7bc9509caa02394f43e8d9481c3e1dd30dbb3b5d5d6df6",
+      "source": "knowledge_graph/methodology/analysis-patterns/rca-rate-mix.md"
+    },
+    "knowledge_graph/methodology/analysis-patterns/survey-metric-diagnosis.md": {
+      "sha256": "91363227c6a076d728c831ef050dd7962ee79308beffc474dde91c916f938a1c",
+      "source": "knowledge_graph/methodology/analysis-patterns/survey-metric-diagnosis.md"
+    },
+    "knowledge_graph/methodology/analysis-patterns/vendor-performance-review.md": {
+      "sha256": "591a5a6a6267282f0537f57ba1de66f2ddd26786d8751c5e49fce84a60336d5f",
+      "source": "knowledge_graph/methodology/analysis-patterns/vendor-performance-review.md"
+    },
+    "knowledge_graph/methodology/analysis-patterns/volume-spike-triage.md": {
+      "sha256": "aa023e643bf2328fcebb4761fa8ec66324a1c45e633fa4723565732d0394d74c",
+      "source": "knowledge_graph/methodology/analysis-patterns/volume-spike-triage.md"
+    },
+    "knowledge_graph/methodology/analytical/_template.md": {
+      "sha256": "3220004dc035af6dbfe18f1d5aa2c229d3c0bd54c01758b4fde252d0497e1ccf",
+      "source": "knowledge_graph/methodology/analytical/_template.md"
+    },
+    "knowledge_graph/methodology/analytical/data-freshness-policy.md": {
+      "sha256": "f2bb5e3b0ad68ac5649c2bc553c34441628930644bcceb2e647ac059ac60e63e",
+      "source": "knowledge_graph/methodology/analytical/data-freshness-policy.md"
+    },
+    "knowledge_graph/methodology/analytical/external-kb-policy.md": {
+      "sha256": "c82a01b46a4ddb90b3fb5ab0c5662d9ac551ec77b4e374345d72d8adb0254fbe",
+      "source": "knowledge_graph/methodology/analytical/external-kb-policy.md"
+    },
+    "knowledge_graph/methodology/analytical/itt-method.md": {
+      "sha256": "8c8c2351ed37fd551b9c625de975767a14f66d7cd32eced9fd13a51e4391ee80",
+      "source": "knowledge_graph/methodology/analytical/itt-method.md"
+    },
+    "knowledge_graph/methodology/analytical/output-format-spec.md": {
+      "sha256": "64fdfc035ac1c431fff8c81cb888df4303935648dfbecd0a440cfc00691bda81",
+      "source": "knowledge_graph/methodology/analytical/output-format-spec.md"
+    },
+    "knowledge_graph/methodology/analytical/rate-mix-method.md": {
+      "sha256": "ca4ce8fa1322dff37df5220a318f38479a6d90bec3354ceeaa9dccacfc2b9973",
+      "source": "knowledge_graph/methodology/analytical/rate-mix-method.md"
+    },
+    "knowledge_graph/methodology/analytical/significance-before-narrative.md": {
+      "sha256": "d450757fb19a5d187e916b6622426540bd8dd01af8323eb713a417b0b1aa0f45",
+      "source": "knowledge_graph/methodology/analytical/significance-before-narrative.md"
+    },
+    "knowledge_graph/methodology/analytical/significance-policy.md": {
+      "sha256": "a91ba983583ac2fb391e7cd0693870522f3e3fcce479e3de53c67e284173080b",
+      "source": "knowledge_graph/methodology/analytical/significance-policy.md"
+    },
+    "knowledge_graph/methodology/analytical/simpsons-paradox-guard.md": {
+      "sha256": "51f9d44c3092fd99500e822eb406ca093e53206037b8878b55b8671fb6cacfe6",
+      "source": "knowledge_graph/methodology/analytical/simpsons-paradox-guard.md"
+    },
+    "knowledge_graph/methodology/analytical/tiering.md": {
+      "sha256": "33e1080ea1a8ecb0982a8948171ec1eaa0bff7ae1eb1d28eab4986f73e7fbc9f",
+      "source": "knowledge_graph/methodology/analytical/tiering.md"
+    },
+    "knowledge_graph/reference/_template.md": {
+      "sha256": "ef3149aedb6b9b204085cbe5cbe875d49eaa52aced5c66ddf1300b19d595ec99",
+      "source": "knowledge_graph/reference/_template.md"
+    },
+    "knowledge_graph/reference/contact-driver-taxonomy.md": {
+      "sha256": "21376657c4d51b0eaee7c76c0022de616de35ddf8b88bb5889622bd9d11fb25d",
+      "source": "knowledge_graph/reference/contact-driver-taxonomy.md"
+    },
+    "knowledge_graph/reference/friction-points/_template.md": {
+      "sha256": "e720fa11b03969da7ac216257fbe449871a3770fde452fb5e13d4b136b79e589",
+      "source": "knowledge_graph/reference/friction-points/_template.md"
+    },
+    "knowledge_graph/reference/friction-points/friction-bug-reports.md": {
+      "sha256": "c494b51ed10e3d611db398d39fb8a515f9489fe4d2ffde5324a9bb08bc391a66",
+      "source": "knowledge_graph/reference/friction-points/friction-bug-reports.md"
+    },
+    "knowledge_graph/reference/friction-points/friction-login-lockout.md": {
+      "sha256": "1e544d4286cf9f7f5181610b6a9fed65cc05c3fe1259f4d08615f5ad90dda094",
+      "source": "knowledge_graph/reference/friction-points/friction-login-lockout.md"
+    },
+    "lib/spa/__init__.py": {
+      "sha256": "cf4bb4128e72fb502a2c0c9e87f4020bc90a4268c6122cb80875de3131af5ef0",
+      "source": "src/spa/__init__.py"
+    },
+    "lib/spa/analytics/__init__.py": {
+      "sha256": "5a0f492f73218031c10af92072771ad76db40f6a7045e8fe051fae91a53b5905",
+      "source": "src/spa/analytics/__init__.py"
+    },
+    "lib/spa/analytics/business_review.py": {
+      "sha256": "fbb29ce272e69f8809a9bd23269f7bc6a7b8db9f1a4dbb90455eb94688406f53",
+      "source": "src/spa/analytics/business_review.py"
+    },
+    "lib/spa/analytics/causal.py": {
+      "sha256": "a2e6af1c37d3ee9c89225192fdc8ce909f3863c8ac34b187aa7754e24f43d03b",
+      "source": "src/spa/analytics/causal.py"
+    },
+    "lib/spa/analytics/data_quality.py": {
+      "sha256": "e833a5cdf7faf34f887a070c83effaeca1b1f379255ea142d76276dabbd57ae9",
+      "source": "src/spa/analytics/data_quality.py"
+    },
+    "lib/spa/analytics/data_utils.py": {
+      "sha256": "962d4639039bdf0a93d8e3e889b5a53f81bf27e3ac79cb3413ae9e0c322a0144",
+      "source": "src/spa/analytics/data_utils.py"
+    },
+    "lib/spa/analytics/rate_mix.py": {
+      "sha256": "682937d9f745f59bafecde2e2e34b7106d4ae0ba27c04d0bd000572cf15d6baf",
+      "source": "src/spa/analytics/rate_mix.py"
+    },
+    "lib/spa/analytics/stats.py": {
+      "sha256": "ab37b18f7be7b1dd027bfeee35b5d5c0d54c117acf1b3ef52779e47689fb0d4a",
+      "source": "src/spa/analytics/stats.py"
+    },
+    "lib/spa/cli.py": {
+      "sha256": "abef25cbdf54e26ccbc8f25fc188e0a6caa60675cde878690646028d0ff3173b",
+      "source": "src/spa/cli.py"
+    },
+    "lib/spa/crawler/__init__.py": {
+      "sha256": "1e12e4c54cd8c571e1c0650921667dd76d99bf2fc0635e97d1c3b624e463d861",
+      "source": "src/spa/crawler/__init__.py"
+    },
+    "lib/spa/crawler/classify.py": {
+      "sha256": "16bfd7d48a8a74d73d93aff705e357a67092461a7563446b71c2b01e6bb32584",
+      "source": "src/spa/crawler/classify.py"
+    },
+    "lib/spa/crawler/crawl.py": {
+      "sha256": "016cb3bae9b779d2c9123f6cce3413b320c4164175a105733d6c0845aece83a0",
+      "source": "src/spa/crawler/crawl.py"
+    },
+    "lib/spa/crawler/extract.py": {
+      "sha256": "5370a0e7ebcc9cb577af47b3524b0bfec4ef11b827c86e151bc9fb23d93a2955",
+      "source": "src/spa/crawler/extract.py"
+    },
+    "lib/spa/crawler/fetcher.py": {
+      "sha256": "ce180392dc4dbf41bdc512604628ee729991806a83d75a8ba09f4e257976710e",
+      "source": "src/spa/crawler/fetcher.py"
+    },
+    "lib/spa/crawler/generator.py": {
+      "sha256": "8451d319e86383ec35a4f8e493684544c54fcdd456c3629d347bc3ad69db5c58",
+      "source": "src/spa/crawler/generator.py"
+    },
+    "lib/spa/crawler/manifest.py": {
+      "sha256": "f988a751c05a87acc24437709df3889c4f3bff6be104c15c1d76a894904ac86b",
+      "source": "src/spa/crawler/manifest.py"
+    },
+    "lib/spa/data/__init__.py": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "source": "src/spa/data/__init__.py"
+    },
+    "lib/spa/data/generate.py": {
+      "sha256": "35ea0910bf241ace90f08999566699cb879bf65e31ae149ec7e0023e4e790bbd",
+      "source": "src/spa/data/generate.py"
+    },
+    "lib/spa/data/transcripts.py": {
+      "sha256": "72fe08d12e97c7e6b1837a827c847ecd5d50dedb18273d59d47178a72244803a",
+      "source": "src/spa/data/transcripts.py"
+    },
+    "lib/spa/doctor.py": {
+      "sha256": "4cee398d7c68606441d8e55f8f797bbda83b632d847a0f81decb8ceb96c4f75f",
+      "source": "src/spa/doctor.py"
+    },
+    "lib/spa/errors.py": {
+      "sha256": "ba4c2c3e3b2228c11797bf2c05b9b322f368d3c93e13954b47910b0a9e0a5aad",
+      "source": "src/spa/errors.py"
+    },
+    "lib/spa/evals/__init__.py": {
+      "sha256": "90a525b841e4d1d030bd7c4678a30d34ca8fdd3828707b299fdcd907cc9a8f5a",
+      "source": "src/spa/evals/__init__.py"
+    },
+    "lib/spa/evals/baseline.py": {
+      "sha256": "df95f2d5d6458e9d6395d9ed14e4784424c656a2bc5bf666a52774f4f9663b66",
+      "source": "src/spa/evals/baseline.py"
+    },
+    "lib/spa/evals/runner.py": {
+      "sha256": "b646ab9fedb1d76469b3a4f4e99c232fc15a37fdabcd1f6be4b8fcdec49ce6b1",
+      "source": "src/spa/evals/runner.py"
+    },
+    "lib/spa/integrations/__init__.py": {
+      "sha256": "23ff77a3464a5ca88b8cb32cb79d4c6a9f0bda7281cccc5cd9c58edaa6ffbb6e",
+      "source": "src/spa/integrations/__init__.py"
+    },
+    "lib/spa/integrations/archive.py": {
+      "sha256": "8791defe429c1915baace799b9c273ed6b4b65b041070648fee2b3929cfa5865",
+      "source": "src/spa/integrations/archive.py"
+    },
+    "lib/spa/integrations/google.py": {
+      "sha256": "77744e541705c7af148da2b8a81084d1fa07a61a2b6069d50551249bcdb52c59",
+      "source": "src/spa/integrations/google.py"
+    },
+    "lib/spa/judge.py": {
+      "sha256": "fbd89556e45c88a33ccf5fc24e5553fc85b4fd68f4ec9ae10a12256be8bc5dc5",
+      "source": "src/spa/judge.py"
+    },
+    "lib/spa/kg/__init__.py": {
+      "sha256": "18a09769b12334774d9df1bcb90cc7e8984bf1d39af29ca4ffbbc0b4962503a9",
+      "source": "src/spa/kg/__init__.py"
+    },
+    "lib/spa/kg/freshness.py": {
+      "sha256": "30cdb549dada63b0453f3a293aff6e7848fb6e09439634b81c520a616e704fd5",
+      "source": "src/spa/kg/freshness.py"
+    },
+    "lib/spa/kg/index.py": {
+      "sha256": "452935cc44f9ddb6ee5898e5de7c86a93d4b28281d5e6c36d9e57cfab2cbf6ca",
+      "source": "src/spa/kg/index.py"
+    },
+    "lib/spa/kg/loader.py": {
+      "sha256": "691f131bd68cc4dc90fc964617fe705590420025306d849af64e6224ca730fad",
+      "source": "src/spa/kg/loader.py"
+    },
+    "lib/spa/kg/resolve.py": {
+      "sha256": "e10ba56ffff5157b9a301d256e175c096c3fcab18dfdd3b168d540073a1e87a0",
+      "source": "src/spa/kg/resolve.py"
+    },
+    "lib/spa/kg/review.py": {
+      "sha256": "766c084a5aff5f9bf866e6dd9de3fa461c9e849c424f1d97b6f1ad39beea13a9",
+      "source": "src/spa/kg/review.py"
+    },
+    "lib/spa/kg/taxonomy.py": {
+      "sha256": "1839eb0112e1084fe52ec59f4f7dbdc5d6c0b4359cfcf00a88ae7ec32428900b",
+      "source": "src/spa/kg/taxonomy.py"
+    },
+    "lib/spa/kg/validate.py": {
+      "sha256": "4413fa880b2629d1a759966c9bd8a6cdba3a1c4cdba3a7b716337809bd5eab83",
+      "source": "src/spa/kg/validate.py"
+    },
+    "lib/spa/logging_config.py": {
+      "sha256": "b5d6b737fe6d725eb7e289c1cc4807867905163cea9e2b5512bead7268fbbc1a",
+      "source": "src/spa/logging_config.py"
+    },
+    "lib/spa/paths.py": {
+      "sha256": "6cc6b589b80ccf1166e655dbd84a99b15759e1d299b93b5cd0973aecb5140d42",
+      "source": "src/spa/paths.py"
+    },
+    "lib/spa/periods.py": {
+      "sha256": "d9b596c9ff31c7078247f852926ed5326e057c70669316aec891ceb3df8b35a9",
+      "source": "src/spa/periods.py"
+    },
+    "lib/spa/rca.py": {
+      "sha256": "c11bb358d48f4df3a26bff6872cbb0e4240b18865932e1f140ef725c137cd232",
+      "source": "src/spa/rca.py"
+    },
+    "lib/spa/registry.py": {
+      "sha256": "b887e887fcbb889deae0a24d7ef4405e6c7629c2352b36cd2a99da5bcd3c07a9",
+      "source": "src/spa/registry.py"
+    },
+    "lib/spa/retry.py": {
+      "sha256": "d16da48b29d79a3b094ce9065e89b37cf3cedfed94c3d05984d11f356aa02a1c",
+      "source": "src/spa/retry.py"
+    },
+    "lib/spa/scaffold.py": {
+      "sha256": "4877a9afd7703a0488e5901bd043591b6dd879184188622d8e29dfe933f98061",
+      "source": "src/spa/scaffold.py"
+    },
+    "lib/spa/sql/__init__.py": {
+      "sha256": "d727b1a9d8ebe9fc61cb371a0aad1f5f099ba420e503f0566824d1aa068e751f",
+      "source": "src/spa/sql/__init__.py"
+    },
+    "lib/spa/sql/backends.py": {
+      "sha256": "6e825dcf07c1fbb6e438aea83da2b53b4653b8ed6624703585520f5c120ce062",
+      "source": "src/spa/sql/backends.py"
+    },
+    "lib/spa/sql/builder.py": {
+      "sha256": "32afdc9d8c0c4c462f7edb061bba0f3f8cec1a6223110110d8dfb99889f59e3a",
+      "source": "src/spa/sql/builder.py"
+    },
+    "lib/spa/sql/cache.py": {
+      "sha256": "de49a2f922ceb1f815520313fb0a5e4142b332a55e419af690b0219fc0fafdb5",
+      "source": "src/spa/sql/cache.py"
+    },
+    "lib/spa/sql/contract.py": {
+      "sha256": "85472d7b2382e1ae28d84adadf2cfdb2fec16fbf88f96efc36a05949350c821e",
+      "source": "src/spa/sql/contract.py"
+    },
+    "lib/spa/sql/duckdb_safe.py": {
+      "sha256": "f193dd5ffceb6f8ec2526f866bb24408ac53cdd7ba559e1391c4b48d30173ebc",
+      "source": "src/spa/sql/duckdb_safe.py"
+    },
+    "lib/spa/sql/executor.py": {
+      "sha256": "2365948d57e7e2f27d8d1c992769355b96f61e797e2837cf921e5422502a85dc",
+      "source": "src/spa/sql/executor.py"
+    },
+    "lib/spa/sql/guard.py": {
+      "sha256": "a29a979d09fc975ed51ee0853a96ac468b71c3e2941bc28a377dbd365aee5f8a",
+      "source": "src/spa/sql/guard.py"
+    },
+    "lib/spa/sql/schema_cache.py": {
+      "sha256": "36e2ef9218ffb916b8fbcb63efbaa121dcbd5e0ddcb09a130684b9f657f200bf",
+      "source": "src/spa/sql/schema_cache.py"
+    },
+    "lib/spa/sql_executor.py": {
+      "sha256": "2507156ac27b791df13221d4f44b55eb404b599c36bde83ba22e8e08b6ed6728",
+      "source": "src/spa/sql_executor.py"
+    },
+    "lib/spa/tracing.py": {
+      "sha256": "3b195f740b54045454fa1818d7bf11cc4ff49ae209e542a735c4b7c58c632a98",
+      "source": "src/spa/tracing.py"
+    },
+    "lib/spa/voc/__init__.py": {
+      "sha256": "f321a9316cdcf38080e4ea98d2820d2145c8d77bb8f9aab8bb6b44d7c9b8fc6d",
+      "source": "src/spa/voc/__init__.py"
+    },
+    "lib/spa/voc/friction.py": {
+      "sha256": "9f0cda8628b1a40a6ca21263ed174ae246f012cef9af1c158abbed14bb08bbef",
+      "source": "src/spa/voc/friction.py"
+    },
+    "lib/spa/voc/search.py": {
+      "sha256": "85a6044ff250784a4c9da6c285acca272b19a055059678c0713816947f20bab6",
+      "source": "src/spa/voc/search.py"
+    },
+    "lib/spa/voc/store.py": {
+      "sha256": "b3ae6da7e49240e33251e9c216af9ca3c33a3bf357463320f871b5e3d1a4e9a8",
+      "source": "src/spa/voc/store.py"
+    },
+    "lib/spa/voc/trending.py": {
+      "sha256": "36346b999468b4716a693e765c2190a10c46ad0055a5c6635a5e43d8a4a9e052",
+      "source": "src/spa/voc/trending.py"
+    },
+    "plugin-extended-metadata.json": {
+      "sha256": "9ab6658ce5cd68a574394083155085d89013c7ff07c3365570f20dee8799871b",
+      "source": "generated"
+    },
+    "scripts/check_freshness.py": {
+      "sha256": "e287ae6bfe58a62b611c09e2419855937d0173e96707a0cfba4705ad31390f0b",
+      "source": "scripts/check_freshness.py"
+    },
+    "scripts/crawl_github.py": {
+      "sha256": "a5b725f8644c312c1ba155cbbc8b91e185750e7e98efe6eea8e61a396ea03691",
+      "source": "scripts/crawl_github.py"
+    },
+    "scripts/pr_review_sweep.py": {
+      "sha256": "5fcab79c4fe27c632aa4241a80c403fb9c37cd038a0eb763ab74ebb437de8e61",
+      "source": "scripts/pr_review_sweep.py"
+    },
+    "scripts/pyproject.toml": {
+      "sha256": "8f82570d36702c1dbf63589b807165280974ed273ad9c34f286f543c6356a6b1",
+      "source": "generated"
+    },
+    "scripts/scan_sensitive.py": {
+      "sha256": "818392b190a008f5742b72c5340c205613a514677dd3b9fedbe4b45ec08e91e0",
+      "source": "scripts/scan_sensitive.py"
+    },
+    "scripts/slack_bridge.py": {
+      "sha256": "b6da7afbbbbdb6fc1305754b6d5bb8efb74ec471e08326affea5a3d5e9942b9b",
+      "source": "scripts/slack_bridge.py"
+    },
+    "scripts/spa": {
+      "sha256": "b01e72d5bbcf7e87c78a48c4f8e83728d5bd91b97a0df5d7594e9714a4f68581",
+      "source": "generated"
+    },
+    "scripts/spa-python": {
+      "sha256": "a54caab202cba57360ddf2d9d6f2fe402a69aceb8d243f1f98e70f414dc6e66e",
+      "source": "generated"
+    },
+    "scripts/voc_query.py": {
+      "sha256": "1eb4c44354c41aba55ec57fc669ffb51f020ed6cc5f9e661c8059ca5a95f8d23",
+      "source": "scripts/voc_query.py"
+    },
+    "scripts/voc_setup.sh": {
+      "sha256": "4f9321992423eb93662aeee012b8be79c124dd936e49b3e44974f536c5987304",
+      "source": "scripts/voc_setup.sh"
+    },
+    "skills/account-health/SKILL.md": {
+      "sha256": "5f6887b11664e1637bceaee835e24c4785832ba72275855e3aee91225ca021f0",
+      "source": "skills/account-health/SKILL.md"
+    },
+    "skills/agent-hub/SKILL.md": {
+      "sha256": "11568794c26b278a01b4d16b21a3ecfa99db513c65ff16bad97181461fab3cc5",
+      "source": "skills/agent-hub/SKILL.md"
+    },
+    "skills/business-review/SKILL.md": {
+      "sha256": "1147e29b05651e1a20c4ba120aea229f6c4ad73af12c2f770a276f67510a2bfa",
+      "source": "skills/business-review/SKILL.md"
+    },
+    "skills/causal/SKILL.md": {
+      "sha256": "1ea0d501be4dc0bb9877a2309ba9b509163842fc0816e5c6eb451f5f7f16fa34",
+      "source": "skills/causal/SKILL.md"
+    },
+    "skills/contribute/SKILL.md": {
+      "sha256": "3f9f55224a24c4b12b5508f1f4da31a943a62066ca4493a7471a0cf215de49b2",
+      "source": "skills/contribute/SKILL.md"
+    },
+    "skills/daily-brief/SKILL.md": {
+      "sha256": "e615be6054ba9a3e8bd0eebf60e86e109e7d7f98a14051bb323a2c78eb9787de",
+      "source": "skills/daily-brief/SKILL.md"
+    },
+    "skills/external-kb/SKILL.md": {
+      "sha256": "fa4d256afd7019b40cb2c7db3cd0761c96026a48aabf95b0b56ef3ec8207d3ff",
+      "source": "skills/external-kb/SKILL.md"
+    },
+    "skills/github-crawler/SKILL.md": {
+      "sha256": "56d7da490e7459a987b771fe60432c32069c3797b6aa71220e3591b2460127fa",
+      "source": "skills/github-crawler/SKILL.md"
+    },
+    "skills/insights/SKILL.md": {
+      "sha256": "5889ed3351fc6bf05c0d650d68baf08f2668aab20908a828b24aed4aafa89693",
+      "source": "skills/insights/SKILL.md"
+    },
+    "skills/judge/SKILL.md": {
+      "sha256": "a0ee648bffded33b7718c5a8ae28f72f7059941830180986a3f0477aec1a8195",
+      "source": "skills/judge/SKILL.md"
+    },
+    "skills/kg-resolver/SKILL.md": {
+      "sha256": "cb7861f9661c8dd456063231e91807a128bf83be32e23875c3eff36fbcad4987",
+      "source": "skills/kg-resolver/SKILL.md"
+    },
+    "skills/metrics/SKILL.md": {
+      "sha256": "790208627f8db13a15e85237a0b84352faf98d0a5add8cfa5dfc0aba73e102ad",
+      "source": "skills/metrics/SKILL.md"
+    },
+    "skills/model-routing/SKILL.md": {
+      "sha256": "0b728afc946742c4aa7786f0f25bc7892ebc8374486953aef2d4d405d6636c35",
+      "source": "skills/model-routing/SKILL.md"
+    },
+    "skills/new-domain/SKILL.md": {
+      "sha256": "773d6a1bf82561694983cdbab3db3e8d6fe876d2c6a073dd48f55b3c4d889f28",
+      "source": "skills/new-domain/SKILL.md"
+    },
+    "skills/orchestration/SKILL.md": {
+      "sha256": "ac25fa1667d03644969d77bd07aa63179e897ec24f0f33bf7c89cfb13e1e9301",
+      "source": "skills/orchestration/SKILL.md"
+    },
+    "skills/pr-review-invoke/SKILL.md": {
+      "sha256": "5331c371f1f7fb09a7d3746d3c2e7add18b5f857bd0a3a69e28144e5fbb2f56f",
+      "source": "skills/pr-review-invoke/SKILL.md"
+    },
+    "skills/pr-review/SKILL.md": {
+      "sha256": "23011c2e60b9ee726e6bf173d1f51497c35439a94fddff16ae2b5984c935a952",
+      "source": "skills/pr-review/SKILL.md"
+    },
+    "skills/rca/SKILL.md": {
+      "sha256": "e247cfebf6c541b08467698573b1322167576d4959b3ccf4681664d2da2b7ae4",
+      "source": "skills/rca/SKILL.md"
+    },
+    "skills/slack/SKILL.md": {
+      "sha256": "93c54a1a1aa2c61dce888f971146f028637145be621238fac374e7803b66c04b",
+      "source": "skills/slack/SKILL.md"
+    },
+    "skills/sql/SKILL.md": {
+      "sha256": "c4bc2857adfcca89aa77a664bf4d3a1cdf5173d03731f7985ee84646d46b40aa",
+      "source": "skills/sql/SKILL.md"
+    },
+    "skills/stats/SKILL.md": {
+      "sha256": "2a1eb96f6e796c71bd52cdec0cf5c6e586d9e24dd834bf3621dd4b1b7484599f",
+      "source": "skills/stats/SKILL.md"
+    },
+    "skills/viz/SKILL.md": {
+      "sha256": "6b7f582cfa3106037e32b47b4900eac67bf8411d4e543c4b3ce8ec7fcdb50a6b",
+      "source": "skills/viz/SKILL.md"
+    },
+    "skills/voc/SKILL.md": {
+      "sha256": "098d127234a307b5bc63ae174d8f69a2c2a099e46811845c0a818b04a3980065",
+      "source": "skills/voc/SKILL.md"
+    },
+    "skills/warehouse/SKILL.md": {
+      "sha256": "7f3292368d350a986567042a66e0a6e066c5bce3e2079fdebd99d1e181c32d57",
+      "source": "skills/warehouse/SKILL.md"
+    }
+  }
+}

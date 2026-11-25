@@ -1,0 +1,13 @@
+{
+  "name": "service-performance-data-agent",
+  "version": "0.1.0",
+  "description": "Knowledge-graph-grounded data agent template for support operations analytics: KG resolver gate, read-only contract-checked SQL, rate/mix RCA, L1/L2 quality gates and staged KG contributions.",
+  "author": {
+    "name": "Data Agent Template"
+  },
+  "license": "MIT",
+  "keywords": ["data-agent", "knowledge-graph", "analytics", "sql", "template"],
+  "skills": "./skills/",
+  "agents": ["./agents/analyst.md", "./agents/specialist.md"],
+  "hooks": "./hooks/hooks.json"
+}

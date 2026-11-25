@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "name": "service-performance-data-agent",
+  "version": "0.1.0",
+  "description": "Knowledge-graph-grounded data agent template for support operations analytics: KG resolver gate, read-only contract-checked SQL, rate/mix RCA, L1/L2 quality gates and staged KG contributions.",
+  "license": "MIT",
+  "agent_type": "cli-agent",
+  "plugin_type": "code-context",
+  "owners": [],
+  "support": {
+    "issues": "",
+    "chat": ""
+  },
+  "tags": {
+    "domain": [
+      "support-operations",
+      "data-analysis"
+    ],
+    "lifecycle": [
+      "operate",
+      "monitor",
+      "measure"
+    ],
+    "technology": [
+      "python",
+      "sql",
+      "duckdb",
+      "markdown-knowledge-graph"
+    ]
+  },
+  "entry_points": {
+    "commands": [
+      "spa",
+      "spa-contribute",
+      "spa-doctor",
+      "spa-external-contribute",
+      "spa-pr-review-sweep"
+    ],
+    "skills": [
+      "account-health",
+      "agent-hub",
+      "business-review",
+      "causal",
+      "contribute",
+      "daily-brief",
+      "external-kb",
+      "github-crawler",
+      "insights",
+      "judge",
+      "kg-resolver",
+      "metrics",
+      "model-routing",
+      "new-domain",
+      "orchestration",
+      "pr-review",
+      "pr-review-invoke",
+      "rca",
+      "slack",
+      "sql",
+      "stats",
+      "viz",
+      "voc",
+      "warehouse"
+    ],
+    "agents": [
+      "analyst",
+      "specialist"
+    ]
+  },
+  "runtime": {
+    "launcher": "scripts/spa-python",
+    "cli": "scripts/spa",
+    "requires_python": ">=3.11",
+    "dependencies": "scripts/pyproject.toml"
+  },
+  "generated_by": "scripts/build_plugin.py",
+  "_note": "Fill owners and support before publishing to a catalogue."
+}

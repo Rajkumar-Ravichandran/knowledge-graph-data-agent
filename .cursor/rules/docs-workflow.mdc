@@ -1,0 +1,24 @@
+---
+description: Workflow for producing documents, slides and chat posts from analysis results. Apply when writing a deliverable, filling a review template, or preparing a message for a chat channel.
+alwaysApply: false
+---
+
+# Documents, slides and chat posts
+
+1. **Markdown first.** Every deliverable starts as markdown in `$SPA_HOME/output/`, in the
+   format from `knowledge_graph/methodology/analytical/output-format-spec.md`. Never write
+   deliverables into the repository.
+2. **Judge before sharing.** Run `spa judge` on the markdown. Tier 3 and 4 deliverables also
+   get the L2 rubric from the `judge` skill.
+3. **Dry run before any external write.** Filling a slide deck, sheet or document, or posting
+   to chat, starts with a dry run that shows exactly what will be written and where.
+4. **Explicit confirmation.** Write or post only after the user confirms that exact content
+   and destination in the current conversation. An edit after confirmation needs a new
+   confirmation.
+5. **Numbers come from the judged markdown.** A document or message never contains a number
+   that is not in the judged deliverable.
+6. **Charts follow the `viz` skill** and the palette in `config/palette.yaml`.
+7. **No sensitive content.** No credentials, file paths, customer identifiers or personal
+   data in shared documents or posts.
+
+Skills: `business-review` (review templates), `slack` (chat posts), `viz` (charts).

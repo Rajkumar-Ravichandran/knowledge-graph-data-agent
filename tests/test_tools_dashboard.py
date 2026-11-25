@@ -1,0 +1,51 @@
+"""scripts/build_dashboard.py: KG coverage and crawl status page."""
+
+from __future__ import annotations
+
+import datetime as dt
+
+from test_tools_kgfixture import REPO_ROOT, load_script, make_kg
+
+from spa.crawler import run_crawl
+
+dash = load_script("build_dashboard")
+DAY = dt.date(2026, 1, 10)
+
+
+def test_dashboard_without_crawls(tmp_path):
+    kg = make_kg(tmp_path / "kg")
+    out = tmp_path / "index.html"
+    assert (
+        dash.main(["--kg-root", str(kg), "--no-crawls", "--date", "2026-01-10", "--out", str(out)])
+        == 0
+    )
+    page = out.read_text()
+    assert "Generated 2026-01-10" in page and "No crawls recorded yet" in page
+    assert "<script" not in page and "http" not in page
+    assert "<td>table</td><td class='num'>2</td>" in page
+
+
+def test_dashboard_shows_gaps_and_crawls(tmp_path):
+    kg = make_kg(tmp_path / "kg")
+    path = kg / "core" / "segments" / "emea.md"
+    path.write_text(path.read_text().replace("related: []", "related: [ghost]"))
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "a.sql").write_text("SELECT o.id FROM ops.orders o")
+    manifest = tmp_path / "m.json"
+    run_crawl(str(src), kg_root=kg, manifest_path=manifest, today=DAY)
+    page = dash.build(kg, manifest, DAY)
+    assert "emea -&gt; ghost" in page
+    assert "teams" in page.split("Tables without mandatory filters")[1]
+    assert "crawl-2026-01-10-001" in page
+    assert "tables: 1" in page  # one staged draft awaiting review
+
+
+def test_dashboard_is_deterministic(tmp_path):
+    kg = make_kg(tmp_path / "kg")
+    assert dash.build(kg, None, DAY, crawls_on=False) == dash.build(kg, None, DAY, crawls_on=False)
+
+
+def test_committed_dashboard_exists_and_is_self_contained():
+    page = (REPO_ROOT / "docs" / "dashboard" / "index.html").read_text()
+    assert page.startswith("<!doctype html>") and "<script" not in page

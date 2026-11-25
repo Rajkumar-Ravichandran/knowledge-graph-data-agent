@@ -1,0 +1,231 @@
+# Golden questions for the demo domain.
+#
+# `expect` is what the KG resolver must produce. `gold_sql` (optional) is a hand-written query
+# whose result an agent's SQL must match on the shared columns; it runs through the same query
+# contract as everything else. Items without gold_sql are scored on resolution only.
+#
+# `rca` items run the deterministic root cause analysis against the planted anomalies.
+
+questions:
+  - id: def_fcr
+    question: What is first contact resolution?
+    expect: {tier: 1, metrics: [fcr_rate]}
+
+  - id: def_aht
+    question: What is AHT?
+    expect: {tier: 1, metrics: [aht_minutes]}
+
+  - id: fcr_vendor_channel
+    question: What was FCR between 2025-08-04 and 2025-08-17 by vendor and channel?
+    expect:
+      tier: 3
+      metrics: [fcr_rate]
+      dimensions: [vendor, channel]
+      start: "2025-08-04"
+      end: "2025-08-17"
+    gold_sql: |
+      SELECT a.vendor AS vendor, c.channel AS channel,
+             SUM(CASE WHEN c.resolved_first_contact THEN 1 ELSE 0 END) * 1.0 / COUNT(*) AS fcr_rate
+      FROM contacts c JOIN agents a ON c.agent_id = a.agent_id
+      WHERE c.is_test = FALSE AND c.contact_date BETWEEN DATE '2025-08-04' AND DATE '2025-08-17'
+      GROUP BY 1, 2
+
+  - id: csat_enterprise_q4
+    question: What was CSAT for enterprise customers in Q4 2025?
+    expect:
+      tier: 2
+      metrics: [csat_rate]
+      segments: [enterprise]
+      start: "2025-10-01"
+      end: "2025-12-31"
+    gold_sql: |
+      SELECT SUM(CASE WHEN s.csat_score >= 4 THEN 1 ELSE 0 END) * 1.0 / COUNT(*) AS csat_rate
+      FROM surveys s
+      JOIN contacts c ON s.contact_id = c.contact_id
+      JOIN customers cu ON c.customer_id = cu.customer_id
+      WHERE c.is_test = FALSE AND cu.plan_tier = 'enterprise'
+        AND s.response_date BETWEEN DATE '2025-10-01' AND DATE '2025-12-31'
+
+  - id: weekly_volume_october
+    question: Weekly contact volume in October 2025
+    expect:
+      tier: 2
+      metrics: [contact_volume]
+      grain: week
+      start: "2025-10-01"
+      end: "2025-10-31"
+    gold_sql: |
+      SELECT CAST(DATE_TRUNC('week', c.contact_date + INTERVAL '1' DAY) - INTERVAL '1' DAY AS DATE)
+        AS period, COUNT(*) AS contact_volume
+      FROM contacts c
+      -- complete Sunday-Saturday weeks only: partial weeks at month edges are excluded
+      WHERE c.is_test = FALSE AND c.contact_date BETWEEN DATE '2025-10-05' AND DATE '2025-10-25'
+      GROUP BY 1
+
+  - id: volume_by_topic_outage_week
+    question: How many contacts by topic in the week of 2025-10-06?
+    expect:
+      tier: 2
+      metrics: [contact_volume]
+      dimensions: [topic]
+      start: "2025-10-05"
+      end: "2025-10-11"
+    gold_sql: |
+      SELECT c.topic AS topic, COUNT(*) AS contact_volume
+      FROM contacts c
+      WHERE c.is_test = FALSE AND c.contact_date BETWEEN DATE '2025-10-05' AND DATE '2025-10-11'
+      GROUP BY 1
+
+  - id: aht_by_channel_2025
+    question: AHT by channel in 2025
+    expect:
+      tier: 2
+      metrics: [aht_minutes]
+      dimensions: [channel]
+      start: "2025-01-01"
+      end: "2025-12-31"
+    gold_sql: |
+      SELECT c.channel AS channel, SUM(c.handle_seconds) / 60.0 / COUNT(*) AS aht_minutes
+      FROM contacts c
+      WHERE c.is_test = FALSE AND c.contact_date BETWEEN DATE '2025-01-01' AND DATE '2025-12-31'
+      GROUP BY 1
+
+  - id: transfer_outsourced_september
+    question: Transfer rate for outsourced agents in September 2025
+    expect:
+      tier: 2
+      metrics: [transfer_rate]
+      segments: [outsourced]
+      start: "2025-09-01"
+      end: "2025-09-30"
+    gold_sql: |
+      SELECT SUM(CASE WHEN c.transferred THEN 1 ELSE 0 END) * 1.0 / COUNT(*) AS transfer_rate
+      FROM contacts c JOIN agents a ON c.agent_id = a.agent_id
+      WHERE c.is_test = FALSE AND a.vendor IN ('partner_a', 'partner_b')
+        AND c.contact_date BETWEEN DATE '2025-09-01' AND DATE '2025-09-30'
+
+  - id: nps_by_plan_october
+    question: Compare NPS across plan tiers for October 2025
+    expect:
+      tier: 3
+      metrics: [nps]
+      dimensions: [plan_tier]
+      start: "2025-10-01"
+      end: "2025-10-31"
+    gold_sql: |
+      SELECT cu.plan_tier AS plan_tier,
+             100.0 * (SUM(CASE WHEN s.nps_score >= 9 THEN 1 ELSE 0 END)
+                      - SUM(CASE WHEN s.nps_score <= 6 THEN 1 ELSE 0 END)) / COUNT(*) AS nps
+      FROM surveys s
+      JOIN contacts c ON s.contact_id = c.contact_id
+      JOIN customers cu ON c.customer_id = cu.customer_id
+      WHERE c.is_test = FALSE AND s.response_date BETWEEN DATE '2025-10-01' AND DATE '2025-10-31'
+      GROUP BY 1
+
+  - id: why_fcr_partner_b
+    question: Why did FCR drop for partner_b in August 2025?
+    expect:
+      tier: 3
+      metrics: [fcr_rate]
+      filters: {vendor: partner_b}
+      start: "2025-08-01"
+      end: "2025-08-31"
+    gold_sql: |
+      SELECT SUM(CASE WHEN c.resolved_first_contact THEN 1 ELSE 0 END) * 1.0 / COUNT(*) AS fcr_rate
+      FROM contacts c JOIN agents a ON c.agent_id = a.agent_id
+      WHERE c.is_test = FALSE AND a.vendor = 'partner_b'
+        AND c.contact_date BETWEEN DATE '2025-08-01' AND DATE '2025-08-31'
+
+  - id: transfer_significance
+    question: Is the change in transfer rate in August 2025 statistically significant?
+    expect:
+      tier: 4
+      metrics: [transfer_rate]
+      start: "2025-08-01"
+      end: "2025-08-31"
+    gold_sql: |
+      SELECT SUM(CASE WHEN c.transferred THEN 1 ELSE 0 END) * 1.0 / COUNT(*) AS transfer_rate
+      FROM contacts c
+      WHERE c.is_test = FALSE AND c.contact_date BETWEEN DATE '2025-08-01' AND DATE '2025-08-31'
+
+  - id: monthly_csat_self_serve
+    question: Monthly CSAT for self-serve customers in 2025
+    expect:
+      tier: 2
+      metrics: [csat_rate]
+      segments: [self_serve]
+      grain: month
+      start: "2025-01-01"
+      end: "2025-12-31"
+    gold_sql: |
+      SELECT DATE_TRUNC('month', s.response_date) AS period,
+             SUM(CASE WHEN s.csat_score >= 4 THEN 1 ELSE 0 END) * 1.0 / COUNT(*) AS csat_rate
+      FROM surveys s
+      JOIN contacts c ON s.contact_id = c.contact_id
+      JOIN customers cu ON c.customer_id = cu.customer_id
+      WHERE c.is_test = FALSE AND cu.plan_tier IN ('basic', 'pro')
+        AND s.response_date BETWEEN DATE '2025-01-01' AND DATE '2025-12-31'
+      GROUP BY 1
+
+  - id: unavailable_deflection
+    question: How much deflection did BPO agents drive in 2025?
+    expect:
+      tier: 2
+      metrics: []
+      segments: [outsourced]
+      unavailable: true
+
+  - id: fcr_chat_emea_q3
+    question: FCR on chat in the EMEA region during Q3 2025
+    expect:
+      tier: 2
+      metrics: [fcr_rate]
+      dimensions: []
+      filters: {channel: chat, region: EMEA}
+      start: "2025-07-01"
+      end: "2025-09-30"
+    gold_sql: |
+      SELECT SUM(CASE WHEN c.resolved_first_contact THEN 1 ELSE 0 END) * 1.0 / COUNT(*) AS fcr_rate
+      FROM contacts c JOIN customers cu ON c.customer_id = cu.customer_id
+      WHERE c.is_test = FALSE AND c.channel = 'chat' AND cu.region = 'EMEA'
+        AND c.contact_date BETWEEN DATE '2025-07-01' AND DATE '2025-09-30'
+
+  - id: nps_enterprise_vs_self_serve
+    question: NPS for enterprise vs self-serve customers in November 2025
+    expect:
+      tier: 3
+      metrics: [nps]
+      segments: [enterprise, self_serve]
+      start: "2025-11-01"
+      end: "2025-11-30"
+
+rca:
+  - id: rca_vendor_fcr_drop
+    metric: fcr_rate
+    baseline: ["2025-07-21", "2025-08-03"]
+    current: ["2025-08-04", "2025-08-17"]
+    expect: {direction: down, driver: "vendorxchannel=partner_b|chat"}
+
+  - id: rca_login_spike
+    metric: contact_volume
+    baseline: ["2025-09-29", "2025-10-05"]
+    current: ["2025-10-06", "2025-10-12"]
+    expect: {direction: up, driver: "topic=login"}
+
+  - id: rca_aht_mix
+    metric: aht_minutes
+    baseline: ["2025-01-01", "2025-06-30"]
+    current: ["2025-07-01", "2025-12-31"]
+    expect: {direction: down, driver: "channel=mix across channel"}
+
+  - id: rca_noise
+    metric: fcr_rate
+    baseline: ["2025-03-03", "2025-03-09"]
+    current: ["2025-03-10", "2025-03-16"]
+    expect: {direction: flat}
+
+  - id: rca_survey_gap
+    metric: csat_rate
+    baseline: ["2025-11-17", "2025-11-30"]
+    current: ["2025-12-01", "2025-12-14"]
+    expect: {caveat: survey-gap-2025-12}

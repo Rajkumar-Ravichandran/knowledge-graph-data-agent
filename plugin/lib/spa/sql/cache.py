@@ -1,0 +1,102 @@
+"""Local result cache keyed by normalised SQL, so repeated questions do not re-hit the warehouse.
+
+Results are stored as JSON (never pickle) under the cache directory outside the repo, in
+pandas' table-schema format plus the original dtypes. On read the stored dtypes are restored
+(`int32` stays `int32`, `uint8` stays `uint8`). `put` decodes what it is about to write and
+compares it with the frame; a frame that does not come back identical (columns, dtypes, values
+to 15 significant digits) -- for example one holding INTERVAL/timedelta or TIME values, or
+infinities -- is not cached at all, so a hit never returns altered data. Entries in any other
+format, or that fail to decode, are treated as misses and overwritten.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import re
+import time
+from pathlib import Path
+
+import pandas as pd
+
+from spa.paths import cache_dir
+
+FORMAT = "pandas-table-v1"
+_LITERAL_OR_SPACE = re.compile(r"('(?:[^']|'')*'|\"(?:[^\"]|\"\")*\")|\s+")
+
+
+def _normalize(sql: str) -> str:
+    """Canonical SQL for the key: sqlglot's rendering without comments (so commented-out code
+    cannot collide with live code), literal case and spacing preserved. Falls back to
+    whitespace collapsing outside quotes when the SQL does not parse."""
+    try:
+        import sqlglot
+
+        trees = [t for t in sqlglot.parse(sql) if t is not None]
+        if len(trees) == 1:
+            return trees[0].sql(comments=False)
+    except Exception:  # unparseable SQL is rejected upstream; keep the key deterministic anyway
+        pass
+    return _LITERAL_OR_SPACE.sub(lambda m: m.group(1) or " ", sql.strip().rstrip(";").strip())
+
+
+def _key(sql: str, backend: str) -> str:
+    return hashlib.sha256(f"{backend}\n{_normalize(sql)}".encode()).hexdigest()[:32]
+
+
+class QueryCache:
+    def __init__(self, root: Path | None = None, ttl_s: float = 6 * 3600):
+        self.root = Path(root or cache_dir() / "queries")
+        self.ttl_s = ttl_s
+
+    def _path(self, sql: str, backend: str) -> Path:
+        return self.root / f"{_key(sql, backend)}.json"
+
+    @staticmethod
+    def _decode(payload: dict) -> pd.DataFrame:
+        df = pd.read_json(io.StringIO(payload["table"]), orient="table")
+        for col, dtype in payload["dtypes"].items():
+            if str(df[col].dtype) != dtype:
+                df[col] = df[col].astype(dtype)
+        return df
+
+    def get(self, sql: str, backend: str) -> pd.DataFrame | None:
+        path = self._path(sql, backend)
+        if not path.exists() or time.time() - path.stat().st_mtime > self.ttl_s:
+            return None
+        try:
+            payload = json.loads(path.read_text())
+            if payload.get("format") != FORMAT:
+                return None
+            return self._decode(payload)
+        except Exception:  # any undecodable entry is a miss; the query simply runs again
+            return None
+
+    def put(self, sql: str, backend: str, df: pd.DataFrame) -> None:
+        """Store `df` unless it would not round-trip exactly (see the module docstring)."""
+        if not df.columns.is_unique:
+            return
+        try:
+            table = df.to_json(orient="table", index=False, date_format="iso", double_precision=15)
+            payload = {
+                "format": FORMAT,
+                "dtypes": {c: str(t) for c, t in df.dtypes.items()},
+                "table": table,
+            }
+            back = self._decode(payload)
+            pd.testing.assert_frame_equal(
+                back.reset_index(drop=True), df.reset_index(drop=True), rtol=1e-13, atol=0
+            )
+        except Exception:  # cannot be represented faithfully: do not cache it
+            return
+        self.root.mkdir(parents=True, exist_ok=True)
+        self._path(sql, backend).write_text(json.dumps(payload))
+
+    def clear(self) -> int:
+        if not self.root.exists():
+            return 0
+        files = list(self.root.glob("*.json"))
+        for f in files:
+            f.unlink()
+        return len(files)

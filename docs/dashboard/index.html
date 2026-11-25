@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Knowledge graph dashboard</title>
+<style>
+body{font:15px/1.5 system-ui,sans-serif;color:#1d2433;max-width:1080px;margin:0 auto;padding:24px}
+h1{margin:0} h2{margin-top:32px;border-bottom:1px solid #e3e6ec;padding-bottom:4px}
+.muted{color:#6b7385} .cards{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}
+.card{flex:1 1 150px;border:1px solid #e3e6ec;border-radius:8px;padding:12px}
+.card b{display:block;font-size:26px} .card span{color:#6b7385;font-size:13px}
+.card.warn{border-color:#e8a33d;background:#fff8ec}
+table{border-collapse:collapse;width:100%} td,th{padding:6px 8px;border-bottom:1px solid #eef0f4;text-align:left}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.bar{display:inline-block;width:140px;height:8px;background:#eef0f4;border-radius:4px;margin-right:6px}
+.bar span{display:block;height:8px;background:#4e79a7;border-radius:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+code{font-size:13px}
+</style></head><body>
+<h1>Knowledge graph dashboard</h1>
+<p class="muted">Generated 2026-11-25 by <code>scripts/build_dashboard.py</code>. Facets: context: 9, core: 40, dimension-values: 34, domains: 14, log: 7, methodology: 15, reference: 3.</p>
+<div class="cards">
+<div class="card"><b>122</b><span>nodes</span></div><div class="card"><b>15</b><span>node types</span></div>
+<div class="card warn"><b>2</b><span>staged drafts</span></div>
+<div class="card"><b>0</b><span>not verified in 180 days</span></div>
+<div class="card"><b>0</b><span>dangling references</span></div>
+<div class="card"><b>0</b><span>crawls</span></div>
+</div>
+<h2>Coverage by type</h2>
+<table><tr><th>type</th><th>nodes</th><th>canonical headings present</th></tr><tr><td>analysis-pattern</td><td class='num'>6</td><td><small class='muted'>n/a</small></td></tr><tr><td>analytical</td><td class='num'>13</td><td><small class='muted'>n/a</small></td></tr><tr><td>business-context</td><td class='num'>12</td><td><small class='muted'>n/a</small></td></tr><tr><td>data-incident</td><td class='num'>2</td><td><div class="bar"><span style="width:100%"></span></div><small>100%</small></td></tr><tr><td>dimension</td><td class='num'>6</td><td><small class='muted'>n/a</small></td></tr><tr><td>dimension-value</td><td class='num'>34</td><td><div class="bar"><span style="width:100%"></span></div><small>100%</small></td></tr><tr><td>entity</td><td class='num'>4</td><td><div class="bar"><span style="width:100%"></span></div><small>100%</small></td></tr><tr><td>finding</td><td class='num'>5</td><td><div class="bar"><span style="width:100%"></span></div><small>100%</small></td></tr><tr><td>lexicon</td><td class='num'>5</td><td><small class='muted'>n/a</small></td></tr><tr><td>metric</td><td class='num'>6</td><td><div class="bar"><span style="width:100%"></span></div><small>100%</small></td></tr><tr><td>reference</td><td class='num'>3</td><td><div class="bar"><span style="width:100%"></span></div><small>100%</small></td></tr><tr><td>segment</td><td class='num'>5</td><td><small class='muted'>n/a</small></td></tr><tr><td>sql-pattern</td><td class='num'>14</td><td><div class="bar"><span style="width:100%"></span></div><small>100%</small></td></tr><tr><td>table</td><td class='num'>4</td><td><div class="bar"><span style="width:100%"></span></div><small>100%</small></td></tr><tr><td>vendor</td><td class='num'>3</td><td><div class="bar"><span style="width:100%"></span></div><small>100%</small></td></tr></table>
+<h2>Quality gaps</h2>
+<div class="grid">
+<div><h3>Stale nodes</h3><p class='muted'>None.</p></div>
+<div><h3>Dangling references</h3><p class='muted'>None.</p></div>
+<div><h3>Tables without mandatory filters</h3><ul><li><code>agents</code></li><li><code>customers</code></li><li><code>surveys</code></li></ul></div>
+<div><h3>Metrics without caveats</h3><p class='muted'>None.</p></div>
+</div>
+<h2>Review queue</h2>
+<p>2 staged draft(s), 0 rejected. Review with <code>spa kg review list</code>.</p>
+<ul><li><code>findings: 1</code></li><li><code>lexicon: 1</code></li></ul>
+<h2>Crawler</h2>
+<p class='muted'>No crawls recorded yet. Run <code>python scripts/crawl_github.py crawl &lt;owner&gt;/&lt;repo&gt;</code>, then rebuild this page.</p>
+</body></html>

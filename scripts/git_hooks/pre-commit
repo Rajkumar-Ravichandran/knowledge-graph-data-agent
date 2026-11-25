@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Pre-commit checks on staged files only (fast):
+#   1. refuse files under output/ (outputs are archived, never committed)
+#   2. ruff lint + format check on staged Python files
+#   3. knowledge graph validation of staged node files
+#   4. sensitive-content scan of staged files
+#
+# Bypass one check:  SPA_SKIP_HOOKS=ruff,kg,scan git commit ...
+# Allow output/:     SPA_ALLOW_OUTPUT_COMMIT=1 git commit ...
+
+set -eu
+
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+PY="python3"
+[ -x "$ROOT/.venv/bin/python" ] && PY="$ROOT/.venv/bin/python"
+SKIP=",${SPA_SKIP_HOOKS:-},"
+FAILED=0
+
+staged() { git diff --cached --name-only --diff-filter=ACMR -z | tr '\0' '\n'; }
+skipped() { case "$SKIP" in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
+
+FILES="$(staged)"
+[ -z "$FILES" ] && exit 0
+
+OUTPUT_FILES="$(printf '%s\n' "$FILES" | grep -E '^output/' || true)"
+if [ -n "$OUTPUT_FILES" ] && [ "${SPA_ALLOW_OUTPUT_COMMIT:-0}" != "1" ]; then
+  echo "pre-commit: refusing files under output/ (archive them instead):"
+  printf '  %s\n' $OUTPUT_FILES
+  FAILED=1
+fi
+
+PY_FILES="$(printf '%s\n' "$FILES" | grep -E '\.py$' || true)"
+if [ -n "$PY_FILES" ] && ! skipped ruff; then
+  if "$PY" -m ruff --version >/dev/null 2>&1; then
+    # shellcheck disable=SC2086
+    "$PY" -m ruff check $PY_FILES || FAILED=1
+    # shellcheck disable=SC2086
+    "$PY" -m ruff format --check $PY_FILES || FAILED=1
+  else
+    echo "pre-commit: ruff not installed; skipping lint (pip install ruff)"
+  fi
+fi
+
+KG_FILES="$(printf '%s\n' "$FILES" | grep -E '^knowledge_graph/.*\.md$' || true)"
+if [ -n "$KG_FILES" ] && ! skipped kg; then
+  # shellcheck disable=SC2086
+  "$PY" - $KG_FILES <<'EOF' || FAILED=1
+import sys
+from pathlib import Path
+
+from spa.kg.validate import validate
+
+report = validate(files=[Path(p) for p in sys.argv[1:]])
+errors = report.errors()
+for issue in errors:
+    print(issue)
+sys.exit(1 if errors else 0)
+EOF
+fi
+
+if ! skipped scan && [ -f scripts/scan_sensitive.py ]; then
+  # shellcheck disable=SC2086
+  "$PY" scripts/scan_sensitive.py $(printf '%s\n' "$FILES" | tr '\n' ' ') || FAILED=1
+fi
+
+if [ "$FAILED" != 0 ]; then
+  echo "pre-commit: checks failed (see above). Fix them, or bypass one with SPA_SKIP_HOOKS=..."
+  exit 1
+fi

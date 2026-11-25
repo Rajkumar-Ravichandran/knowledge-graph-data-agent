@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""Build docs/dashboard/index.html: knowledge graph coverage and crawler status on one page.
+
+    python scripts/build_dashboard.py                    # uses the local crawl manifest if any
+    python scripts/build_dashboard.py --no-crawls --date 2026-01-01 --out /tmp/dash.html
+
+The page is a single self-contained HTML file (inline CSS, no scripts, no external assets),
+suitable for GitHub Pages. Sections: headline numbers, nodes by type with heading/caveat
+coverage, quality gaps (stale, dangling references, tables without mandatory filters),
+staged drafts awaiting review, and crawl history with artifact status.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import html
+from collections import Counter
+from pathlib import Path
+
+from spa.crawler.manifest import Manifest, default_manifest_path
+from spa.kg.freshness import NODE_STALE_DAYS, stale_nodes
+from spa.kg.loader import Graph, load_graph
+from spa.kg.taxonomy import TYPE_HEADINGS
+from spa.paths import KG_ROOT, REPO_ROOT
+
+OUT = REPO_ROOT / "docs" / "dashboard" / "index.html"
+REF_FIELDS = (
+    "related",
+    "queries_tables",
+    "computes_metrics",
+    "analyzes",
+    "affects_metrics",
+    "metrics",
+    "segments",
+)
+
+
+def kg_stats(graph: Graph, today: dt.date) -> dict:
+    by_type = Counter(n.type for n in graph.nodes.values())
+    by_facet = Counter(n.path.relative_to(graph.root).parts[0] for n in graph.nodes.values())
+    headings_ok: Counter[str] = Counter()
+    for n in graph.nodes.values():
+        if all(h in n.body for h in TYPE_HEADINGS.get(n.type, ())):
+            headings_ok[n.type] += 1
+    dangling = sorted(
+        {
+            f"{n.id} -> {ref}"
+            for n in graph.nodes.values()
+            for key in REF_FIELDS
+            for ref in (n.get(key) if isinstance(n.get(key), list) else [])
+            if str(ref) not in graph.nodes
+        }
+    )
+    staged_root = graph.root / "_staged"
+    staged = (
+        Counter(
+            p.parent.name
+            for p in staged_root.rglob("*.md")
+            if "_rejected" not in p.parts and not p.name.startswith("_")
+        )
+        if staged_root.exists()
+        else Counter()
+    )
+    rejected = (
+        len(list((staged_root / "_rejected").rglob("*.md")))
+        if (staged_root / "_rejected").exists()
+        else 0
+    )
+    return {
+        "total": len(graph.nodes),
+        "by_type": dict(sorted(by_type.items())),
+        "by_facet": dict(sorted(by_facet.items())),
+        "headings_ok": dict(headings_ok),
+        "stale": stale_nodes(graph, today, NODE_STALE_DAYS),
+        "dangling": dangling,
+        "no_filters": sorted(
+            n.id for n in graph.of_type("table") if not n.get("mandatory_filters")
+        ),
+        "no_caveats": sorted(n.id for n in graph.of_type("metric") if "## Caveats" not in n.body),
+        "staged": dict(sorted(staged.items())),
+        "rejected": rejected,
+        "parse_errors": len(graph.errors),
+    }
+
+
+def _e(x: object) -> str:
+    return html.escape(str(x))
+
+
+def _bar(value: int, total: int) -> str:
+    pct = 0 if not total else round(100 * value / total)
+    return f'<div class="bar"><span style="width:{pct}%"></span></div><small>{pct}%</small>'
+
+
+def _card(label: str, value: object, warn: bool = False) -> str:
+    return f'<div class="card{" warn" if warn else ""}"><b>{_e(value)}</b><span>{_e(label)}</span></div>'
+
+
+def _list(items: list[str], empty: str = "None.", limit: int = 30) -> str:
+    if not items:
+        return f"<p class='muted'>{_e(empty)}</p>"
+    more = f"<li class='muted'>and {len(items) - limit} more</li>" if len(items) > limit else ""
+    return (
+        "<ul>" + "".join(f"<li><code>{_e(i)}</code></li>" for i in items[:limit]) + more + "</ul>"
+    )
+
+
+def render(kg: dict, crawls: list[dict], today: dt.date) -> str:
+    type_rows = []
+    for t, n in kg["by_type"].items():
+        heads = TYPE_HEADINGS.get(t)
+        cov = _bar(kg["headings_ok"].get(t, 0), n) if heads else "<small class='muted'>n/a</small>"
+        type_rows.append(f"<tr><td>{_e(t)}</td><td class='num'>{n}</td><td>{cov}</td></tr>")
+    staged_total = sum(kg["staged"].values())
+    crawl_rows = "".join(
+        f"<tr><td><code>{_e(c['crawl_id'])}</code></td><td>{_e(c['source'])}@{_e(c['ref'])}</td>"
+        f"<td class='num'>{c['files']}</td><td class='num'>{c['fetched']}</td>"
+        f"<td class='num'>{c['unchanged']}</td><td class='num'>{c['artifacts']}</td>"
+        f"<td class='num'>{c['staged']}</td><td class='num'>{c['promoted']}</td>"
+        f"<td class='num'>{c['rejected']}</td><td class='num'>{c['errors']}</td></tr>"
+        for c in reversed(crawls)
+    )
+    crawl_html = (
+        "<table><tr><th>crawl</th><th>source</th><th>files</th><th>fetched</th><th>unchanged</th>"
+        f"<th>drafts</th><th>staged</th><th>promoted</th><th>rejected</th><th>errors</th></tr>{crawl_rows}</table>"
+        if crawls
+        else "<p class='muted'>No crawls recorded yet. Run <code>python scripts/crawl_github.py crawl "
+        "&lt;owner&gt;/&lt;repo&gt;</code>, then rebuild this page.</p>"
+    )
+    facets = ", ".join(f"{_e(k)}: {v}" for k, v in kg["by_facet"].items())
+    staged_list = [f"{k}: {v}" for k, v in kg["staged"].items()]
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Knowledge graph dashboard</title>
+<style>
+body{{font:15px/1.5 system-ui,sans-serif;color:#1d2433;max-width:1080px;margin:0 auto;padding:24px}}
+h1{{margin:0}} h2{{margin-top:32px;border-bottom:1px solid #e3e6ec;padding-bottom:4px}}
+.muted{{color:#6b7385}} .cards{{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}}
+.card{{flex:1 1 150px;border:1px solid #e3e6ec;border-radius:8px;padding:12px}}
+.card b{{display:block;font-size:26px}} .card span{{color:#6b7385;font-size:13px}}
+.card.warn{{border-color:#e8a33d;background:#fff8ec}}
+table{{border-collapse:collapse;width:100%}} td,th{{padding:6px 8px;border-bottom:1px solid #eef0f4;text-align:left}}
+.num{{text-align:right;font-variant-numeric:tabular-nums}}
+.bar{{display:inline-block;width:140px;height:8px;background:#eef0f4;border-radius:4px;margin-right:6px}}
+.bar span{{display:block;height:8px;background:#4e79a7;border-radius:4px}}
+.grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}}
+code{{font-size:13px}}
+</style></head><body>
+<h1>Knowledge graph dashboard</h1>
+<p class="muted">Generated {today.isoformat()} by <code>scripts/build_dashboard.py</code>. Facets: {facets}.</p>
+<div class="cards">
+{_card("nodes", kg["total"])}{_card("node types", len(kg["by_type"]))}
+{_card("staged drafts", staged_total, staged_total > 0)}
+{_card(f"not verified in {NODE_STALE_DAYS} days", len(kg["stale"]), bool(kg["stale"]))}
+{_card("dangling references", len(kg["dangling"]), bool(kg["dangling"]))}
+{_card("crawls", len(crawls))}
+</div>
+<h2>Coverage by type</h2>
+<table><tr><th>type</th><th>nodes</th><th>canonical headings present</th></tr>{"".join(type_rows)}</table>
+<h2>Quality gaps</h2>
+<div class="grid">
+<div><h3>Stale nodes</h3>{_list([f"{s.id} ({s.reason})" for s in kg["stale"]])}</div>
+<div><h3>Dangling references</h3>{_list(kg["dangling"])}</div>
+<div><h3>Tables without mandatory filters</h3>{_list(kg["no_filters"])}</div>
+<div><h3>Metrics without caveats</h3>{_list(kg["no_caveats"])}</div>
+</div>
+<h2>Review queue</h2>
+<p>{staged_total} staged draft(s), {kg["rejected"]} rejected. Review with <code>spa kg review list</code>.</p>
+{_list(staged_list, "Nothing awaiting review.")}
+<h2>Crawler</h2>
+{crawl_html}
+</body></html>
+"""
+
+
+def build(
+    kg_root: Path | None, manifest_path: Path | None, today: dt.date, crawls_on: bool = True
+) -> str:
+    graph = load_graph(kg_root or KG_ROOT)
+    crawls: list[dict] = []
+    if crawls_on:
+        manifest = Manifest.load(manifest_path or default_manifest_path())
+        manifest.refresh_status(graph.root)
+        crawls = manifest.summary()
+    return render(kg_stats(graph, today), crawls, today)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--kg-root", type=Path, default=None)
+    ap.add_argument("--manifest", type=Path, default=None)
+    ap.add_argument("--no-crawls", action="store_true", help="omit local crawl history")
+    ap.add_argument("--date", type=dt.date.fromisoformat, default=None)
+    ap.add_argument("--out", type=Path, default=OUT)
+    args = ap.parse_args(argv)
+    page = build(args.kg_root, args.manifest, args.date or dt.date.today(), not args.no_crawls)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(page, encoding="utf-8")
+    print(f"wrote {args.out}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

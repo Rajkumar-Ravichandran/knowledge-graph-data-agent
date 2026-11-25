@@ -1,0 +1,47 @@
+# Optional: the pre-commit framework (https://pre-commit.com). `pre-commit install` once.
+# scripts/git_hooks/install.sh is the dependency-free alternative; use one or the other.
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.8.6
+    hooks:
+      - id: ruff
+        args: [--fix, --exit-non-zero-on-fix]
+      - id: ruff-format
+
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.5.0
+    hooks:
+      - id: detect-secrets
+        args: ["--baseline", ".secrets.baseline"]
+        exclude: ^(\.venv/|plugin/)
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-yaml
+        exclude: ^knowledge_graph/
+      - id: check-merge-conflict
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+
+  - repo: local
+    hooks:
+      - id: no-output-files
+        name: refuse files under output/
+        entry: outputs are archived, never committed
+        language: fail
+        files: ^output/
+
+      - id: kg-validate
+        name: validate staged knowledge graph nodes
+        entry: python -c "import sys; from pathlib import Path; from spa.kg.validate import validate; r = validate(files=[Path(p) for p in sys.argv[1:]]); [print(i) for i in r.errors()]; sys.exit(1 if r.errors() else 0)"
+        language: system
+        files: ^knowledge_graph/.*\.md$
+        exclude: ^knowledge_graph/(_|INDEX\.md|SCHEMA\.md|SOURCES\.md)
+
+      - id: scan-sensitive
+        name: scan for secrets and leak-prone content
+        entry: python scripts/scan_sensitive.py
+        language: system
+        pass_filenames: true

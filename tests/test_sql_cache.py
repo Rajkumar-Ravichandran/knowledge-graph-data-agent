@@ -1,0 +1,78 @@
+import pandas as pd
+
+from spa.sql.cache import QueryCache, _key
+
+
+def test_key_ignores_whitespace_outside_literals():
+    assert _key("SELECT  1\n FROM t;", "duckdb") == _key("SELECT 1 FROM t", "duckdb")
+
+
+def test_key_keeps_literal_case_and_spacing():
+    base = "SELECT COUNT(*) FROM contacts WHERE channel = 'chat'"
+    assert _key(base, "duckdb") != _key(base.replace("'chat'", "'Chat'"), "duckdb")
+    assert _key("SELECT 'a  b'", "duckdb") != _key("SELECT 'a b'", "duckdb")
+
+
+def test_key_depends_on_backend():
+    assert _key("SELECT 1", "duckdb") != _key("SELECT 1", "postgres")
+
+
+def test_round_trip_and_clear(tmp_path):
+    cache = QueryCache(root=tmp_path)
+    df = pd.DataFrame({"n": [1, 2]})
+    cache.put("SELECT n FROM t", "duckdb", df)
+    assert cache.get("SELECT  n FROM t", "duckdb")["n"].tolist() == [1, 2]
+    assert cache.get("SELECT n FROM t WHERE x = 'A'", "duckdb") is None
+    assert cache.clear() == 1
+
+
+def test_interval_column_is_not_cached_and_never_crashes(tmp_path):
+    import duckdb
+
+    cache = QueryCache(root=tmp_path)
+    df = duckdb.connect().execute("SELECT INTERVAL 3 DAY AS i, 1 AS x").fetchdf()
+    cache.put("q", "duckdb", df)
+    assert cache.get("q", "duckdb") is None  # used to raise NotImplementedError on the hit
+    assert not list(tmp_path.glob("*.json"))
+
+
+def test_undecodable_entry_is_a_miss(tmp_path):
+    import json
+
+    cache = QueryCache(root=tmp_path)
+    cache.put("q", "duckdb", pd.DataFrame({"n": [1]}))
+    path = next(tmp_path.glob("*.json"))
+    payload = json.loads(path.read_text())
+    payload["table"] = payload["table"].replace('"integer"', '"duration"')
+    path.write_text(json.dumps(payload))
+    assert cache.get("q", "duckdb") is None
+
+
+def test_integer_widths_are_restored(tmp_path):
+    import numpy as np
+
+    cache = QueryCache(root=tmp_path)
+    df = pd.DataFrame(
+        {
+            "a": np.array([1, 2], dtype="int32"),
+            "b": np.array([3, 4], dtype="uint8"),
+            "f": [0.1, float("nan")],
+        }
+    )
+    cache.put("q", "duckdb", df)
+    got = cache.get("q", "duckdb")
+    pd.testing.assert_frame_equal(got, df)
+
+
+def test_frames_that_cannot_round_trip_are_skipped(tmp_path):
+    import datetime as dt
+
+    cache = QueryCache(root=tmp_path)
+    cases = {
+        "inf": pd.DataFrame({"x": [1.0, float("inf")]}),
+        "time": pd.DataFrame({"t": [dt.time(9, 30), dt.time(17, 0)]}),
+        "timedelta": pd.DataFrame({"d": pd.to_timedelta([1, 2], unit="D")}),
+    }
+    for sql, df in cases.items():
+        cache.put(sql, "duckdb", df)
+        assert cache.get(sql, "duckdb") is None, sql

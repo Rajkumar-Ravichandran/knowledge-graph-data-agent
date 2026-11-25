@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Onboarding guide</title>
+<style>
+:root{--fg:#1d2433;--muted:#5b6478;--bg:#ffffff;--panel:#f6f7f9;--line:#e3e6ec;--accent:#0072b2;--code:#f1f3f6}
+@media (prefers-color-scheme:dark){:root{--fg:#e6e8ee;--muted:#a2a9b8;--bg:#14171d;--panel:#1b1f27;--line:#2c323d;--accent:#56b4e9;--code:#1f242d}}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--fg);background:var(--bg)}
+.layout{display:grid;grid-template-columns:270px minmax(0,1fr);max-width:1240px;margin:0 auto}
+nav{position:sticky;top:0;align-self:start;height:100vh;overflow:auto;padding:24px 16px;border-right:1px solid var(--line);font-size:14px}
+nav a{display:block;padding:3px 6px;border-radius:4px;color:var(--fg);text-decoration:none}
+nav a:hover{background:var(--panel)}
+nav a.h3{padding-left:20px;color:var(--muted)}
+nav .title{font-weight:600;margin:0 6px 12px}
+main{padding:32px 40px 80px;min-width:0}
+h1{font-size:30px;margin:0 0 8px}
+h2{font-size:23px;margin:40px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--line)}
+h3{font-size:18px;margin:28px 0 6px}
+a{color:var(--accent)}
+code{font:13.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code);padding:1px 4px;border-radius:4px}
+pre{background:var(--code);border:1px solid var(--line);border-radius:6px;padding:12px 14px;overflow:auto}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;margin:12px 0;width:100%;font-size:14.5px}
+th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--panel)}
+.note{color:var(--muted);font-size:14px}
+@media (max-width:860px){.layout{display:block}nav{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}main{padding:20px}}
+@media print{nav{display:none}.layout{display:block}}
+</style></head>
+<body>
+<div class="layout"><nav><div class="title">Onboarding guide</div><a href="index.html">Home</a><a href="cheatsheet.html">Cheatsheet</a><a class="h2" href="#1-what-the-agent-is-and-is-not">1. What the agent is and is not</a><a class="h2" href="#2-setup">2. Setup</a><a class="h3" href="#prerequisites">Prerequisites</a><a class="h3" href="#install">Install</a><a class="h3" href="#where-things-are-written">Where things are written</a><a class="h3" href="#generate-the-data-and-check-the-setup">Generate the data and check the setup</a><a class="h2" href="#3-your-first-question">3. Your first question</a><a class="h3" href="#from-the-command-line">From the command line</a><a class="h3" href="#with-an-agent">With an agent</a><a class="h2" href="#4-how-the-knowledge-graph-is-organised">4. How the knowledge graph is organised</a><a class="h3" href="#type-comes-from-the-directory">Type comes from the directory</a><a class="h3" href="#fields-every-node-has">Fields every node has</a><a class="h3" href="#where-to-start-reading">Where to start reading</a><a class="h2" href="#5-authoring-each-node-type">5. Authoring each node type</a><a class="h3" href="#metric-coremetrics">Metric (core/metrics/)</a><a class="h3" href="#table-coretables">Table (core/tables/)</a><a class="h3" href="#segment-coresegments">Segment (core/segments/)</a><a class="h3" href="#dimension-coredimensions">Dimension (core/dimensions/)</a><a class="h3" href="#dimension-value-dimension-valuesltgroupgt">Dimension value (dimension-values/&lt;group&gt;/)</a><a class="h3" href="#sql-pattern-coresql-patterns">SQL pattern (core/sql-patterns/)</a><a class="h3" href="#lexicon-corelexicon">Lexicon (core/lexicon/)</a><a class="h3" href="#entity-coreentities">Entity (core/entities/)</a><a class="h3" href="#vendor-contextvendors">Vendor (context/vendors/)</a><a class="h3" href="#business-context-contextbusiness-context">Business context (context/business-context/)</a><a class="h3" href="#analytical-rule-methodologyanalytical">Analytical rule (methodology/analytical/)</a><a class="h3" href="#analysis-pattern-methodologyanalysis-patterns">Analysis pattern (methodology/analysis-patterns/)</a><a class="h3" href="#data-incident-logdata-incidents">Data incident (log/data-incidents/)</a><a class="h3" href="#finding-logfindings">Finding (log/findings/)</a><a class="h3" href="#reference-reference">Reference (reference/)</a><a class="h3" href="#domains-domainsltnamegt">Domains (domains/&lt;name&gt;/)</a><a class="h2" href="#6-staging-and-review">6. Staging and review</a><a class="h2" href="#7-validation">7. Validation</a><a class="h2" href="#8-evals">8. Evals</a><a class="h2" href="#9-the-plugin-bundle">9. The plugin bundle</a><a class="h2" href="#10-checklist-before-a-pull-request">10. Checklist before a pull request</a></nav>
+<main><p class="note">Offline copy of <code>docs/ONBOARDING.md</code>. If the two disagree, the markdown file is current.</p>
+<h1 id="onboarding-guide">Onboarding guide</h1>
+<p>This guide takes you from a fresh clone to contributing knowledge, running evals and shipping the plugin. It assumes you are comfortable with a terminal and git, and that you know (or want to learn) the business the agent answers questions about. You do not need to know the Python library.</p>
+<p>The demo domain is <strong>Acme Support</strong>, a fictional help desk with three channels (phone, chat, email), an in-house team and two outsourcing partners. Every example here runs against its synthetic warehouse.</p>
+<p>Contents:</p>
+<ol><li><a href="#1-what-the-agent-is-and-is-not">What the agent is and is not</a></li><li><a href="#2-setup">Setup</a></li><li><a href="#3-your-first-question">Your first question</a></li><li><a href="#4-how-the-knowledge-graph-is-organised">How the knowledge graph is organised</a></li><li><a href="#5-authoring-each-node-type">Authoring each node type</a></li><li><a href="#6-staging-and-review">Staging and review</a></li><li><a href="#7-validation">Validation</a></li><li><a href="#8-evals">Evals</a></li><li><a href="#9-the-plugin-bundle">The plugin bundle</a></li><li><a href="#10-checklist-before-a-pull-request">Checklist before a pull request</a></li></ol>
+<h2 id="1-what-the-agent-is-and-is-not">1. What the agent is and is not</h2>
+<p><strong>It is</strong> an analyst that answers questions with numbers from read-only queries. It reads the knowledge graph (KG) before writing SQL, uses the definitions it finds there, and has its write-ups checked by a deterministic judge.</p>
+<p><strong>It is not</strong> a source of definitions. If the graph does not define a term, the agent should say so and ask, not guess. That is why your nodes matter: each one removes a way for the agent (or a new analyst) to get a number wrong.</p>
+<p>Three rules hold everywhere:</p>
+<ul><li>The knowledge graph defines; code enforces; the model plans and explains.</li><li>Every number comes from a query result.</li><li>The agent proposes knowledge; a person approves it.</li></ul>
+<h2 id="2-setup">2. Setup</h2>
+<h3 id="prerequisites">Prerequisites</h3>
+<ul><li>Python 3.11 or newer (<code>python3 --version</code>).</li><li><code>git</code> and <code>make</code>.</li><li>Optional: Claude Code or Cursor, if you want to drive the agent rather than the CLI.</li></ul>
+<h3 id="install">Install</h3>
+<pre><code class="language-bash">git clone &lt;your-fork-url&gt; service_performance_data_agent_public
+cd service_performance_data_agent_public
+make setup PYTHON=python3.12        # creates .venv and installs '.[dev]'</code></pre>
+<p><code>scripts/setup.sh</code> is an alternative that also generates the demo data, validates the graph, installs the git hooks, copies <code>.env.example</code> to <code>.env</code> and runs <code>spa doctor</code>:</p>
+<pre><code class="language-bash">scripts/setup.sh                    # core + dev tools
+scripts/setup.sh --extras mcp,graph # plus optional extras</code></pre>
+<p>Optional dependency groups (<code>pyproject.toml</code>):</p>
+<table><thead><tr><th>Extra</th><th>Adds</th><th>Needed for</th></tr></thead><tbody><tr><td><code>stats</code></td><td>scipy, statsmodels, scikit-learn</td><td>Exact test tails, ETS forecasts, double machine learning</td></tr><tr><td><code>causal-ml</code></td><td>econml</td><td>The econml backend for double machine learning</td></tr><tr><td><code>voc</code></td><td>sentence-transformers</td><td>The embedding backend for voice-of-customer search (TF-IDF needs nothing)</td></tr><tr><td><code>mcp</code></td><td>mcp</td><td>The MCP server</td></tr><tr><td><code>graph</code></td><td>networkx, neo4j</td><td>Graph export, the optional Neo4j backend</td></tr><tr><td><code>integrations</code></td><td>boto3, requests, opentelemetry-api</td><td>S3 archive, the GitHub crawler over HTTP, OpenTelemetry tracing</td></tr><tr><td><code>google</code></td><td>Google API client libraries</td><td>Google Drive and Docs delivery</td></tr></tbody></table>
+<p>Install one with <code>.venv/bin/python -m pip install -e '.[stats]'</code>.</p>
+<h3 id="where-things-are-written">Where things are written</h3>
+<p>Nothing generated goes into the repository. Everything lives under <code>$SPA_HOME</code> (default <code>~/.spa</code>):</p>
+<table><thead><tr><th>Path</th><th>Holds</th></tr></thead><tbody><tr><td><code>$SPA_HOME/demo/acme.duckdb</code></td><td>The demo warehouse (override with <code>$SPA_DEMO_DB</code>)</td></tr><tr><td><code>$SPA_HOME/demo/ground_truth.json</code></td><td>The answer key for the planted anomalies. Agents must never read it</td></tr><tr><td><code>$SPA_HOME/cache/</code></td><td>Query and schema cache (<code>spa cache clear</code> empties it)</td></tr><tr><td><code>$SPA_HOME/output/</code></td><td>Reports, eval scorecards</td></tr><tr><td><code>$SPA_HOME/scratch/&lt;session&gt;/</code></td><td>Per-session scratch, created by the session-start hook</td></tr></tbody></table>
+<p>To experiment without touching your real home, point it at a temporary directory:</p>
+<pre><code class="language-bash">export SPA_HOME=$(mktemp -d)</code></pre>
+<p>Other variables are listed in <code>.env.example</code>: <code>SPA_KG_ROOT</code> (read a different graph), <code>SPA_BACKEND</code> and <code>SPA_WAREHOUSE_CONFIG</code> (warehouse selection), <code>SPA_DENYLIST</code> (private scan terms), <code>SPA_TRACE=1</code> (JSONL traces of every query).</p>
+<h3 id="generate-the-data-and-check-the-setup">Generate the data and check the setup</h3>
+<pre><code class="language-bash">.venv/bin/spa data generate
+.venv/bin/spa doctor</code></pre>
+<p><code>spa data generate</code> prints the row counts (8,000 customers, 120 agents, 77,676 contacts, 13,849 surveys with the default seed 7). <code>spa doctor</code> prints one line per check with <code>OK</code>, <code>WARN</code> or <code>FAIL</code>, and a <code>fix:</code> line for each problem. Warnings about optional extras, staged drafts or git hooks are fine on a first run.</p>
+<p>The commands below use <code>spa</code> for <code>.venv/bin/spa</code>. Run <code>source .venv/bin/activate</code> to get the short form.</p>
+<h2 id="3-your-first-question">3. Your first question</h2>
+<h3 id="from-the-command-line">From the command line</h3>
+<p>Take the question <em>"What was FCR for partner_b in August 2025?"</em>.</p>
+<p><strong>Resolve it first.</strong> This is the gate every data question passes before any SQL:</p>
+<pre><code class="language-bash">spa kg resolve "FCR for partner_b in August 2025"</code></pre>
+<p>The output is a markdown resolution artifact: tier 2, metric <code>fcr_rate</code>, filter <code>vendor=partner_b</code>, window 2025-08-01 to 2025-08-31, tables <code>contacts</code> and <code>agents</code>, the join key, the mandatory filter <code>c.is_test = FALSE</code>, and three prior findings about <code>partner_b</code>. Add <code>--out FILE</code> to save it (agents write it to the session scratch as <code>kg_resolution.md</code>), or <code>--json</code> for the structured form.</p>
+<p><strong>Compute the metric from its definition:</strong></p>
+<pre><code class="language-bash">spa metric fcr_rate --start 2025-08-01 --end 2025-08-31 --filter vendor=partner_b
+spa metric fcr_rate --start 2025-08-04 --end 2025-08-17 --by vendor --show-sql</code></pre>
+<p><code>--show-sql</code> prints the SQL the builder generated from the nodes (to stderr), including the join and the mandatory filter. <code>--grain day|week|month|quarter|year</code> adds a period column; <code>--segment &lt;id&gt;</code> applies a segment.</p>
+<p><strong>Write your own SQL</strong> and watch the contract work:</p>
+<pre><code class="language-bash">spa sql "SELECT COUNT(*) FROM contacts c"
+# error: Missing mandatory filter on contacts: add `c.is_test = FALSE` as a top-level AND condition ...
+
+spa sql "SELECT COUNT(*) AS n FROM contacts c WHERE c.is_test = FALSE AND c.channel = 'Chat'"
+# WARNING: 'Chat' is not a known value of channel. Did you mean 'chat'?</code></pre>
+<p><strong>Ask why it moved</strong> (tier 3):</p>
+<pre><code class="language-bash">spa rca fcr_rate --baseline 2025-07-21:2025-08-03 --current 2025-08-04:2025-08-17 \
+    --out "$SPA_HOME/output/fcr.md"
+spa judge "$SPA_HOME/output/fcr.md"</code></pre>
+<p>The report opens with the headline <code>fcr_rate went down from 71.1% to 66.8%</code>, shows a significant two-proportion z-test (p = 0.0005), ranks six dimensions, and localises the drop to <code>vendor x channel = partner_b | chat</code> (85% of the change). <code>--out</code> also writes <code>fcr.evidence.json</code>, which the judge uses to check every number. Edit a number in the report and run the judge again: it fails, and says which check broke.</p>
+<h3 id="with-an-agent">With an agent</h3>
+<p>Open the repository in Claude Code or Cursor and ask the same question in plain words. The agent reads <code>AGENTS.md</code>, runs the <code>kg-resolver</code> skill, then the <code>metrics</code> or <code>rca</code> skill, and runs <code>spa judge</code> before showing a written deliverable. In Claude Code, <code>/spa &lt;question&gt;</code> is an explicit entry point and <code>/spa-doctor</code> runs the environment check.</p>
+<p>Try a question the graph cannot answer, such as <em>"how is our revenue doing"</em>: the resolver returns "Which metric? None of the words matched a metric node." and the agent should ask rather than invent a revenue metric.</p>
+<h2 id="4-how-the-knowledge-graph-is-organised">4. How the knowledge graph is organised</h2>
+<p>Each node is one markdown file: YAML frontmatter between <code>---</code> lines, then a body.</p>
+<h3 id="type-comes-from-the-directory">Type comes from the directory</h3>
+<p>The type is the first directory in the path that is a typed directory (<code>src/spa/kg/taxonomy.py</code>). The facet roots <code>core/</code>, <code>methodology/</code>, <code>context/</code>, <code>log/</code> and <code>domains/</code> only group folders. So <code>core/metrics/fcr_rate.md</code> and <code>domains/billing/metrics/refund_rate.md</code> are both <code>metric</code> nodes. Files and folders that start with <code>_</code> (<code>_templates/</code>, <code>_staged/</code>, <code>_template.md</code>) are never nodes.</p>
+<table><thead><tr><th>Directory</th><th>Type</th></tr></thead><tbody><tr><td><code>metrics/</code></td><td><code>metric</code></td></tr><tr><td><code>tables/</code></td><td><code>table</code></td></tr><tr><td><code>segments/</code></td><td><code>segment</code></td></tr><tr><td><code>dimensions/</code></td><td><code>dimension</code></td></tr><tr><td><code>dimension-values/</code></td><td><code>dimension-value</code></td></tr><tr><td><code>sql-patterns/</code></td><td><code>sql-pattern</code></td></tr><tr><td><code>lexicon/</code></td><td><code>lexicon</code></td></tr><tr><td><code>entities/</code></td><td><code>entity</code></td></tr><tr><td><code>vendors/</code></td><td><code>vendor</code></td></tr><tr><td><code>business-context/</code></td><td><code>business-context</code></td></tr><tr><td><code>analysis-patterns/</code></td><td><code>analysis-pattern</code></td></tr><tr><td><code>analytical/</code></td><td><code>analytical</code></td></tr><tr><td><code>data-incidents/</code></td><td><code>data-incident</code></td></tr><tr><td><code>findings/</code></td><td><code>finding</code></td></tr><tr><td><code>reference/</code></td><td><code>reference</code></td></tr></tbody></table>
+<h3 id="fields-every-node-has">Fields every node has</h3>
+<table><thead><tr><th>Field</th><th>Rule</th></tr></thead><tbody><tr><td><code>id</code></td><td>Lowercase letters, digits, <code>_</code> and <code>-</code>. Equals the filename without <code>.md</code>. Findings and data incidents may add a date prefix to the filename (<code>2025-08-25-partner-b-chat-fcr-drop.md</code> has id <code>partner-b-chat-fcr-drop</code>). Unique across the graph.</td></tr><tr><td><code>title</code></td><td>Human readable.</td></tr><tr><td><code>type</code></td><td>Must match the directory.</td></tr><tr><td><code>last_verified</code></td><td><code>YYYY-MM-DD</code>: the last date someone checked the node was true.</td></tr><tr><td><code>related</code></td><td>A list of bare node ids (<code>[contacts, fcr_rate]</code>), never paths or links. May be <code>[]</code>.</td></tr></tbody></table>
+<p>The per-type required fields and enums are in <code>knowledge_graph/SCHEMA.md</code>. When that page and the code disagree, the code wins.</p>
+<h3 id="where-to-start-reading">Where to start reading</h3>
+<p><code>knowledge_graph/README.md</code> maps the facets; <code>INDEX.md</code> lists every node by type; <code>TARGETS.md</code> holds monthly targets and intention-to-target bands; <code>SOURCES.md</code> records where facts came from.</p>
+<h2 id="5-authoring-each-node-type">5. Authoring each node type</h2>
+<p>Start from a template. <code>knowledge_graph/_templates/</code> has one for metric, table, segment, dimension, sql-pattern, lexicon, finding and data-incident, and every node folder has its own <code>_template.md</code>.</p>
+<p>The examples below add a hypothetical <strong>callbacks</strong> table to Acme (callbacks promised to customers whose contact was not resolved). Each one passes <code>spa kg validate --strict</code>. The <code>callbacks</code> table does not exist in the demo warehouse, so queries against it fail until a real table backs it; the <code>chat_share</code> metric and <code>tier2_agents</code> segment examples run as-is.</p>
+<h3 id="metric-coremetrics">Metric (<code>core/metrics/</code>)</h3>
+<p>The frontmatter is executable: the builder turns it into SQL, and the judge enforces <code>valid_range</code>.</p>
+<pre><code class="language-yaml">---
+id: chat_share
+title: Chat share of contacts
+type: metric
+last_verified: 2026-11-25
+related: [contacts, channel, channel-chat]
+aliases: [chat share, share of chat, chat mix]
+table: contacts                  # id of the table node
+numerator: SUM(CASE WHEN c.channel = 'chat' THEN 1 ELSE 0 END)
+denominator: COUNT(*)            # omit for counts
+volume: COUNT(*)
+unit: rate                       # count | rate | minutes | score | dollars
+direction: neutral               # higher_better | lower_better | neutral
+valid_range: [0, 1]              # impossible outside this: the judge fails the report
+typical_range: [0.3, 0.5]        # normal; outside it is surprising, not wrong
+min_volume: 30                   # below this, report "insufficient volume"
+date_column: c.contact_date
+---
+
+## Definition
+
+Share of non-test contacts opened on the chat channel.
+
+## Caveats
+
+- `channel` literals are lowercase; `'Chat'` matches nothing.</code></pre>
+<p>Required: <code>table</code>, <code>numerator</code>, <code>unit</code>, <code>direction</code>, <code>valid_range</code>, <code>date_column</code>. Body headings <code>## Definition</code> and <code>## Caveats</code>. Expressions use the table's alias (<code>c.</code>). Check it:</p>
+<pre><code class="language-bash">spa metric chat_share --start 2025-01-01 --end 2025-12-31 --grain quarter --show-sql
+spa kg resolve "chat share by quarter in 2025"</code></pre>
+<h3 id="table-coretables">Table (<code>core/tables/</code>)</h3>
+<p>The most important node type: its <code>mandatory_filters</code> and <code>known_literals</code> are enforced on every query.</p>
+<pre><code class="language-yaml">---
+id: callbacks
+title: Callbacks (one row per scheduled callback)
+type: table
+last_verified: 2026-11-25
+related: [contacts]
+full_name: callbacks             # what goes in FROM (schema.table on a real warehouse)
+alias: cb                        # the alias every metric, segment and pattern uses
+grain: one row per callback_id
+date_column: scheduled_date
+refresh: daily
+columns:
+  callback_id: Primary key.
+  contact_id: Foreign key to contacts (the contact that asked for a callback).
+  scheduled_date: Date the callback was due (DATE).
+  outcome: completed, no_answer or cancelled (lowercase).
+  is_test: TRUE for QA traffic. Always exclude.
+mandatory_filters:
+  - column: is_test
+    sql: cb.is_test = FALSE
+    reason: QA callbacks are always marked completed and inflate the completion rate.
+known_literals:
+  outcome: [completed, no_answer, cancelled]
+joins:
+  - table: contacts
+    condition: cb.contact_id = c.contact_id   # `condition`, never `on`
+---
+
+## Purpose
+
+Callbacks promised to customers whose contact could not be resolved in one go.
+
+## Caveats
+
+- A contact can have several callbacks; count contacts with `COUNT(DISTINCT cb.contact_id)`.</code></pre>
+<p>For a table that already exists in the warehouse, let the tool draft it: <code>spa kg draft-table &lt;schema.table&gt; [--domain NAME]</code> stages a node with the live columns and <code>TODO</code> placeholders for everything the warehouse cannot tell you (see section 6).</p>
+<h3 id="segment-coresegments">Segment (<code>core/segments/</code>)</h3>
+<p>A named population expressed as one filter on one table.</p>
+<pre><code class="language-yaml">---
+id: tier2_agents
+title: Tier 2 agents
+type: segment
+last_verified: 2026-11-25
+related: [agents, team]
+aliases: [tier 2, second line, escalation team]
+table: agents
+filter: a.team = 'tier2'
+---
+
+## Definition
+
+Contacts handled by agents on the tier 2 (escalation) team.</code></pre>
+<p>Check it: <code>spa metric fcr_rate --start 2025-08-04 --end 2025-08-17 --segment tier2_agents</code>.</p>
+<h3 id="dimension-coredimensions">Dimension (<code>core/dimensions/</code>)</h3>
+<p>A column to break a metric down by. Every dimension node is a group-by candidate for the builder and for <code>spa rca</code>, so adding one changes what RCA explores.</p>
+<pre><code class="language-yaml">---
+id: callback_outcome
+title: Callback outcome
+type: dimension
+last_verified: 2026-11-25
+related: [callbacks]
+table: callbacks
+column: cb.outcome
+values: [completed, no_answer, cancelled]
+---
+
+## Definition
+
+Breakdown by `cb.outcome`. Values: completed, no_answer, cancelled.</code></pre>
+<p><code>values</code> is also the list <code>spa metric --filter callback_outcome=&lt;value&gt;</code> accepts.</p>
+<h3 id="dimension-value-dimension-valuesltgroupgt">Dimension value (<code>dimension-values/&lt;group&gt;/</code>)</h3>
+<p>One node per value, for the profile and quirks of a single slice. These are never group-by columns, which is why they live apart from <code>dimensions/</code>.</p>
+<pre><code class="language-yaml">---
+id: callback-no-answer
+title: No answer
+type: dimension-value
+last_verified: 2026-11-25
+related: [callback_outcome, callbacks]
+group: callback-outcomes
+available: true                  # false when the warehouse cannot identify this value
+dimension: callback_outcome
+table: callbacks
+predicate: cb.outcome = 'no_answer'
+---
+
+## Profile
+
+The agent called on the scheduled date and nobody picked up.</code></pre>
+<h3 id="sql-pattern-coresql-patterns">SQL pattern (<code>core/sql-patterns/</code>)</h3>
+<p>A vetted query to adapt. Every <code>sql</code> block is checked by the guard and the contract during validation, so a pattern that forgets a mandatory filter fails CI.</p>
+<pre><code class="language-markdown">---
+id: callback_completion_weekly
+title: Weekly callback completion rate
+type: sql-pattern
+last_verified: 2026-11-25
+related: [callbacks, callback_completion_rate]
+queries_tables: [callbacks]
+computes_metrics: [callback_completion_rate]
+---
+
+## When to use
+
+"How has callback completion trended?" at weekly grain.
+
+## SQL
+
+```sql
+SELECT
+  DATE_TRUNC('week', cb.scheduled_date) AS week,
+  SUM(CASE WHEN cb.outcome = 'completed' THEN 1 ELSE 0 END) * 1.0 / COUNT(*) AS callback_completion_rate,
+  COUNT(*) AS volume
+FROM callbacks cb
+WHERE cb.is_test = FALSE
+  AND cb.scheduled_date BETWEEN DATE '2025-07-01' AND DATE '2025-09-30'
+GROUP BY 1
+ORDER BY 1
+```</code></pre>
+<p>(This pattern assumes a <code>callback_completion_rate</code> metric node on <code>callbacks</code>, written the same way as <code>chat_share</code>.)</p>
+<h3 id="lexicon-corelexicon">Lexicon (<code>core/lexicon/</code>)</h3>
+<p>Maps the words people use to a node id, or to <code>unavailable</code> when the warehouse cannot answer.</p>
+<pre><code class="language-yaml">---
+id: ring_back
+title: Ring-back (a callback)
+type: lexicon
+last_verified: 2026-11-25
+related: [callbacks, callback_completion_rate]
+term: ring-back
+means: callback_completion_rate   # a node id, or "unavailable"
+aliases: [ring-back, ring back, ringback rate]
+---
+
+## Meaning
+
+Team-lead slang for a callback. "Ring-back rate" means `callback_completion_rate`.</code></pre>
+<p>With that node live, <code>spa kg resolve "what is the ring-back rate?"</code> resolves to <code>callback_completion_rate</code>. Use <code>means: unavailable</code> for things like a survey question that is never asked; the resolver then flags the term instead of approximating it. Acronyms that mean different things to different teams go in <code>core/lexicon/acronym-collisions.md</code>.</p>
+<h3 id="entity-coreentities">Entity (<code>core/entities/</code>)</h3>
+<p>A business object that metrics attach to, with its key.</p>
+<pre><code class="language-yaml">---
+id: callback
+title: Callback (a promised follow-up call)
+type: entity
+last_verified: 2026-11-25
+related: [callbacks, contact]
+primary_table: callbacks
+key: callback_id
+---
+
+## Definition
+
+A follow-up call an agent promised to a customer whose contact was not resolved.
+
+## Identifiers
+
+- `callbacks.callback_id`: primary key.
+- `callbacks.contact_id`: the contact that asked for it.</code></pre>
+<h3 id="vendor-contextvendors">Vendor (<code>context/vendors/</code>)</h3>
+<p>One node per staffing vendor. <code>vendor_literal</code> is the exact value in <code>agents.vendor</code>.</p>
+<pre><code class="language-yaml">---
+id: vendor-partner-c
+title: partner_c (hypothetical third outsourcing partner)
+type: vendor
+last_verified: 2026-11-25
+related: [vendor, vendor-model]
+vendor_literal: partner_c
+---
+
+## Profile
+
+Who they are, how many agents, which queues.
+
+## Key quirks
+
+- Anything that makes their numbers look different for reasons other than performance.</code></pre>
+<h3 id="business-context-contextbusiness-context">Business context (<code>context/business-context/</code>)</h3>
+<p>How the organisation works and why the data looks the way it does. No required fields beyond the universal ones.</p>
+<pre><code class="language-yaml">---
+id: callback-policy
+title: When agents offer a callback
+type: business-context
+last_verified: 2026-11-25
+related: [callbacks]
+---
+
+## Context
+
+Agents offer a callback when a contact needs work they cannot finish in one session.</code></pre>
+<h3 id="analytical-rule-methodologyanalytical">Analytical rule (<code>methodology/analytical/</code>)</h3>
+<p>A rule every analysis follows: significance thresholds, output format, volume floors.</p>
+<pre><code class="language-yaml">---
+id: callback-volume-floor
+title: Report callback metrics weekly, not daily
+type: analytical
+last_verified: 2026-11-25
+related: [callback_completion_rate, significance-policy]
+---
+
+## Rules
+
+- Daily callback volume is too small to read; report weekly or monthly.</code></pre>
+<p>The <code>output-format-spec</code> node in this folder defines the report sections the judge checks; change it together with <code>src/spa/judge.py</code>.</p>
+<h3 id="analysis-pattern-methodologyanalysis-patterns">Analysis pattern (<code>methodology/analysis-patterns/</code>)</h3>
+<p>A step-by-step playbook for a recurring analysis. <code>analyzes</code> lists metric ids.</p>
+<pre><code class="language-yaml">---
+id: callback-review
+title: Reviewing callback completion
+type: analysis-pattern
+last_verified: 2026-11-25
+related: [callback_completion_rate, callback-volume-floor]
+analyzes: [callback_completion_rate]
+---
+
+## When to use
+
+Someone asks whether callbacks are being kept.
+
+## Steps
+
+1. Check `log/data-incidents/` for the window.
+2. Pull `callback_completion_weekly`; break down by `callback_outcome`.</code></pre>
+<h3 id="data-incident-logdata-incidents">Data incident (<code>log/data-incidents/</code>)</h3>
+<p>A dated data problem. The resolver attaches it to every question whose window overlaps <code>start</code>..<code>end</code>, and <code>spa rca</code> lists it under Caveats.</p>
+<pre><code class="language-yaml">---
+id: callback-outcome-blank-2025-09
+title: Callback outcomes blank, 2025-09-01 to 2025-09-02
+type: data-incident
+last_verified: 2026-11-25
+related: [callbacks, callback_completion_rate]
+affects_metrics: [callback_completion_rate]
+start: 2025-09-01
+end: 2025-09-02
+status: resolved                 # open | resolved | monitoring
+---
+
+## Impact
+
+Outcomes were not written for two days, so completion reads low for that week.
+
+## Workaround
+
+Exclude 2025-09-01 to 2025-09-02 from weekly trends, or caveat the week.</code></pre>
+<h3 id="finding-logfindings">Finding (<code>log/findings/</code>)</h3>
+<p>What a past analysis concluded, so the next one starts there. Name the file with the date prefix: <code>log/findings/2025-09-15-callback-completion-dip.md</code>.</p>
+<pre><code class="language-yaml">---
+id: callback-completion-dip
+title: Callback completion dipped in early September 2025 because of missing outcomes
+type: finding
+last_verified: 2026-11-25
+related: [callback_completion_rate, callback-outcome-blank-2025-09]
+finding_type: data-quality       # rca | trend | anomaly | experiment | data-quality
+date: 2025-09-15
+status: active                   # active | superseded | stale
+metrics: [callback_completion_rate]
+direction: down
+---
+
+## Summary
+
+The week of 2025-09-01 looked about ten points worse. It was the blank-outcome incident, not
+a real change.
+
+## Evidence
+
+- `callback_completion_weekly` for 2025-08-01 to 2025-09-30, with and without the two days.</code></pre>
+<p>When a later analysis replaces a finding, set <code>status: superseded</code> rather than deleting it. <code>scripts/mark_stale_findings.py</code> (dry run unless <code>--apply</code>) marks old findings <code>stale</code>.</p>
+<h3 id="reference-reference">Reference (<code>reference/</code>)</h3>
+<p>Taxonomies and friction points. <code>reference_kind</code> is <code>taxonomy</code> or <code>friction-point</code>.</p>
+<pre><code class="language-yaml">---
+id: friction-missed-callback
+title: "Nobody called me back"
+type: reference
+last_verified: 2026-11-25
+related: [callback_completion_rate, callbacks]
+reference_kind: friction-point
+---
+
+## Purpose
+
+Customers who were promised a callback and did not get one contact again, angrier.</code></pre>
+<h3 id="domains-domainsltnamegt">Domains (<code>domains/&lt;name&gt;/</code>)</h3>
+<p>A subject area with its own folder. <code>spa new-domain &lt;name&gt;</code> creates <code>metrics/</code>, <code>tables/</code>, <code>segments/</code>, <code>dimensions/</code>, <code>sql-patterns/</code>, <code>lexicon/</code> and a <code>README.md</code>. Validation and resolution treat <code>domains/</code> exactly like <code>core/</code>; the folder only groups the nodes for people. Domain names are lowercase letters, digits and hyphens.</p>
+<h2 id="6-staging-and-review">6. Staging and review</h2>
+<p>People with commit access can edit nodes directly and open a pull request. Agents, and anyone proposing a change for someone else to check, stage a draft instead.</p>
+<p>A draft is the complete proposed node plus one <code>staging:</code> block, saved under <code>knowledge_graph/_staged/&lt;folder&gt;/&lt;id&gt;.md</code>, where <code>&lt;folder&gt;</code> is the target directory name:</p>
+<pre><code class="language-yaml">---
+id: ring_back
+title: Ring-back (a callback)
+type: lexicon
+last_verified: 2026-11-25
+related: [callbacks, callback_completion_rate]
+term: ring-back
+means: callback_completion_rate
+aliases: [ring-back, ring back, ringback rate]
+staging:
+  change_type: new               # new | update | deprecate
+  target_node: core/lexicon/ring_back.md   # relative to knowledge_graph/
+  evidence: Team leads used "ring-back rate" in three requests this week.
+  proposed: 2026-11-25
+---
+
+## Meaning
+
+Team-lead slang for a callback. "Ring-back rate" means `callback_completion_rate`.</code></pre>
+<p>Ways to create one:</p>
+<ul><li>Write the file by hand, as above.</li><li>Ask the agent: the <code>contribute</code> skill (or <code>/spa-contribute &lt;what to learn&gt;</code> in Claude Code) writes the draft.</li><li>From Python: <code>spa.kg.review.stage(meta, body, target_node, change_type, evidence)</code>.</li><li>Over MCP: the <code>kg_stage_draft</code> tool.</li><li>From the warehouse: <code>spa kg draft-table &lt;table&gt;</code>, or the crawler (<code>python scripts/crawl_github.py crawl &lt;owner/repo or local path&gt;</code>).</li></ul>
+<p>Then review:</p>
+<pre><code class="language-bash">spa kg review                                   # list drafts, each with "valid" or its problems
+spa kg review --diff ring_back                  # unified diff against the live node
+spa kg review --approve ring_back               # validate, write the node, regenerate INDEX.md
+spa kg review --reject ces --note "Not measured; keep out until the survey asks it"
+spa kg review reindex                           # regenerate KG_PENDING_COMMITS.md</code></pre>
+<p>The positional forms (<code>spa kg review approve ring_back</code>) work too. What each step does:</p>
+<ul><li><strong>Approve</strong> validates the draft against its target type, refuses while any <code>TODO</code> placeholder remains, strips the <code>staging:</code> block, writes the node to <code>target_node</code>, removes the draft, regenerates <code>INDEX.md</code> and <code>KG_PENDING_COMMITS.md</code>. Commit the node and both files.</li><li><strong>Reject</strong> moves the draft to <code>_staged/_rejected/</code> with the date and note. Earlier rejections with the same name are kept.</li><li><strong><code>change_type</code></strong> <code>new</code> refuses an existing target or id; <code>update</code> and <code>deprecate</code> need the target to exist. Approving a <code>deprecate</code> sets <code>deprecated: true</code> on the node (findings get <code>status: superseded</code>).</li></ul>
+<p>Agents never edit live nodes during an analysis: the resolution they are working from must stay stable.</p>
+<h2 id="7-validation">7. Validation</h2>
+<pre><code class="language-bash">spa kg validate --files knowledge_graph/core/metrics/chat_share.md   # just your file
+spa kg validate --strict                                              # the whole graph, as CI runs it
+spa kg index                                                          # regenerate INDEX.md</code></pre>
+<ul><li>Without <code>--strict</code>, missing body headings are warnings. With <code>--strict</code>, warnings fail too.</li><li>Nodes whose <code>last_verified</code> is more than 180 days old are reported as <code>STALE</code>, but only fail with <code>--fail-stale</code>. Run that on a schedule, not in <code>make check</code>, so a calendar date never breaks a build.</li><li>A full-graph run also fails when <code>INDEX.md</code> is out of date.</li><li>SQL patterns are checked by the guard and the query contract, not executed.</li></ul>
+<p>Examples of real messages (the full list is in <a href="KG_AUTHORING.md">KG_AUTHORING.md</a> and <a href="TROUBLESHOOTING.md">TROUBLESHOOTING.md</a>):</p>
+<pre><code class="language-text">ERROR   .../core/metrics/bad_metric.md: type `segment` does not match directory type `metric`
+ERROR   .../core/metrics/bad_metric.md: `related` references unknown node `nope_node`
+ERROR   .../core/tables/badtable.md: each join needs `table` and `condition` (not `on`: YAML reads it as true)
+WARNING .../core/tables/badtable.md: missing heading `## Caveats`
+ERROR   knowledge_graph/INDEX.md is out of date: run `spa kg index`</code></pre>
+<p>Other checks worth knowing:</p>
+<ul><li><code>spa kg drift</code> compares every table node's columns with the live warehouse.</li><li><code>scripts/audit_kg_frontmatter.py</code> reports structural frontmatter defects; <code>scripts/fix_kg_frontmatter.py</code> fixes the mechanical ones.</li><li><code>scripts/check_freshness.py</code> reports stale tables, unverified nodes and a stale Neo4j cache.</li><li><code>scripts/enrich_kg_nodes.py</code> compares table nodes with the warehouse and can stage drafts for undocumented columns (<code>--stage</code>).</li></ul>
+<h2 id="8-evals">8. Evals</h2>
+<p>Two suites, both offline:</p>
+<pre><code class="language-bash">spa eval --mode gold        # eval/golden.yaml through eval/run_eval.py
+spa eval-agent              # eval/resolver_golden.yaml: resolver, SQL result match, RCA</code></pre>
+<ul><li><strong><code>spa eval</code></strong> runs every gold query and its checks, confirms each trap query (missing filter, wrong-case literal, fan-out join) is caught, and confirms each RCA prompt's <code>ground_truth_id</code> exists. <code>--mode answers --answers FILE.jsonl</code> scores an agent's recorded SQL and answers instead. Scorecards go to <code>$SPA_HOME/output/eval/</code>. Options: <code>--ids</code>, <code>--golden</code>, <code>--out</code>, <code>--rel-tol</code>, <code>--executor</code>.</li><li><strong><code>spa eval-agent</code></strong> calls an agent function <code>answer(question: str, graph: Graph) -&gt; str | None</code> (SQL, or <code>None</code> to abstain) on each question, checks the resolution against <code>expect</code>, matches the SQL's result against <code>gold_sql</code>, and runs RCA items against the planted anomalies. The default agent, <code>spa.evals.baseline:answer</code>, is the resolver plus the builder with no model: the floor an LLM agent should beat. Use <code>--agent my_pkg.agent:answer</code>, <code>--suites resolver,sql,rca</code> and <code>--fail-under 0.9</code>.</li></ul>
+<p>Add a question when you add knowledge:</p>
+<pre><code class="language-yaml"># eval/resolver_golden.yaml, under questions:
+  - id: chat_share_quarterly
+    question: What was chat share by quarter in 2025?
+    expect: {tier: 2, metrics: [chat_share], grain: quarter}</code></pre>
+<p>Run the suite, read the failure, and adjust either the question's <code>expect</code> or the node's <code>aliases</code>. <code>eval/README.md</code> documents the golden prompt schema, check types and trap categories. The golden set is a regression floor, not a benchmark: extend it with questions your users actually ask.</p>
+<h2 id="9-the-plugin-bundle">9. The plugin bundle</h2>
+<p><code>plugin/</code> is the distributable Claude Code plugin. It is generated, never hand-edited.</p>
+<pre><code class="language-bash">.venv/bin/python scripts/build_plugin.py                 # rebuild plugin/
+.venv/bin/python scripts/build_plugin.py --out /tmp/b    # build somewhere else
+.venv/bin/python scripts/check_plugin_parity.py          # fail on drift; part of the test suite
+.venv/bin/python scripts/build_routing_core.py --check   # hooks/routing-core.md matches AGENTS.md</code></pre>
+<p>The build copies <code>skills/</code>, <code>agents/</code>, <code>commands/</code>, <code>hooks/</code>, the whole <code>knowledge_graph/</code>, <code>src/spa/</code> (as <code>lib/spa/</code>), <code>eval/</code> and <code>config/</code>, generates <code>hooks/routing-core.md</code> from <code>AGENTS.md</code>, adds the launchers <code>scripts/spa-python</code> and <code>scripts/spa</code>, and writes <code>MANIFEST.json</code> with the SHA-256 of every file. The build is deterministic, so the parity check rebuilds into a temporary directory and compares hashes. Rebuild after any change to those sources, or the tests fail.</p>
+<p>On first use the launcher creates a virtual environment in <code>$SPA_HOME/venv</code> and installs the core dependencies; <code>SPA_EXTRAS=stats,mcp</code> adds groups, <code>SPA_PYTHON</code> uses a given interpreter instead, and <code>SPA_KG_ROOT</code> points it at a different graph. Try it:</p>
+<pre><code class="language-bash">plugin/scripts/spa kg validate</code></pre>
+<p>To install it in Claude Code, add the repository as a marketplace and install the plugin (<code>PLUGINS.md</code> has the commands).</p>
+<h2 id="10-checklist-before-a-pull-request">10. Checklist before a pull request</h2>
+<ul><li><input type="checkbox" disabled> <code>spa kg validate --strict</code> passes and <code>spa kg index</code> has been run.</li><li><input type="checkbox" disabled> <code>spa kg resolve</code> gives the answer you meant for a real question that uses your node.</li><li><input type="checkbox" disabled> For a metric, <code>spa metric &lt;id&gt; ... --show-sql</code> runs and the number looks right.</li><li><input type="checkbox" disabled> A golden question covers anything new the resolver must understand.</li><li><input type="checkbox" disabled> The plugin is rebuilt if you changed anything it bundles.</li><li><input type="checkbox" disabled> <code>make check</code> passes and <code>spa scan</code> reports 0 findings.</li><li><input type="checkbox" disabled> <code>CHANGELOG.md</code> has a line under "Unreleased".</li></ul>
+<p>See <a href="../STYLE_GUIDE.md">STYLE_GUIDE.md</a> for how to write nodes, prose and code.</p>
+</main></div>
+</body></html>

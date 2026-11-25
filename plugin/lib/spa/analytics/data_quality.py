@@ -1,0 +1,432 @@
+"""Data-quality detectors to run before trusting a number.
+
+Each detector takes a pandas DataFrame (or a value) and returns a :class:`CheckResult` with a
+``pass`` / ``warn`` / ``fail`` status and a one-line detail an agent can quote. Checks never
+modify their inputs. :func:`freshness_from_sql` and :func:`run_table_checks` accept any
+``run_sql(sql) -> DataFrame`` callable, so they work with the project's read-only executor or a
+plain DuckDB connection. For a table documented in the knowledge graph they read it under its
+KG alias with every ``mandatory_filters`` predicate applied, so the SQL passes the query
+contract and the checks see the same rows an analysis would.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Any, Literal
+
+import numpy as np
+import pandas as pd
+
+Status = Literal["pass", "warn", "fail"]
+RunSql = Callable[[str], pd.DataFrame]
+
+DEFAULT_TEST_PATTERNS = (
+    r"\btest\b",
+    r"\bdummy\b",
+    r"\bqa[_-]",
+    r"@example\.(?:com|org|net)$",
+    r"^zz+",
+    r"\bsandbox\b",
+)
+_IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_.]*$")
+
+
+@dataclass
+class CheckResult:
+    """Outcome of one data-quality check.
+
+    Attributes:
+        check: Check name.
+        status: ``pass``, ``warn`` or ``fail``.
+        detail: One-line human-readable explanation.
+        value: The measured quantity (staleness days, null rate, duplicate count, ...).
+        data: Optional supporting rows (offending keys, anomalous dates, ...).
+    """
+
+    check: str
+    status: Status
+    detail: str
+    value: Any = None
+    data: pd.DataFrame | None = field(default=None, repr=False)
+
+    @property
+    def ok(self) -> bool:
+        return self.status == "pass"
+
+
+@dataclass
+class DataQualityReport:
+    """A set of check results with an overall status (the worst individual status)."""
+
+    results: list[CheckResult]
+
+    @property
+    def status(self) -> Status:
+        if any(r.status == "fail" for r in self.results):
+            return "fail"
+        if any(r.status == "warn" for r in self.results):
+            return "warn"
+        return "pass"
+
+    def to_frame(self) -> pd.DataFrame:
+        return pd.DataFrame(
+            [
+                {"check": r.check, "status": r.status, "value": r.value, "detail": r.detail}
+                for r in self.results
+            ]
+        )
+
+    def to_markdown(self) -> str:
+        lines = ["| Check | Status | Detail |", "|---|---|---|"]
+        lines += [f"| {r.check} | {r.status} | {r.detail} |" for r in self.results]
+        return "\n".join(lines)
+
+
+def _ident(name: str) -> str:
+    if not _IDENT.match(name):
+        raise ValueError(f"unsafe identifier {name!r}")
+    return name
+
+
+def _source(table: str, graph: Any | None) -> tuple[str, str, str]:
+    """``(FROM clause, WHERE clause or "", column prefix)`` for ``table``: the KG's alias and
+    mandatory filters when the table is documented, the bare table otherwise."""
+    name = _ident(table)
+    if graph is None:
+        from spa.kg.loader import load_graph
+
+        graph = load_graph()
+    from spa.sql.contract import table_index
+
+    index = table_index(graph)
+    node = index.get(name.lower()) or next((n for n in index.values() if n.id == name), None)
+    if node is None:
+        return name, "", ""
+    alias = str(node.get("alias") or "")
+    filters = [str(f["sql"]) for f in node.get("mandatory_filters") or []]
+    where = " WHERE " + " AND ".join(filters) if filters else ""
+    frm = f"{node.get('full_name', name)} {alias}".strip()
+    return frm, where, f"{alias}." if alias else ""
+
+
+# ---------------------------------------------------------------------------
+# Freshness
+# ---------------------------------------------------------------------------
+
+
+def check_freshness(
+    max_date: date | str | pd.Timestamp | None,
+    as_of: date | str | pd.Timestamp,
+    expected_lag_days: int = 1,
+    warn_after_days: int | None = None,
+    name: str = "freshness",
+) -> CheckResult:
+    """Compare the latest loaded date with ``as_of``.
+
+    Args:
+        max_date: Latest date present in the data (``None`` when the table is empty).
+        as_of: Reference date (usually today).
+        expected_lag_days: Normal load delay; up to this many days stale passes.
+        warn_after_days: Staleness above which the check fails; between ``expected_lag_days``
+            and this value it warns. Defaults to ``2 * expected_lag_days + 1``.
+        name: Label for the result.
+    """
+    if (
+        max_date is None
+        or (isinstance(max_date, float) and np.isnan(max_date))
+        or pd.isna(max_date)
+    ):
+        return CheckResult(name, "fail", "no rows / no maximum date found", None)
+    stale = (pd.Timestamp(as_of).normalize() - pd.Timestamp(max_date).normalize()).days
+    fail_after = warn_after_days if warn_after_days is not None else 2 * expected_lag_days + 1
+    if stale < 0:
+        return CheckResult(
+            name,
+            "warn",
+            f"latest date {pd.Timestamp(max_date).date()} is in the "
+            f"future relative to {pd.Timestamp(as_of).date()}",
+            stale,
+        )
+    if stale <= expected_lag_days:
+        status: Status = "pass"
+    elif stale <= fail_after:
+        status = "warn"
+    else:
+        status = "fail"
+    return CheckResult(
+        name,
+        status,
+        f"latest date {pd.Timestamp(max_date).date()}, "
+        f"{stale} day(s) stale (expected <= {expected_lag_days})",
+        stale,
+    )
+
+
+def freshness_from_sql(
+    run_sql: RunSql,
+    table: str,
+    date_column: str,
+    as_of: date | str | pd.Timestamp,
+    expected_lag_days: int = 1,
+    graph: Any | None = None,
+) -> CheckResult:
+    """Run ``SELECT MAX(date_column)`` through ``run_sql`` and grade it with
+    :func:`check_freshness`. ``graph`` defaults to the live knowledge graph."""
+    frm, where, prefix = _source(table, graph)
+    sql = f"SELECT MAX({prefix}{_ident(date_column)}) AS max_date FROM {frm}{where}"
+    out = run_sql(sql)
+    value = out.iloc[0, 0] if len(out) else None
+    return check_freshness(value, as_of, expected_lag_days, name=f"freshness:{table}")
+
+
+# ---------------------------------------------------------------------------
+# Completeness and uniqueness
+# ---------------------------------------------------------------------------
+
+
+def null_rates(
+    df: pd.DataFrame,
+    columns: Sequence[str] | None = None,
+    max_rate: float = 0.0,
+    warn_rate: float | None = None,
+) -> list[CheckResult]:
+    """Per-column null rate, failing above ``max_rate`` (warning above ``warn_rate``).
+
+    ``warn_rate`` defaults to ``max_rate``, so by default anything above ``max_rate`` fails.
+    """
+    cols = list(columns) if columns is not None else list(df.columns)
+    warn_at = max_rate if warn_rate is None else warn_rate
+    out = []
+    n = len(df)
+    for c in cols:
+        if c not in df.columns:
+            out.append(CheckResult(f"nulls:{c}", "fail", "column missing", None))
+            continue
+        rate = float(df[c].isna().mean()) if n else 0.0
+        status: Status = "fail" if rate > max_rate else ("warn" if rate > warn_at else "pass")
+        out.append(CheckResult(f"nulls:{c}", status, f"{rate:.2%} null ({n} rows)", rate))
+    return out
+
+
+def duplicate_keys(df: pd.DataFrame, keys: Sequence[str], sample: int = 10) -> CheckResult:
+    """Fail when the ``keys`` combination is not unique; ``data`` holds sample duplicates."""
+    missing = [k for k in keys if k not in df.columns]
+    if missing:
+        return CheckResult("duplicates", "fail", f"key columns missing: {missing}", None)
+    dup_mask = df.duplicated(list(keys), keep=False)
+    n_dup_rows = int(dup_mask.sum())
+    n_extra = int(df.duplicated(list(keys), keep="first").sum())
+    if n_extra == 0:
+        return CheckResult(f"duplicates:{'+'.join(keys)}", "pass", "keys are unique", 0)
+    counts = (
+        df[dup_mask]
+        .groupby(list(keys))
+        .size()
+        .rename("rows")
+        .sort_values(ascending=False)
+        .head(sample)
+        .reset_index()
+    )
+    return CheckResult(
+        f"duplicates:{'+'.join(keys)}",
+        "fail",
+        f"{n_extra} extra row(s) across {n_dup_rows} duplicated rows",
+        n_extra,
+        counts,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Volume anomalies
+# ---------------------------------------------------------------------------
+
+
+def volume_anomalies(
+    df: pd.DataFrame,
+    date_column: str,
+    window: int = 8,
+    z_threshold: float = 4.0,
+    by_weekday: bool = True,
+    start: date | str | None = None,
+    end: date | str | None = None,
+    min_expected_for_gap: float = 5.0,
+) -> CheckResult:
+    """Flag days whose row count departs sharply from comparable recent days.
+
+    Daily counts are computed on a complete calendar (days with no rows count as zero, which
+    is how ingestion gaps show up). Each day is compared with the previous ``window``
+    comparable days -- the same weekday when ``by_weekday`` -- using a robust z-score
+    ``(count - median) / scale`` where ``scale`` is the larger of ``1.4826 * MAD`` and the
+    Poisson standard deviation ``sqrt(median)`` (small baselines make MAD unstable). Days
+    scoring beyond ``z_threshold`` in either direction, and zero-row days where at least
+    ``min_expected_for_gap`` rows were expected, are returned in ``data`` with columns
+    ``date``, ``count``, ``expected``, ``z``, ``kind`` (``spike``, ``drop`` or ``gap``).
+    """
+    dates = pd.to_datetime(df[date_column]).dt.normalize()
+    lo = pd.Timestamp(start) if start is not None else dates.min()
+    hi = pd.Timestamp(end) if end is not None else dates.max()
+    idx = pd.date_range(lo, hi, freq="D")
+    counts = dates.value_counts().reindex(idx, fill_value=0).astype(float)
+
+    frame = pd.DataFrame({"date": idx, "count": counts.to_numpy()})
+    frame["key"] = frame["date"].dt.day_of_week if by_weekday else 0
+    med, mad = [], []
+    for _, grp in frame.groupby("key", sort=False):
+        c = grp["count"]
+        roll = c.shift(1).rolling(window, min_periods=max(3, window // 2))
+        m = roll.median()
+        a = roll.apply(lambda v: np.median(np.abs(v - np.median(v))), raw=True)
+        med.append(m)
+        mad.append(a)
+    frame["expected"] = pd.concat(med).sort_index()
+    scale = pd.concat(mad).sort_index() * 1.4826
+    scale = np.maximum(scale, np.sqrt(frame["expected"].clip(lower=1)))
+    frame["z"] = (frame["count"] - frame["expected"]) / scale
+    gap = (frame["count"] == 0) & (frame["expected"] >= min_expected_for_gap)
+    flagged = frame[(frame["z"].abs() >= z_threshold) | gap].copy()
+    flagged["kind"] = np.where(
+        flagged["count"] == 0, "gap", np.where(flagged["z"] > 0, "spike", "drop")
+    )
+    flagged = flagged[["date", "count", "expected", "z", "kind"]].reset_index(drop=True)
+    n = len(flagged)
+    status: Status = "pass" if n == 0 else ("fail" if (flagged["kind"] == "gap").any() else "warn")
+    detail = (
+        "no anomalous days"
+        if n == 0
+        else (
+            f"{n} anomalous day(s): "
+            + ", ".join(f"{r.date.date()} {r.kind}" for r in flagged.head(5).itertuples())
+        )
+    )
+    return CheckResult(f"volume:{date_column}", status, detail, n, flagged)
+
+
+# ---------------------------------------------------------------------------
+# Test-record leakage
+# ---------------------------------------------------------------------------
+
+
+def test_record_leakage(
+    df: pd.DataFrame,
+    flag_column: str | None = "is_test",
+    text_columns: Iterable[str] | None = None,
+    patterns: Sequence[str] = DEFAULT_TEST_PATTERNS,
+    max_rate: float = 0.0,
+) -> CheckResult:
+    """Detect test or synthetic-QA records that should have been filtered out.
+
+    Counts rows where ``flag_column`` is truthy, plus rows where any of ``text_columns``
+    (default: every string column) matches one of ``patterns`` (case-insensitive). Fails when
+    the leaked share exceeds ``max_rate``.
+    """
+    n = len(df)
+    mask = pd.Series(False, index=df.index)
+    reasons = []
+    if flag_column and flag_column in df.columns:
+        flagged = df[flag_column].fillna(False).astype(bool)
+        if flagged.any():
+            reasons.append(f"{int(flagged.sum())} flagged by {flag_column}")
+        mask |= flagged
+    cols = (
+        list(text_columns)
+        if text_columns is not None
+        else [c for c in df.columns if df[c].dtype == object or pd.api.types.is_string_dtype(df[c])]
+    )
+    rx = re.compile("|".join(f"(?:{p})" for p in patterns), re.IGNORECASE)
+    for c in cols:
+        if c not in df.columns:
+            continue
+        hit = df[c].astype("string").str.contains(rx, na=False)
+        if hit.any():
+            reasons.append(f"{int(hit.sum())} matching patterns in {c}")
+        mask |= hit
+    leaked = int(mask.sum())
+    rate = leaked / n if n else 0.0
+    status: Status = "fail" if rate > max_rate else "pass"
+    detail = (
+        "no test records found"
+        if leaked == 0
+        else (f"{leaked} test-like row(s) ({rate:.2%}): " + "; ".join(reasons))
+    )
+    return CheckResult(
+        "test_records", status, detail, leaked, df[mask].head(20) if leaked else None
+    )
+
+
+test_record_leakage.__test__ = False  # type: ignore[attr-defined]  # not a pytest test
+
+
+# ---------------------------------------------------------------------------
+# Composite
+# ---------------------------------------------------------------------------
+
+
+def run_checks(
+    df: pd.DataFrame,
+    *,
+    date_column: str | None = None,
+    as_of: date | str | None = None,
+    expected_lag_days: int = 1,
+    keys: Sequence[str] | None = None,
+    required_columns: Sequence[str] | None = None,
+    flag_column: str | None = "is_test",
+    volume: bool = True,
+) -> DataQualityReport:
+    """Run the standard battery on one frame and return a :class:`DataQualityReport`."""
+    results: list[CheckResult] = []
+    if date_column and as_of is not None:
+        mx = pd.to_datetime(df[date_column]).max() if len(df) else None
+        results.append(check_freshness(mx, as_of, expected_lag_days))
+    if required_columns:
+        results.extend(null_rates(df, required_columns))
+    if keys:
+        results.append(duplicate_keys(df, keys))
+    if flag_column is not None:
+        results.append(test_record_leakage(df, flag_column, text_columns=[]))
+    if volume and date_column and len(df):
+        results.append(volume_anomalies(df, date_column))
+    return DataQualityReport(results)
+
+
+def run_table_checks(
+    run_sql: RunSql,
+    table: str,
+    *,
+    date_column: str | None = None,
+    as_of: date | str | None = None,
+    keys: Sequence[str] | None = None,
+    required_columns: Sequence[str] | None = None,
+    flag_column: str | None = None,
+    limit: int | None = None,
+    graph: Any | None = None,
+) -> DataQualityReport:
+    """Pull ``table`` through ``run_sql`` (optionally limited) and run :func:`run_checks`.
+    ``graph`` defaults to the live knowledge graph."""
+    frm, where, _ = _source(table, graph)
+    sql = f"SELECT * FROM {frm}{where}" + (f" LIMIT {int(limit)}" if limit else "")
+    df = run_sql(sql)
+    return run_checks(
+        df,
+        date_column=date_column,
+        as_of=as_of,
+        keys=keys,
+        required_columns=required_columns,
+        flag_column=flag_column,
+    )
+
+
+__all__ = [
+    "CheckResult",
+    "DataQualityReport",
+    "check_freshness",
+    "duplicate_keys",
+    "freshness_from_sql",
+    "null_rates",
+    "run_checks",
+    "run_table_checks",
+    "test_record_leakage",
+    "volume_anomalies",
+]

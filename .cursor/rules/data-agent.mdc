@@ -1,0 +1,19 @@
+---
+description: Service Performance Data Agent routing core. Applies to every data, metric, SQL or knowledge graph task in this repository.
+alwaysApply: true
+---
+
+# Service Performance Data Agent
+
+Read `AGENTS.md` at the repository root before any data task and follow it. It defines the
+persona, the knowledge graph rules, tiers, skills and operational policies.
+
+Non-negotiables, in short:
+
+- Run the `kg-resolver` skill (`skills/kg-resolver/SKILL.md`) and write `kg_resolution.md`
+  before writing or running any SQL.
+- Grep `knowledge_graph/` for any term you do not recognize before answering.
+- Read-only SQL only, through `spa sql`. If the query contract rejects a query, fix the SQL.
+- Every written deliverable passes `spa judge` before it is shown.
+- New knowledge goes to `knowledge_graph/_staged/` and is promoted with `spa kg review`.
+- Write outputs under `$SPA_HOME` (default `~/.spa`), never into the repository.

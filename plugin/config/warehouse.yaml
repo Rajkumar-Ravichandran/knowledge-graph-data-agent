@@ -1,0 +1,29 @@
+# Warehouse connection settings. `backend` picks one; `$SPA_BACKEND` overrides it.
+# Values like ${NAME} are read from the environment at run time. Never put credentials here.
+backend: duckdb
+
+duckdb:
+  # Empty means $SPA_DEMO_DB, else $SPA_HOME/demo/acme.duckdb (the synthetic demo).
+  path: ${SPA_DEMO_DB}
+  timeout_s: 60
+
+# The adapters below are stubs: fill in `query` in src/spa/sql/backends.py.
+databricks:
+  server_hostname: ${DATABRICKS_SERVER_HOSTNAME}
+  http_path: ${DATABRICKS_HTTP_PATH}
+  access_token: ${DATABRICKS_TOKEN}
+
+snowflake:
+  account: ${SNOWFLAKE_ACCOUNT}
+  user: ${SNOWFLAKE_USER}
+  warehouse: ${SNOWFLAKE_WAREHOUSE}
+  database: ${SNOWFLAKE_DATABASE}
+  schema: ${SNOWFLAKE_SCHEMA}
+
+bigquery:
+  project: ${BIGQUERY_PROJECT}
+  dataset: ${BIGQUERY_DATASET}
+
+postgres:
+  dsn: ${POSTGRES_DSN}
+  statement_timeout_ms: 60000

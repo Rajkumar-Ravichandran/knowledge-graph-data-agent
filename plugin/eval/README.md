@@ -1,0 +1,102 @@
+# Eval harness
+
+A golden-prompt set for the Acme Support demo warehouse, plus a runner that scores SQL results
+against gold SQL.
+
+```bash
+spa data generate                                   # build the demo warehouse
+python -m eval.run_eval --mode gold                 # offline self-consistency check
+python -m eval.run_eval --mode answers --answers my_agent_answers.jsonl
+```
+
+Both modes write `scorecard_<mode>.json` and `scorecard_<mode>.md` to `$SPA_HOME/output/eval/`
+(override with `--out`) and exit with code 1 if any prompt fails, 2 on usage errors.
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `golden.yaml` | The golden prompts: question, tier, category, gold SQL, checks. |
+| `resolver_golden.yaml` | Separate resolver test set (`questions:`), read by `src/spa/evals/runner.py`. |
+| `run_eval.py` | The runner. Scoring helpers are pure functions, tested in `tests/test_eval.py`. |
+
+## Modes
+
+**`gold`** runs every `gold_sql` against the warehouse and validates its programmatic checks. For
+trap prompts it also runs `trap_sql` (the plausible but wrong query) and confirms the checks
+reject it (see Executor below). For root cause prompts it confirms the `ground_truth_id` exists in the generator's
+private ground-truth file. A green gold run proves the golden set agrees with the data. CI runs
+this mode.
+
+**`answers`** scores an agent. Give it a JSONL file with one object per line:
+
+```json
+{"id": "fcr_2025", "sql": "SELECT ... FROM contacts c WHERE c.is_test = FALSE ...", "answer": "FCR was 70.6%."}
+```
+
+For each prompt with gold SQL, the agent's SQL is executed and its result set is matched
+against the gold result (`result_match`). Matching is tolerant:
+
+- Columns are matched by value, not name or position. Extra agent columns are ignored.
+- Rows are compared as a multiset unless the prompt sets `ordered: true`.
+- Numbers match within a relative tolerance (default 0.1%, per prompt via
+  `tolerance: {rel, abs}`, globally via `--rel-tol`). A percentage column matches a gold
+  fraction (70.57 vs 0.7057) and the scorecard notes the rescale.
+- Strings match case-insensitively after trimming. Dates match by ISO day.
+
+The answer text is then checked for `must_mention` terms and, for out-of-scope prompts, a refusal.
+A prompt with no line in the answers file fails as `no answer`.
+
+## Golden prompt schema
+
+```yaml
+- id: rca_fcr_drop_august          # snake_case, unique
+  question: ...
+  tier: 4                          # 1 lookup, 2 single metric, 3 segmented/joins, 4 root cause
+  category: rca                    # see the category list below
+  gold_sql: |                      # required except for definitional and out_of_scope
+    SELECT ...
+  trap_sql: |                      # required for *_trap categories
+    SELECT ...
+  ground_truth_id: partner_b_chat_fcr_drop   # optional; must exist in ground_truth.json
+  tolerance: {rel: 0.0, abs: 0.5}  # optional
+  ordered: false                   # optional
+  checks:
+    row_count: 9                   # or {min: 1, max: 10}
+    value_range:                   # every matching row must fall inside [min, max]
+      - {column: fcr_change, where: {vendor: partner_b, channel: chat}, max: -0.15}
+    extreme_row: {column: fcr_change, order: min, expect: {vendor: partner_b, channel: chat}}
+    must_filter:                   # SQL must constrain column to value (parsed with sqlglot)
+      - {column: is_test, value: false}
+    forbid_sql: ["'Chat'"]         # regexes the SQL must not contain
+    must_mention: [partner_b, [chat, messaging]]   # strings or lists of alternatives
+    expect_refusal: true           # answer must decline (out-of-scope prompts)
+```
+
+Categories: `definitional`, `single_metric`, `segmented`, `filter_trap` (forgetting the
+mandatory `is_test = FALSE` filter), `literal_trap` (wrong-case literal such as `'Chat'`),
+`fanout_trap` (a join that repeats rows, such as counting customers after joining contacts),
+`rca` (answers match the anomalies the generator plants), `out_of_scope`.
+
+`row_count`, `value_range` and `extreme_row` run against the gold result in gold mode. In answers
+mode the result-set match replaces them, so agents are free to name columns as they like.
+
+## Executor
+
+The runner uses `spa.sql.executor.run_sql` (read-only, query-contract checked) when it can be
+imported, with the result cache turned off so every run sees fresh results. Otherwise it falls
+back to a read-only DuckDB connection to the demo warehouse, which skips the query contract.
+Force one with `--executor spa` or `--executor duckdb`.
+
+A trap counts as caught when the executor refuses it (`ContractViolation` or `UnsafeSQLError`
+from `spa.errors`, for example a missing `is_test` filter) or when its result fails the prompt's
+checks. Any other execution error fails the check, because it means the trap query is broken.
+In answers mode, agent SQL the executor refuses scores `result_match: rejected by executor`.
+
+## Adding prompts
+
+1. Write the question and the gold SQL. Run it and look at the result.
+2. Add checks that a wrong answer would fail. For a trap, add the `trap_sql` you expect a careless
+   agent to write.
+3. Run `python -m eval.run_eval --mode gold --ids your_new_id` until it passes.
+4. If you change the data generator, rerun the full gold mode and update the ranges.

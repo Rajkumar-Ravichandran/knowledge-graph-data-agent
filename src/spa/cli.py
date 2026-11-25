@@ -1,0 +1,536 @@
+"""`spa`: one command line for people, hooks, CI and the agent itself."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from spa.errors import SpaError
+from spa.paths import REPO_ROOT
+
+
+def _repo_tool(relpath: str):
+    """Import a repo-level tool (eval/, scripts/) that is not part of the installed package."""
+    import importlib.util
+
+    if str(REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT))
+    path = REPO_ROOT / relpath
+    if not path.exists():
+        raise SpaError(f"{relpath} not found: run this from a source checkout of the template.")
+    name = relpath.removesuffix(".py").replace("/", ".")
+    if name in sys.modules:
+        return sys.modules[name]
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module  # dataclasses and pickling look the module up by name
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        del sys.modules[name]
+        raise
+    return module
+
+
+def _print_df(df, fmt: str) -> None:
+    if fmt == "json":
+        print(df.to_json(orient="records", date_format="iso", indent=2))
+    elif fmt == "csv":
+        print(df.to_csv(index=False), end="")
+    else:
+        print(df.to_string(index=False) if len(df) else "(no rows)")
+
+
+def cmd_data(a: argparse.Namespace) -> int:
+    from spa.data.generate import Config, write_warehouse
+    from spa.paths import demo_db
+
+    path = Path(a.path) if a.path else demo_db()
+    counts = write_warehouse(path, Config(seed=a.seed))
+    print(f"Wrote {path}")
+    for name, n in counts.items():
+        print(f"  {name:10} {n:>8,} rows")
+    print(f"Ground truth (not readable by the agent): {path.with_name('ground_truth.json')}")
+    return 0
+
+
+def cmd_kg(a: argparse.Namespace) -> int:
+    from spa.kg import load_graph
+
+    if a.kg_cmd == "validate":
+        from spa.kg.index import index_is_current
+        from spa.kg.validate import validate
+
+        files = [Path(f) for f in a.files] if a.files else None
+        missing = [str(f) for f in files or [] if not f.exists()]
+        if missing:
+            raise SpaError(f"no such file(s): {', '.join(missing)}")
+        report = validate(files=files)
+        if files and report.checked == 0:
+            raise SpaError("none of the given files is a knowledge graph node")
+        for issue in report.issues:
+            print(issue)
+        ok = report.ok(a.strict, fail_stale=a.fail_stale)
+        if not a.files and not index_is_current():
+            print("ERROR   knowledge_graph/INDEX.md is out of date: run `spa kg index`")
+            ok = False
+        print(
+            f"{report.n_nodes} nodes, {len(report.errors(a.strict))} blocking issues"
+            f"{' (strict)' if a.strict else ''}: {'OK' if ok else 'FAIL'}"
+        )
+        return 0 if ok else 1
+    if a.kg_cmd == "index":
+        from spa.kg.index import write_index
+
+        print(f"Wrote {write_index()}")
+        return 0
+    if a.kg_cmd == "resolve":
+        from spa.kg.resolve import resolve
+
+        r = resolve(a.question, load_graph())
+        if a.json:
+            print(json.dumps(r.to_dict(), indent=2))
+        else:
+            print(r.to_markdown(), end="")
+        out = a.out or a.write
+        if out:
+            Path(out).parent.mkdir(parents=True, exist_ok=True)
+            Path(out).write_text(r.to_markdown(), encoding="utf-8")
+            print(f"Wrote {out}", file=sys.stderr)
+        return 0
+    if a.kg_cmd == "show":
+        node = load_graph().require(a.node_id)
+        print(node.path.read_text(encoding="utf-8"), end="")
+        return 0
+    if a.kg_cmd == "review":
+        from spa.kg import review
+
+        action, node_id = a.action or "list", a.node_id
+        for flag in ("diff", "approve", "reject"):
+            if getattr(a, f"{flag}_id"):
+                action, node_id = flag, getattr(a, f"{flag}_id")
+        if action in {"diff", "approve", "reject"} and not node_id:
+            raise SpaError(f"`spa kg review {action}` needs a node id")
+        if action == "list":
+            drafts = review.list_drafts()
+            root = load_graph().root
+            for d in drafts:
+                problems = review.check_draft(d, root)
+                state = "valid" if not problems else f"{len(problems)} problem(s)"
+                print(f"{d.id:32} {d.change_type:10} {d.target:48} {state}")
+                for p in problems:
+                    print(f"    {p.message}")
+            print(f"{len(drafts)} staged draft(s)")
+        elif action == "reindex":
+            print(f"Wrote {review.write_pending_index()}")
+        elif action == "diff":
+            print(review.diff(node_id) or "(no differences)")
+        elif action == "approve":
+            from spa.kg.index import write_index
+
+            print(f"Approved -> {review.approve(node_id)}. Regenerated INDEX.md; commit both.")
+            write_index()
+            review.write_pending_index()
+        elif action == "reject":
+            print(f"Rejected -> {review.reject(node_id, a.note or 'no reason given')}")
+            review.write_pending_index()
+        return 0
+    if a.kg_cmd == "drift":
+        from spa.sql.schema_cache import schema_drift
+
+        drift = schema_drift(load_graph())
+        for table, issues in drift.items():
+            for issue in issues:
+                print(f"{table}: {issue}")
+        print(f"{sum(map(len, drift.values()))} drift issue(s) across {len(drift)} table(s)")
+        return 1 if any(drift.values()) else 0
+    if a.kg_cmd == "draft-table":
+        from spa.scaffold import draft_table_node
+
+        print(
+            f"Staged {draft_table_node(a.table, domain=a.domain)}; fill in the TODOs, then "
+            f"`spa kg review approve {a.table.split('.')[-1].lower()}`."
+        )
+        return 0
+    return 2
+
+
+def cmd_sql(a: argparse.Namespace) -> int:
+    from spa.sql.executor import run_sql
+
+    sources = [x for x in (a.query, a.sql_opt, a.file) if x] + (["-"] if a.stdin else [])
+    if len(sources) != 1:
+        raise SpaError("Give exactly one of: a query argument, --sql, --file/-f, or --stdin.")
+    if a.file:
+        sql = Path(a.file).read_text(encoding="utf-8")
+    elif a.stdin or sources[0] == "-":
+        sql = sys.stdin.read()
+    else:
+        sql = sources[0]
+    res = run_sql(sql, use_cache=not a.no_cache)
+    for w in res.warnings:
+        print(f"WARNING: {w}", file=sys.stderr)
+    _print_df(res.df, a.format)
+    return 0
+
+
+def cmd_metric(a: argparse.Namespace) -> int:
+    from spa.kg import load_graph
+    from spa.sql.builder import build_metric_sql
+    from spa.sql.executor import run_sql
+
+    graph = load_graph()
+    filters = _filters(a.filter)
+    notes: list[str] = []
+    sql = build_metric_sql(
+        graph,
+        a.metric,
+        a.start,
+        a.end,
+        segment=a.segment,
+        by=[d for d in (a.by or "").split(",") if d],
+        grain=a.grain,
+        filters=filters,
+        partial_periods=a.partial_periods,
+        notes=notes,
+    )
+    for n in notes:
+        print(f"WARNING: {n}", file=sys.stderr)
+    if a.show_sql:
+        print(sql, file=sys.stderr)
+    res = run_sql(sql, graph)
+    for w in res.warnings:
+        print(f"WARNING: {w}", file=sys.stderr)
+    _print_df(res.df, a.format)
+    return 0
+
+
+def _filters(items: list[str] | None) -> dict[str, str]:
+    out = {}
+    for kv in items or []:
+        key, sep, value = kv.partition("=")
+        if not sep or not key or not value:
+            raise SpaError(f"--filter expects dimension=value, got {kv!r}")
+        out[key.strip()] = value.strip()
+    return out
+
+
+def _window(text: str) -> tuple[str, str]:
+    start, _, end = text.partition(":")
+    if not end:
+        raise argparse.ArgumentTypeError("use START:END, e.g. 2025-08-04:2025-08-17")
+    return start, end
+
+
+def cmd_rca(a: argparse.Namespace) -> int:
+    from spa.kg import load_graph
+    from spa.rca import run_rca
+
+    filters = _filters(a.filter)
+    r = run_rca(
+        load_graph(),
+        a.metric,
+        a.baseline,
+        a.current,
+        dims=[d for d in (a.dims or "").split(",") if d] or None,
+        segment=a.segment,
+        filters=filters,
+    )
+    md = r.to_markdown()
+    print(md, end="")
+    if a.out:
+        out = Path(a.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(md, encoding="utf-8")
+        out.with_suffix(".evidence.json").write_text(
+            json.dumps(
+                {
+                    "numbers": r.evidence_numbers(),
+                    "facts": r.facts(),
+                    "canonical": r.canonical(),
+                    "queries": r.queries,
+                },
+                indent=2,
+            )
+        )
+        print(f"\nWrote {out} and {out.with_suffix('.evidence.json')}", file=sys.stderr)
+    return 0
+
+
+def cmd_judge(a: argparse.Namespace) -> int:
+    from spa.judge import judge_report
+    from spa.kg import load_graph
+
+    text = Path(a.report).read_text(encoding="utf-8")
+    evidence, facts = None, None
+    ev_path = Path(a.evidence) if a.evidence else Path(a.report).with_suffix(".evidence.json")
+    if ev_path.exists():
+        try:
+            payload = json.loads(ev_path.read_text())
+        except json.JSONDecodeError as e:
+            raise SpaError(f"Evidence file is not valid JSON: {e}") from e
+        if not isinstance(payload, dict):
+            raise SpaError("Evidence file must be a JSON object with a `numbers` list.")
+        evidence, facts = payload.get("numbers"), payload.get("facts")
+        if isinstance(facts, dict) and isinstance(payload.get("canonical"), dict):
+            facts = {**facts, "canonical": payload["canonical"]}
+        if not isinstance(evidence, list) or not all(
+            isinstance(x, int | float) and not isinstance(x, bool) for x in evidence
+        ):
+            raise SpaError("Evidence `numbers` must be a list of numbers.")
+        if facts is not None and not isinstance(facts, dict):
+            raise SpaError("Evidence `facts` must be an object.")
+    elif a.evidence:
+        raise SpaError(f"Evidence file not found: {ev_path}")
+    if a.require_evidence and evidence is None:
+        raise SpaError("--require-evidence: no evidence file, so numbers cannot be checked.")
+    verdict = judge_report(text, load_graph(), evidence, facts)
+    if a.json:
+        print(
+            json.dumps(
+                {
+                    "verdict": "PASS" if verdict.passed else "FAIL",
+                    "grounding_checked": verdict.grounding_checked,
+                    "checks": [
+                        {"name": n, "passed": ok, "detail": d} for n, ok, d in verdict.checks
+                    ],
+                },
+                indent=2,
+            )
+        )
+    else:
+        print(verdict.render())
+    return 0 if verdict.passed else 1
+
+
+def cmd_eval(a: argparse.Namespace) -> int:
+    """Golden SQL/trap/RCA prompts: delegates to eval/run_eval.py (canonical)."""
+    return int(_repo_tool("eval/run_eval.py").main(a.rest) or 0)
+
+
+def cmd_eval_agent(a: argparse.Namespace) -> int:
+    """Run a live agent function: resolver accuracy, SQL result match, RCA ground truth."""
+    from spa.evals.runner import run_all
+
+    suites = tuple(x for x in a.suites.split(",") if x)
+    report = run_all(suites, a.agent)
+    for s_ in report["summary"]:
+        print(f"{s_['suite']:9} {s_['passed']:>3}/{s_['n']:<3} {s_['score'] * 100:5.1f}%")
+    for name, items in report["items"].items():
+        for i in items:
+            if not i["pass"]:
+                print(f"  FAIL {name}/{i['id']}: {i.get('wrong') or i.get('error')}")
+    print(f"Scorecard: {report['path']}")
+    floor = 1.0 if a.fail_under is None else a.fail_under
+    return 0 if all(s_["score"] >= floor for s_ in report["summary"]) else 1
+
+
+def cmd_scan(a: argparse.Namespace) -> int:
+    """Secrets and private-name scan: delegates to scripts/scan_sensitive.py (canonical)."""
+    return int(_repo_tool("scripts/scan_sensitive.py").main(a.rest) or 0)
+
+
+def cmd_cache(a: argparse.Namespace) -> int:
+    import shutil
+
+    from spa.paths import cache_dir
+
+    root = cache_dir()
+    n = sum(1 for p in root.rglob("*") if p.is_file()) if root.exists() else 0
+    if root.exists():
+        shutil.rmtree(root)
+    print(f"Removed {n} cached file(s) from {root}")
+    return 0
+
+
+def cmd_new_domain(a: argparse.Namespace) -> int:
+    from spa.scaffold import new_domain
+
+    print(f"Created {new_domain(a.name)}")
+    return 0
+
+
+def cmd_doctor(a: argparse.Namespace) -> int:
+    try:
+        from spa import doctor  # richer checks, when the tools layer provides them
+    except ImportError:
+        doctor = None
+    if doctor is not None and hasattr(doctor, "main"):
+        return int(doctor.main(a.rest) or 0)
+    import os
+
+    from spa.kg.validate import validate
+    from spa.paths import demo_db, spa_home
+    from spa.sql.backends import get_backend
+
+    checks = []
+    report = validate()
+    checks.append(("knowledge graph valid", report.ok(), f"{report.n_nodes} nodes"))
+    backend = get_backend()
+    checks.append(("backend", True, backend.name))
+    if backend.name == "duckdb":
+        checks.append(("demo warehouse exists", demo_db().exists(), str(demo_db())))
+    checks.append(("data home outside repo", True, str(spa_home())))
+    deny = Path(os.environ.get("SPA_DENYLIST", Path.home() / ".spa" / "denylist.txt"))
+    checks.append(("private denylist", deny.exists(), f"{deny} (optional; used by `spa scan`)"))
+    for name, ok, detail in checks:
+        print(f"[{'ok' if ok else '--'}] {name}: {detail}")
+    return 0 if all(ok for name, ok, _ in checks if name != "private denylist") else 1
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="spa", description=__doc__)
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    d = sub.add_parser("data", help="demo warehouse")
+    dsub = d.add_subparsers(dest="data_cmd", required=True)
+    g = dsub.add_parser("generate", help="write the synthetic Acme Support warehouse")
+    g.add_argument("--seed", type=int, default=7)
+    g.add_argument("--path", help="output .duckdb path (default $SPA_HOME/demo/acme.duckdb)")
+    g.set_defaults(fn=cmd_data)
+
+    k = sub.add_parser("kg", help="knowledge graph")
+    ksub = k.add_subparsers(dest="kg_cmd", required=True)
+    v = ksub.add_parser("validate", help="validate nodes against SCHEMA.md")
+    v.add_argument("--strict", action="store_true", help="warnings fail too (except staleness)")
+    v.add_argument(
+        "--fail-stale",
+        action="store_true",
+        help="nodes not verified recently fail too (use in a scheduled freshness job)",
+    )
+    v.add_argument("--files", nargs="*", help="only these node files")
+    ksub.add_parser("index", help="regenerate INDEX.md")
+    r = ksub.add_parser("resolve", help="map a question to KG nodes (the mandatory gate)")
+    r.add_argument("question")
+    r.add_argument("--json", action="store_true")
+    r.add_argument("--out", help="also write the resolution artifact (markdown) to this path")
+    r.add_argument("--write", help=argparse.SUPPRESS)
+    s = ksub.add_parser("show", help="print a node")
+    s.add_argument("node_id")
+    rv = ksub.add_parser("review", help="curate agent-proposed changes (default: list)")
+    rv.add_argument("action", nargs="?", choices=["list", "diff", "approve", "reject", "reindex"])
+    rv.add_argument("node_id", nargs="?")
+    rv.add_argument(
+        "--diff", dest="diff_id", metavar="ID", help="compare a draft with the live node"
+    )
+    rv.add_argument(
+        "--approve", dest="approve_id", metavar="ID", help="validate and promote a draft"
+    )
+    rv.add_argument("--reject", dest="reject_id", metavar="ID", help="move a draft to _rejected/")
+    rv.add_argument("--note", help="reason, with --reject")
+    ksub.add_parser("drift", help="compare KG table columns with the live warehouse schema")
+    dt_ = ksub.add_parser("draft-table", help="stage a table node from warehouse metadata")
+    dt_.add_argument("table")
+    dt_.add_argument("--domain")
+    k.set_defaults(fn=cmd_kg)
+
+    q = sub.add_parser("sql", help="run one read-only query through the contract")
+    q.add_argument("query", nargs="?", help="the query (or - for stdin)")
+    q.add_argument("--sql", dest="sql_opt", help="the query, as an option")
+    q.add_argument("-f", "--file", help="read the query from a file")
+    q.add_argument("--stdin", action="store_true", help="read the query from stdin")
+    q.add_argument("--format", choices=["table", "json", "csv"], default="table")
+    q.add_argument("--no-cache", action="store_true")
+    q.set_defaults(fn=cmd_sql)
+
+    m = sub.add_parser("metric", help="compute a metric from its KG definition")
+    m.add_argument("metric")
+    m.add_argument("--start", required=True)
+    m.add_argument("--end", required=True)
+    m.add_argument("--segment")
+    m.add_argument("--by", help="comma-separated dimension ids")
+    m.add_argument("--filter", action="append", help="dimension=value (repeatable)")
+    m.add_argument("--grain", choices=["day", "week", "month", "quarter", "year"])
+    m.add_argument(
+        "--partial-periods",
+        action="store_true",
+        help="keep partial first/last periods (adds days_in_period) instead of clipping",
+    )
+    m.add_argument("--format", choices=["table", "json", "csv"], default="table")
+    m.add_argument("--show-sql", action="store_true")
+    m.set_defaults(fn=cmd_metric)
+
+    rc = sub.add_parser("rca", help="root cause analysis between two windows")
+    rc.add_argument("metric")
+    rc.add_argument("--baseline", type=_window, required=True, help="START:END")
+    rc.add_argument("--current", type=_window, required=True, help="START:END")
+    rc.add_argument("--dims", help="comma-separated dimension ids (default: all reachable)")
+    rc.add_argument("--segment")
+    rc.add_argument("--filter", action="append", help="dimension=value (repeatable)")
+    rc.add_argument("--out", help="write the report (and its evidence JSON) here")
+    rc.set_defaults(fn=cmd_rca)
+
+    j = sub.add_parser("judge", help="L1 quality gate on a markdown deliverable")
+    j.add_argument("report")
+    j.add_argument("--evidence", help="evidence JSON (default: <report>.evidence.json)")
+    j.add_argument("--json", action="store_true", help="machine-readable verdict")
+    j.add_argument(
+        "--require-evidence",
+        action="store_true",
+        help="fail when there is no evidence file to check numbers against",
+    )
+    j.set_defaults(fn=cmd_judge)
+
+    e = sub.add_parser(
+        "eval",
+        help="golden SQL/trap/RCA prompts (eval/run_eval.py; args pass through)",
+        add_help=False,
+    )
+    e.add_argument("rest", nargs=argparse.REMAINDER)
+    e.set_defaults(fn=cmd_eval)
+
+    ea = sub.add_parser("eval-agent", help="score a live agent: resolver, SQL result match, RCA")
+    ea.add_argument("--suites", default="resolver,sql,rca")
+    ea.add_argument("--agent", default="spa.evals.baseline:answer", help="module:function")
+    ea.add_argument("--fail-under", type=float, help="pass if every suite scores at least this")
+    ea.set_defaults(fn=cmd_eval_agent)
+
+    sc = sub.add_parser(
+        "scan", help="secrets + private-name scan (scripts/scan_sensitive.py)", add_help=False
+    )
+    sc.add_argument("rest", nargs=argparse.REMAINDER)
+    sc.set_defaults(fn=cmd_scan)
+
+    ca = sub.add_parser("cache", help="manage the local query and schema cache")
+    ca.add_argument("action", choices=["clear"])
+    ca.set_defaults(fn=cmd_cache)
+
+    nd = sub.add_parser("new-domain", help="scaffold knowledge_graph/domains/<name>/")
+    nd.add_argument("name")
+    nd.set_defaults(fn=cmd_new_domain)
+
+    doc = sub.add_parser("doctor", help="check the local setup", add_help=False)
+    doc.add_argument("rest", nargs=argparse.REMAINDER)
+    doc.set_defaults(fn=cmd_doctor)
+    return p
+
+
+PASS_THROUGH = {"eval": cmd_eval, "scan": cmd_scan, "doctor": cmd_doctor}
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] in PASS_THROUGH:
+        # argparse.REMAINDER drops a leading `--flag`, so hand these over untouched.
+        try:
+            return int(PASS_THROUGH[argv[0]](argparse.Namespace(rest=argv[1:])) or 0)
+        except (SpaError, OSError) as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 1
+    args = build_parser().parse_args(argv)
+    try:
+        return int(args.fn(args) or 0)
+    except (SpaError, KeyError, ValueError, OSError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    except Exception as e:  # warehouse errors (bad column, type mismatch): one line, no traceback
+        if type(e).__module__.split(".")[0] in {"duckdb", "_duckdb", "sqlglot"}:
+            print(f"error: {type(e).__name__}: {str(e).splitlines()[0]}", file=sys.stderr)
+            return 1
+        raise
+
+
+if __name__ == "__main__":
+    sys.exit(main())

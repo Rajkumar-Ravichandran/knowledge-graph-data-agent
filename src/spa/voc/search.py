@@ -1,0 +1,367 @@
+"""Semantic search over transcripts.
+
+Two interchangeable backends share the same interface (``encode``, ``search``, ``save``):
+
+* :class:`TfidfIndex` (default) -- a dependency-free TF-IDF index with an inverted list, light
+  suffix stemming, unigrams and bigrams, and cosine scoring. Good at keyword-ish queries and
+  fast to build, so it can be rebuilt on every run.
+* :class:`EmbeddingIndex` -- dense sentence embeddings via the optional
+  ``sentence-transformers`` package; better at paraphrases.
+
+``save`` writes a NumPy ``.npz`` archive of plain arrays plus a JSON header, and
+``load_index`` reads it with ``allow_pickle=False``, so loading an index never runs code.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+from collections import Counter
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Literal
+
+import numpy as np
+import pandas as pd
+
+from spa.analytics import optional_import
+
+DEFAULT_EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+
+STOPWORDS = frozenset(
+    """
+a about after again all am an and any are as at be because been before being but by can
+could did do does doing for from had has have having he her here hi hello him his how i if in
+into is it its just me more my no nor not of off on once only or our out over own please same
+she should so some such than thanks thank that the their them then there these they this those
+through to too under until up very was we were what when where which while who why will with
+would you your agent customer let take look sorry about today
+""".split()
+)
+
+_WORD = re.compile(r"[a-z0-9]+")
+
+
+def _stem(w: str) -> str:
+    for suf in ("ing", "ed", "es", "s"):
+        if len(w) > len(suf) + 3 and w.endswith(suf):
+            return w[: -len(suf)]
+    return w
+
+
+def tokenize(text: str, bigrams: bool = True, stem: bool = True) -> list[str]:
+    """Lowercase word tokens without stopwords, lightly stemmed, plus adjacent bigrams."""
+    words = [
+        _stem(w) if stem else w for w in _WORD.findall(str(text).lower()) if w not in STOPWORDS
+    ]
+    if bigrams:
+        words += [f"{a}_{b}" for a, b in zip(words, words[1:], strict=False)]
+    return words
+
+
+@dataclass(frozen=True)
+class SearchHit:
+    """One search result."""
+
+    contact_id: Any
+    score: float
+    topic: str
+    friction_point: str | None
+    contact_date: Any
+    text: str
+
+
+def _filter_mask(meta: pd.DataFrame, topic: str | None, start: Any, end: Any) -> np.ndarray:
+    mask = np.ones(len(meta), bool)
+    if topic is not None:
+        mask &= (meta["topic"] == topic).to_numpy()
+    if start is not None or end is not None:
+        d = pd.to_datetime(meta["contact_date"])
+        if start is not None:
+            mask &= (d >= pd.Timestamp(start)).to_numpy()
+        if end is not None:
+            mask &= (d <= pd.Timestamp(end)).to_numpy()
+    return mask
+
+
+def _hits(meta: pd.DataFrame, scores: np.ndarray, k: int, mask: np.ndarray) -> list[SearchHit]:
+    scores = np.where(mask, scores, -np.inf)
+    k = min(k, int(np.isfinite(scores).sum()))
+    if k <= 0:
+        return []
+    top = np.argpartition(-scores, k - 1)[:k]
+    top = top[np.argsort(-scores[top], kind="stable")]
+    out = []
+    for i in top:
+        if scores[i] <= 0:
+            continue
+        r = meta.iloc[i]
+        out.append(
+            SearchHit(
+                r["contact_id"],
+                float(scores[i]),
+                str(r["topic"]),
+                r.get("friction_point"),
+                r["contact_date"],
+                str(r["transcript"]),
+            )
+        )
+    return out
+
+
+def _meta(df: pd.DataFrame) -> pd.DataFrame:
+    cols = [
+        c
+        for c in ("contact_id", "contact_date", "topic", "friction_point", "transcript")
+        if c in df.columns
+    ]
+    return df[cols].reset_index(drop=True).copy()
+
+
+@dataclass
+class TfidfIndex:
+    """Sparse TF-IDF index over transcript text (see module docstring)."""
+
+    meta: pd.DataFrame = field(repr=False)
+    idf: dict[str, float] = field(repr=False)
+    postings: dict[str, tuple[np.ndarray, np.ndarray]] = field(repr=False)
+    backend: str = "tfidf"
+
+    @classmethod
+    def build(cls, df: pd.DataFrame, text_column: str = "transcript") -> TfidfIndex:
+        """Index ``df[text_column]``; ``df`` should carry ``contact_id``, ``topic`` and
+        ``contact_date`` for result metadata."""
+        meta = _meta(df.rename(columns={text_column: "transcript"}))
+        docs = [Counter(tokenize(t)) for t in meta["transcript"]]
+        n = len(docs)
+        df_counts: Counter[str] = Counter()
+        for d in docs:
+            df_counts.update(d.keys())
+        idf = {t: math.log((1 + n) / (1 + c)) + 1.0 for t, c in df_counts.items()}
+        rows: dict[str, list[tuple[int, float]]] = {}
+        for i, d in enumerate(docs):
+            w = {t: (1 + math.log(c)) * idf[t] for t, c in d.items()}
+            norm = math.sqrt(sum(v * v for v in w.values())) or 1.0
+            for t, v in w.items():
+                rows.setdefault(t, []).append((i, v / norm))
+        postings = {
+            t: (np.array([i for i, _ in p], np.int64), np.array([v for _, v in p]))
+            for t, p in rows.items()
+        }
+        return cls(meta, idf, postings)
+
+    def __len__(self) -> int:
+        return len(self.meta)
+
+    def encode(self, query: str) -> dict[str, float]:
+        """L2-normalised TF-IDF weights of the query's known terms."""
+        counts = Counter(t for t in tokenize(query) if t in self.idf)
+        w = {t: (1 + math.log(c)) * self.idf[t] for t, c in counts.items()}
+        norm = math.sqrt(sum(v * v for v in w.values())) or 1.0
+        return {t: v / norm for t, v in sorted(w.items(), key=lambda kv: -kv[1])}
+
+    def scores(self, query: str) -> np.ndarray:
+        """Cosine similarity of every document to ``query``."""
+        out = np.zeros(len(self.meta))
+        for t, qw in self.encode(query).items():
+            idx, vals = self.postings[t]
+            np.add.at(out, idx, qw * vals)
+        return out
+
+    def search(
+        self, query: str, k: int = 10, topic: str | None = None, start: Any = None, end: Any = None
+    ) -> list[SearchHit]:
+        """Top ``k`` transcripts for ``query``, optionally filtered by topic and date range."""
+        return _hits(self.meta, self.scores(query), k, _filter_mask(self.meta, topic, start, end))
+
+    def save(self, path: str | Path) -> Path:
+        terms = sorted(self.postings)
+        lengths = np.array([len(self.postings[t][0]) for t in terms], np.int64)
+        empty_i, empty_v = np.zeros(0, np.int64), np.zeros(0)
+        arrays = {
+            "terms": np.array(terms, dtype=str),
+            "idf": np.array([self.idf[t] for t in terms], float),
+            "offsets": np.concatenate([[0], np.cumsum(lengths)]).astype(np.int64),
+            "post_idx": np.concatenate([self.postings[t][0] for t in terms] or [empty_i]),
+            "post_val": np.concatenate([self.postings[t][1] for t in terms] or [empty_v]),
+        }
+        return _write_archive(path, self.backend, self.meta, arrays, {})
+
+
+@dataclass
+class EmbeddingIndex:
+    """Dense embedding index using the optional ``sentence-transformers`` package."""
+
+    meta: pd.DataFrame = field(repr=False)
+    vectors: np.ndarray = field(repr=False)
+    model_name: str = DEFAULT_EMBEDDING_MODEL
+    backend: str = "embedding"
+    _model: Any = field(default=None, repr=False, compare=False)
+
+    @staticmethod
+    def _load_model(name: str) -> Any:
+        st = optional_import("sentence_transformers", "Embedding search", "voc")
+        return st.SentenceTransformer(name)
+
+    @classmethod
+    def build(
+        cls,
+        df: pd.DataFrame,
+        text_column: str = "transcript",
+        model_name: str = DEFAULT_EMBEDDING_MODEL,
+        batch_size: int = 64,
+    ) -> EmbeddingIndex:
+        meta = _meta(df.rename(columns={text_column: "transcript"}))
+        model = cls._load_model(model_name)
+        vecs = model.encode(
+            list(meta["transcript"]),
+            batch_size=batch_size,
+            normalize_embeddings=True,
+            show_progress_bar=False,
+        )
+        return cls(meta, np.asarray(vecs, np.float32), model_name, _model=model)
+
+    def __len__(self) -> int:
+        return len(self.meta)
+
+    def encode(self, query: str) -> list[float]:
+        if self._model is None:
+            self._model = self._load_model(self.model_name)
+        v = self._model.encode([query], normalize_embeddings=True, show_progress_bar=False)[0]
+        return [float(x) for x in v]
+
+    def scores(self, query: str) -> np.ndarray:
+        return self.vectors @ np.asarray(self.encode(query), np.float32)
+
+    def search(
+        self, query: str, k: int = 10, topic: str | None = None, start: Any = None, end: Any = None
+    ) -> list[SearchHit]:
+        return _hits(
+            self.meta,
+            self.scores(query).astype(float),
+            k,
+            _filter_mask(self.meta, topic, start, end),
+        )
+
+    def save(self, path: str | Path) -> Path:
+        arrays = {"vectors": np.asarray(self.vectors, np.float32)}
+        return _write_archive(path, self.backend, self.meta, arrays, {"model": self.model_name})
+
+
+_FORMAT = 1
+
+
+def _write_archive(
+    path: str | Path, backend: str, meta: pd.DataFrame, arrays: dict, extra: dict
+) -> Path:
+    """Write the index as plain arrays: every metadata column becomes a typed array (dates as
+    int64 nanoseconds, everything else as strings) with a null mask."""
+    columns = []
+    for name in meta.columns:
+        col = meta[name]
+        nulls = col.isna().to_numpy()
+        if pd.api.types.is_datetime64_any_dtype(col):
+            stamps = col.dt.tz_convert(None) if col.dt.tz is not None else col
+            kind, values = "datetime", stamps.astype("datetime64[ns]").astype("int64").to_numpy()
+        elif pd.api.types.is_integer_dtype(col):
+            kind, values = "int", col.to_numpy(np.int64)
+        elif pd.api.types.is_float_dtype(col):
+            kind, values = "float", col.to_numpy(float)
+        else:
+            kind, values = (
+                "str",
+                np.array(["" if n else str(v) for v, n in zip(col, nulls, strict=True)]),
+            )
+        columns.append({"name": str(name), "kind": kind})
+        arrays[f"meta_{len(columns) - 1}"] = values
+        arrays[f"null_{len(columns) - 1}"] = nulls
+    header = {"format": _FORMAT, "backend": backend, "columns": columns, **extra}
+    arrays["header"] = np.array(json.dumps(header))
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    with p.open("wb") as fh:  # a file object, so numpy does not append ".npz" to the name
+        np.savez(fh, **arrays)
+    return p
+
+
+def _read_meta(data: Any, header: dict) -> pd.DataFrame:
+    cols = {}
+    for i, c in enumerate(header["columns"]):
+        values, nulls = data[f"meta_{i}"], data[f"null_{i}"]
+        if c["kind"] == "datetime":
+            s = pd.Series(pd.to_datetime(values))
+            s[nulls] = pd.NaT
+        elif c["kind"] in {"int", "float"}:
+            s = pd.Series(values)
+        else:
+            s = pd.Series(values.astype(object))
+            s[nulls] = None
+        cols[c["name"]] = s
+    return pd.DataFrame(cols)
+
+
+def build_index(
+    df: pd.DataFrame,
+    backend: Literal["tfidf", "embedding"] = "tfidf",
+    model_name: str = DEFAULT_EMBEDDING_MODEL,
+) -> TfidfIndex | EmbeddingIndex:
+    """Build a search index with the requested backend."""
+    if backend == "tfidf":
+        return TfidfIndex.build(df)
+    if backend == "embedding":
+        return EmbeddingIndex.build(df, model_name=model_name)
+    raise ValueError("backend must be 'tfidf' or 'embedding'")
+
+
+def load_index(path: str | Path) -> TfidfIndex | EmbeddingIndex:
+    """Load an index written by ``save``. Plain arrays only: object arrays are refused."""
+    try:
+        data = np.load(Path(path), allow_pickle=False)
+        header = json.loads(str(data["header"]))
+    except (OSError, ValueError, KeyError) as e:
+        raise TypeError(f"{path} does not contain a VOC index") from e
+    if not isinstance(header, dict) or header.get("format") != _FORMAT:
+        raise TypeError(f"{path} does not contain a VOC index (format {header!r})")
+    meta = _read_meta(data, header)
+    if header["backend"] == "tfidf":
+        terms, offsets = [str(t) for t in data["terms"]], data["offsets"]
+        idx, val = data["post_idx"], data["post_val"]
+        postings = {
+            t: (idx[offsets[i] : offsets[i + 1]], val[offsets[i] : offsets[i + 1]])
+            for i, t in enumerate(terms)
+        }
+        return TfidfIndex(meta, dict(zip(terms, map(float, data["idf"]), strict=True)), postings)
+    if header["backend"] == "embedding":
+        return EmbeddingIndex(meta, data["vectors"], str(header.get("model")))
+    raise TypeError(f"{path} has unknown index backend {header['backend']!r}")
+
+
+def hits_to_frame(hits: Sequence[SearchHit]) -> pd.DataFrame:
+    """Search hits as a DataFrame (text truncated to one line)."""
+    return pd.DataFrame(
+        [
+            {
+                "contact_id": h.contact_id,
+                "score": round(h.score, 4),
+                "topic": h.topic,
+                "friction_point": h.friction_point,
+                "contact_date": h.contact_date,
+                "snippet": h.text.replace("\n", " ")[:160],
+            }
+            for h in hits
+        ]
+    )
+
+
+__all__ = [
+    "DEFAULT_EMBEDDING_MODEL",
+    "EmbeddingIndex",
+    "SearchHit",
+    "TfidfIndex",
+    "build_index",
+    "hits_to_frame",
+    "load_index",
+    "tokenize",
+]

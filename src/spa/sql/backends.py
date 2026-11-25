@@ -1,0 +1,142 @@
+"""Warehouse backends. DuckDB (the bundled demo) is implemented; the others are stubs to fill in.
+
+A backend only executes SQL. Safety (the guard) and correctness (the contract) run before it,
+in `spa.sql.executor`, so a new backend inherits both for free.
+
+Settings come from `config/warehouse.yaml` (or `$SPA_WAREHOUSE_CONFIG`), with `${NAME}`
+placeholders expanded from the environment, so credentials never live in the repo.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import threading
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Protocol
+
+import duckdb
+import pandas as pd
+import yaml
+
+from spa.errors import BackendNotConfigured, QueryTimeout
+from spa.paths import REPO_ROOT, demo_db
+from spa.sql.duckdb_safe import connect_readonly
+
+_PLACEHOLDER = re.compile(r"\$\{([A-Z0-9_]+)\}")
+
+
+class Backend(Protocol):
+    name: str
+    dialect: str
+
+    def query(self, sql: str) -> pd.DataFrame: ...
+
+
+def config_path() -> Path:
+    return Path(os.environ.get("SPA_WAREHOUSE_CONFIG", REPO_ROOT / "config" / "warehouse.yaml"))
+
+
+def _expand(value: Any) -> Any:
+    if isinstance(value, str):
+        return _PLACEHOLDER.sub(lambda m: os.environ.get(m.group(1), ""), value)
+    if isinstance(value, dict):
+        return {k: _expand(v) for k, v in value.items()}
+    return value
+
+
+def load_config(path: Path | None = None) -> dict[str, Any]:
+    path = Path(path or config_path())
+    if not path.exists():
+        return {"backend": "duckdb"}
+    return _expand(yaml.safe_load(path.read_text(encoding="utf-8")) or {})
+
+
+@dataclass
+class DuckDBBackend:
+    path: Path | None = None
+    timeout_s: float = 60.0
+    name: str = "duckdb"
+    dialect: str = "duckdb"
+
+    def cache_token(self) -> str:
+        """Identity of the data behind this backend, so regenerated data is never served stale."""
+        path = Path(self.path or demo_db())
+        try:
+            return f"{path.resolve()}:{path.stat().st_mtime_ns}"
+        except OSError:
+            return str(path)
+
+    def query(self, sql: str) -> pd.DataFrame:
+        path = Path(self.path or demo_db())
+        if not path.exists():
+            raise BackendNotConfigured(
+                f"Demo warehouse not found at {path}. Run `spa data generate` first."
+            )
+        con = connect_readonly(path)
+        timer = threading.Timer(self.timeout_s, con.interrupt)
+        timer.start()
+        try:
+            return con.execute(sql).df()
+        except duckdb.InterruptException as e:
+            raise QueryTimeout(f"Query exceeded {self.timeout_s:.0f}s") from e
+        finally:
+            timer.cancel()
+            con.close()
+
+
+@dataclass
+class StubBackend:
+    """Placeholder for a real warehouse. Raises with what is missing and what to implement."""
+
+    name: str
+    dialect: str
+    client: str
+    settings: dict[str, Any] = field(default_factory=dict)
+
+    def missing_settings(self) -> list[str]:
+        return [k for k, v in self.settings.items() if v in ("", None)]
+
+    def query(self, sql: str) -> pd.DataFrame:
+        missing = self.missing_settings()
+        need = f" Unset settings: {', '.join(missing)}." if missing else ""
+        raise BackendNotConfigured(
+            f"The {self.name} backend is a stub.{need} Implement StubBackend.query for "
+            f"{self.name} in src/spa/sql/backends.py using {self.client}; read credentials from "
+            "the environment via config/warehouse.yaml, never from the repo."
+        )
+
+
+_STUBS = {
+    "databricks": ("databricks", "databricks-sql-connector"),
+    "snowflake": ("snowflake", "snowflake-connector-python"),
+    "bigquery": ("bigquery", "google-cloud-bigquery"),
+    "postgres": ("postgres", "psycopg"),
+}
+BACKENDS = ("duckdb", *_STUBS)
+_REGISTERED: dict[str, Any] = {}
+
+
+def register_backend(name: str, factory: Any) -> None:
+    """Make `factory(settings: dict) -> Backend` available as `backend: <name>`. Call it from
+    your own module (for example `my_pkg/warehouse.py`) and import that module before use."""
+    _REGISTERED[name.lower()] = factory
+
+
+def get_backend(name: str | None = None, config: dict[str, Any] | None = None) -> Backend:
+    config = config if config is not None else load_config()
+    name = (name or os.environ.get("SPA_BACKEND") or config.get("backend") or "duckdb").lower()
+    settings = dict(config.get(name) or {})
+    if name in _REGISTERED:
+        return _REGISTERED[name](settings)
+    if name == "duckdb":
+        return DuckDBBackend(
+            path=Path(settings["path"]) if settings.get("path") else None,
+            timeout_s=float(settings.get("timeout_s", 60)),
+        )
+    if name in _STUBS:
+        dialect, client = _STUBS[name]
+        return StubBackend(name, dialect, client, settings)
+    known = sorted({*BACKENDS, *_REGISTERED})
+    raise BackendNotConfigured(f"Unknown backend {name!r}. Choose from {known}.")

@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cheatsheet: service performance data agent</title>
+<style>
+:root{--fg:#1d2433;--muted:#5b6478;--bg:#ffffff;--panel:#f6f7f9;--line:#e3e6ec;--accent:#0072b2;--code:#f1f3f6;--warn:#d55e00}
+@media (prefers-color-scheme:dark){:root{--fg:#e6e8ee;--muted:#a2a9b8;--bg:#14171d;--panel:#1b1f27;--line:#2c323d;--accent:#56b4e9;--code:#1f242d;--warn:#e69f00}}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--fg);background:var(--bg)}
+header{max-width:1240px;margin:0 auto;padding:24px 24px 0}
+header h1{font-size:24px;margin:0}
+header p{color:var(--muted);margin:4px 0 0}
+header a{color:var(--accent)}
+.grid{max-width:1240px;margin:0 auto;padding:16px 24px 40px;display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px}
+section{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg);break-inside:avoid}
+h2{font-size:15px;margin:0 0 8px;color:var(--accent)}
+dl{margin:0;display:grid;grid-template-columns:auto;row-gap:2px}
+dt{font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code);padding:2px 6px;border-radius:4px;margin-top:6px;overflow-wrap:anywhere}
+dd{margin:1px 0 0 6px;color:var(--muted)}
+code{font:12.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code);padding:0 3px;border-radius:3px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+td,th{border-bottom:1px solid var(--line);padding:3px 4px;text-align:left;vertical-align:top}
+ul{margin:4px 0 0;padding-left:18px}
+li{margin:2px 0}
+.warn{color:var(--warn);font-weight:600}
+@media print{body{font-size:11px}.grid{grid-template-columns:repeat(2,1fr);gap:8px;padding:8px}section{padding:8px}}
+</style></head>
+<body>
+<header>
+<h1>Cheatsheet</h1>
+<p>One-page reference for the <code>spa</code> command line and the knowledge graph. Commands assume the
+virtual environment is active (<code>source .venv/bin/activate</code>); otherwise prefix them with
+<code>.venv/bin/</code>. Every command takes <code>--help</code>.
+<a href="index.html">Home</a> · <a href="onboarding.html">Onboarding guide</a></p>
+</header>
+<div class="grid">
+
+<section>
+<h2>Setup</h2>
+<dl>
+<dt>make setup PYTHON=python3.12</dt><dd>Create <code>.venv</code>, install <code>.[dev]</code> (Python 3.11+)</dd>
+<dt>scripts/setup.sh --extras mcp,graph</dt><dd>Setup plus data, KG check, git hooks, <code>.env</code>, doctor</dd>
+<dt>spa data generate</dt><dd>Synthetic Acme warehouse in <code>$SPA_HOME/demo/</code></dd>
+<dt>spa doctor</dt><dd>One line per check, with a <code>fix:</code> for each problem</dd>
+<dt>make check</dt><dd>Lint, tests, KG validation, scan, both evals</dd>
+<dt>export SPA_HOME=$(mktemp -d)</dt><dd>Experiment without touching <code>~/.spa</code></dd>
+</dl>
+</section>
+
+<section>
+<h2>Ask a question</h2>
+<dl>
+<dt>spa kg resolve "FCR for partner_b in August 2025"</dt><dd>The mandatory gate: tier, metrics, filters, window, tables, caveats. <code>--out FILE</code>, <code>--json</code></dd>
+<dt>spa metric fcr_rate --start 2025-08-01 --end 2025-08-31 --filter vendor=partner_b</dt><dd>Metric from its node definition</dd>
+<dt>spa metric aht_minutes --start 2025-01-01 --end 2025-12-31 --by channel --grain month --show-sql</dt><dd><code>--by</code> dimensions, <code>--segment</code>, <code>--grain day|week|month|quarter|year</code></dd>
+<dt>spa sql "SELECT ... FROM contacts c WHERE c.is_test = FALSE"</dt><dd>One read-only, contract-checked query. Also <code>--sql</code>, <code>-f FILE</code>, <code>--stdin</code>, <code>--format json|csv</code>, <code>--no-cache</code></dd>
+</dl>
+</section>
+
+<section>
+<h2>Explain a change</h2>
+<dl>
+<dt>spa rca fcr_rate --baseline 2025-07-21:2025-08-03 --current 2025-08-04:2025-08-17 --out ~/.spa/output/fcr.md</dt><dd>Significance, data checks, rate/mix per dimension, joint drill-down; writes the report and <code>fcr.evidence.json</code></dd>
+<dt>spa judge ~/.spa/output/fcr.md</dt><dd>L1 gate. Non-zero exit on FAIL. <code>--json</code>, <code>--evidence FILE</code>, <code>--require-evidence</code></dd>
+</dl>
+<ul>
+<li>Report sections: <code>## Answer</code>, <code>## Evidence</code>, <code>## Method</code>, <code>## Caveats</code>, <code>## SIGNALS</code>, optional <code>## Notes</code></li>
+<li>Computed sections are locked; your narrative goes in <code>## Notes</code></li>
+</ul>
+</section>
+
+<section>
+<h2>Knowledge graph</h2>
+<dl>
+<dt>spa kg show fcr_rate</dt><dd>Print a node</dd>
+<dt>spa kg validate --files &lt;file&gt;</dt><dd>Check one node</dd>
+<dt>spa kg validate --strict</dt><dd>Whole graph, warnings fail (as CI runs it)</dd>
+<dt>spa kg validate --fail-stale</dt><dd>Also fail nodes not verified for 180 days (scheduled job)</dd>
+<dt>spa kg index</dt><dd>Regenerate <code>INDEX.md</code>; commit it with the node</dd>
+<dt>spa kg drift</dt><dd>Table nodes vs live warehouse columns</dd>
+<dt>spa new-domain billing</dt><dd>Scaffold <code>knowledge_graph/domains/billing/</code></dd>
+</dl>
+</section>
+
+<section>
+<h2>Staging and review</h2>
+<dl>
+<dt>spa kg draft-table &lt;schema.table&gt; [--domain NAME]</dt><dd>Stage a table node from live columns, with TODOs</dd>
+<dt>spa kg review</dt><dd>List drafts and their validation result</dd>
+<dt>spa kg review --diff &lt;id&gt;</dt><dd>Unified diff against the live node</dd>
+<dt>spa kg review --approve &lt;id&gt;</dt><dd>Validate, write, regenerate <code>INDEX.md</code>; refuses TODOs</dd>
+<dt>spa kg review --reject &lt;id&gt; --note "why"</dt><dd>Move to <code>_staged/_rejected/</code></dd>
+<dt>spa kg review reindex</dt><dd>Regenerate <code>KG_PENDING_COMMITS.md</code></dd>
+</dl>
+<ul><li>Draft = full node + <code>staging: {change_type, target_node, evidence, proposed}</code> in <code>_staged/&lt;folder&gt;/&lt;id&gt;.md</code></li></ul>
+</section>
+
+<section>
+<h2>Node types (type = directory)</h2>
+<table>
+<tr><th>Directory</th><th>Required beyond universal fields</th></tr>
+<tr><td><code>metrics/</code></td><td>table, numerator, unit, direction, valid_range, date_column</td></tr>
+<tr><td><code>tables/</code></td><td>full_name, alias, grain, date_column, columns</td></tr>
+<tr><td><code>segments/</code></td><td>table, filter</td></tr>
+<tr><td><code>dimensions/</code></td><td>table, column</td></tr>
+<tr><td><code>dimension-values/</code></td><td>group, available</td></tr>
+<tr><td><code>sql-patterns/</code></td><td>queries_tables, computes_metrics</td></tr>
+<tr><td><code>lexicon/</code></td><td>term, means</td></tr>
+<tr><td><code>entities/</code></td><td>primary_table, key</td></tr>
+<tr><td><code>vendors/</code></td><td>vendor_literal</td></tr>
+<tr><td><code>analysis-patterns/</code></td><td>analyzes</td></tr>
+<tr><td><code>data-incidents/</code></td><td>affects_metrics, start, end, status</td></tr>
+<tr><td><code>findings/</code></td><td>finding_type, date, status, metrics</td></tr>
+<tr><td><code>reference/</code></td><td>reference_kind</td></tr>
+<tr><td><code>analytical/</code>, <code>business-context/</code></td><td>none</td></tr>
+</table>
+<p style="margin:6px 0 0">Universal: <code>id</code>, <code>title</code>, <code>type</code>, <code>last_verified</code>, <code>related</code> (bare ids).</p>
+</section>
+
+<section>
+<h2>Enums</h2>
+<table>
+<tr><td><code>metric.direction</code></td><td>higher_better, lower_better, neutral</td></tr>
+<tr><td><code>metric.unit</code></td><td>count, rate, minutes, score, dollars</td></tr>
+<tr><td><code>data-incident.status</code></td><td>open, resolved, monitoring</td></tr>
+<tr><td><code>finding.status</code></td><td>active, superseded, stale</td></tr>
+<tr><td><code>finding.finding_type</code></td><td>rca, trend, anomaly, experiment, data-quality</td></tr>
+<tr><td><code>reference.reference_kind</code></td><td>taxonomy, friction-point</td></tr>
+<tr><td><code>staging.change_type</code></td><td>new, update, deprecate</td></tr>
+</table>
+</section>
+
+<section>
+<h2>Gotchas</h2>
+<ul>
+<li>Joins use <code>condition:</code>, never <code>on:</code> (YAML reads <code>on</code> as true)</li>
+<li><code>id</code> equals the filename; findings and incidents may add a date prefix</li>
+<li><code>related</code> takes ids, not paths or links</li>
+<li>Literals are case-sensitive: <code>'chat'</code>, not <code>'Chat'</code></li>
+<li>Mandatory filters must be a top-level <code>AND</code> where the table is read</li>
+<li>Every <code>dimensions/</code> node is an RCA candidate; value catalogs go in <code>dimension-values/</code></li>
+<li><span class="warn">Never</span> open <code>ground_truth.json</code>: it is the eval answer key</li>
+</ul>
+</section>
+
+<section>
+<h2>Evals and scan</h2>
+<dl>
+<dt>spa eval --mode gold</dt><dd>Gold SQL, value checks, trap queries, RCA ids (<code>eval/golden.yaml</code>)</dd>
+<dt>spa eval --mode answers --answers my.jsonl</dt><dd>Score recorded agent SQL and answers</dd>
+<dt>spa eval-agent --agent my_pkg.agent:answer --fail-under 0.9</dt><dd>Resolver, SQL result match, RCA (<code>eval/resolver_golden.yaml</code>)</dd>
+<dt>spa scan</dt><dd>Secrets + private denylist (<code>~/.spa/denylist.txt</code>); must be 0 findings</dd>
+<dt>spa cache clear</dt><dd>Delete cached results and schemas</dd>
+</dl>
+</section>
+
+<section>
+<h2>Plugin and MCP</h2>
+<dl>
+<dt>python scripts/build_plugin.py</dt><dd>Rebuild <code>plugin/</code> after changing skills, hooks, KG or library</dd>
+<dt>python scripts/check_plugin_parity.py</dt><dd>Fail on drift between sources and bundle</dd>
+<dt>python scripts/build_routing_core.py --check</dt><dd><code>hooks/routing-core.md</code> matches <code>AGENTS.md</code></dd>
+<dt>plugin/scripts/spa kg validate</dt><dd>Run the bundle (creates <code>$SPA_HOME/venv</code> on first use)</dd>
+<dt>python -m mcp_server --list-tools</dt><dd>MCP tools over the graph (needs the <code>mcp</code> extra to serve)</dd>
+</dl>
+</section>
+
+<section>
+<h2>Environment variables</h2>
+<table>
+<tr><td><code>SPA_HOME</code></td><td>Data, caches, outputs (default <code>~/.spa</code>)</td></tr>
+<tr><td><code>SPA_DEMO_DB</code></td><td>Demo DuckDB file</td></tr>
+<tr><td><code>SPA_KG_ROOT</code></td><td>Knowledge graph to read</td></tr>
+<tr><td><code>SPA_BACKEND</code></td><td>Backend name (overrides the config)</td></tr>
+<tr><td><code>SPA_WAREHOUSE_CONFIG</code></td><td>Config file (default <code>config/warehouse.yaml</code>)</td></tr>
+<tr><td><code>SPA_DENYLIST</code></td><td>Private scan terms, outside the repo</td></tr>
+<tr><td><code>SPA_TRACE</code></td><td><code>1</code> for JSONL traces, <code>otel</code> for OpenTelemetry</td></tr>
+<tr><td><code>SPA_EXTRAS</code></td><td>Plugin launcher: extra dependency groups</td></tr>
+</table>
+</section>
+
+<section>
+<h2>Tiers</h2>
+<table>
+<tr><td>1</td><td>Definition or lookup. Read the node; no SQL</td></tr>
+<tr><td>2</td><td>One metric, optionally one segment or filter</td></tr>
+<tr><td>3</td><td>Breakdowns, comparisons, reviews, root cause</td></tr>
+<tr><td>4</td><td>Significance, forecasts, causal estimates: Modeling Brief confirmed first</td></tr>
+</table>
+</section>
+
+</div>
+</body></html>

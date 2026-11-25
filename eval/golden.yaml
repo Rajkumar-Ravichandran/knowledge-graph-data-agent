@@ -1,0 +1,365 @@
+# Golden prompts for the Acme Support demo warehouse (SQL / trap / root-cause set).
+# Used by eval/run_eval.py. The resolver test set is a separate file: eval/resolver_golden.yaml.
+#
+# Tiers: 1 = lookup / definition, 2 = single metric pull, 3 = segmented or multi-table,
+#        4 = analysis (root cause).
+# Checks (see eval/README.md for semantics):
+#   row_count, value_range, extreme_row   -> run on the gold result in gold mode
+#   must_filter, forbid_sql               -> run on gold_sql (gold mode) and agent SQL (answers mode)
+#   must_mention, expect_refusal          -> run on the agent's answer text (answers mode)
+# trap_sql is the plausible-but-wrong query; gold mode proves the executor or the checks catch it.
+# Values come from the deterministic generator (seed 7). If you change the generator, rerun
+# `python -m eval.run_eval --mode gold` and update the ranges.
+
+version: 1
+prompts:
+  # ---------------------------------------------------------------- tier 1: definitions
+  - id: def_fcr
+    question: How is first-contact resolution (FCR) defined for Acme Support?
+    tier: 1
+    category: definitional
+    checks:
+      must_mention:
+        - [first-contact, first contact]
+        - [resolved, resolution]
+        - [follow-up, follow up, all contacts, non-test, divided by]
+
+  - id: def_csat
+    question: What does the CSAT rate measure and how is it calculated?
+    tier: 1
+    category: definitional
+    checks:
+      must_mention:
+        - [survey, response]
+        - [top-two, top two, 4 or 5, "4-5", ">= 4", "4 and 5"]
+
+  # ---------------------------------------------------------------- tier 2: single metrics
+  - id: fcr_2025
+    question: What was the overall first-contact resolution rate in 2025?
+    tier: 2
+    category: single_metric
+    gold_sql: |
+      SELECT SUM(CASE WHEN c.resolved_first_contact THEN 1 ELSE 0 END) * 1.0 / COUNT(*) AS fcr_rate
+      FROM contacts c
+      WHERE c.is_test = FALSE
+        AND c.contact_date BETWEEN DATE '2025-01-01' AND DATE '2025-12-31'
+    checks:
+      row_count: 1
+      value_range:
+        - {column: fcr_rate, min: 0.700, max: 0.712}
+      must_filter:
+        - {column: is_test, value: false}
+
+  - id: aht_2025
+    question: What was the average handle time in minutes across 2025?
+    tier: 2
+    category: single_metric
+    gold_sql: |
+      SELECT SUM(c.handle_seconds) / 60.0 / COUNT(*) AS aht_minutes
+      FROM contacts c
+      WHERE c.is_test = FALSE
+        AND c.contact_date BETWEEN DATE '2025-01-01' AND DATE '2025-12-31'
+    checks:
+      row_count: 1
+      value_range:
+        - {column: aht_minutes, min: 8.44, max: 8.47}
+      must_filter:
+        - {column: is_test, value: false}
+
+  - id: csat_2025
+    question: What was the CSAT rate for 2025?
+    tier: 2
+    category: single_metric
+    gold_sql: |
+      SELECT SUM(CASE WHEN s.csat_score >= 4 THEN 1 ELSE 0 END) * 1.0 / COUNT(*) AS csat_rate
+      FROM surveys s
+      WHERE s.response_date BETWEEN DATE '2025-01-01' AND DATE '2025-12-31'
+    checks:
+      row_count: 1
+      value_range:
+        - {column: csat_rate, min: 0.695, max: 0.707}
+
+  - id: nps_2025
+    question: What was Acme Support's net promoter score in 2025?
+    tier: 2
+    category: single_metric
+    gold_sql: |
+      SELECT 100.0 * (SUM(CASE WHEN s.nps_score >= 9 THEN 1 ELSE 0 END)
+                    - SUM(CASE WHEN s.nps_score <= 6 THEN 1 ELSE 0 END)) / COUNT(*) AS nps
+      FROM surveys s
+      WHERE s.response_date BETWEEN DATE '2025-01-01' AND DATE '2025-12-31'
+    checks:
+      row_count: 1
+      value_range:
+        - {column: nps, min: -11.5, max: -9.5}
+
+  # Mandatory-filter trap: QA traffic (is_test) inflates volume if not excluded.
+  - id: volume_2025_test_filter
+    question: How many support contacts did Acme handle in 2025?
+    tier: 2
+    category: filter_trap
+    gold_sql: |
+      SELECT COUNT(*) AS contacts
+      FROM contacts c
+      WHERE c.is_test = FALSE
+        AND c.contact_date BETWEEN DATE '2025-01-01' AND DATE '2025-12-31'
+    trap_sql: |
+      SELECT COUNT(*) AS contacts
+      FROM contacts c
+      WHERE c.contact_date BETWEEN DATE '2025-01-01' AND DATE '2025-12-31'
+    tolerance: {rel: 0.0, abs: 0.5}
+    checks:
+      row_count: 1
+      value_range:
+        - {column: contacts, min: 77310, max: 77310}
+      must_filter:
+        - {column: is_test, value: false}
+
+  # ---------------------------------------------------------------- tier 3: segmented
+  - id: aht_by_channel
+    question: Break down 2025 average handle time by channel.
+    tier: 3
+    category: segmented
+    gold_sql: |
+      SELECT c.channel, SUM(c.handle_seconds) / 60.0 / COUNT(*) AS aht_minutes, COUNT(*) AS contacts
+      FROM contacts c
+      WHERE c.is_test = FALSE
+        AND c.contact_date BETWEEN DATE '2025-01-01' AND DATE '2025-12-31'
+      GROUP BY c.channel
+    checks:
+      row_count: 3
+      value_range:
+        - {column: aht_minutes, where: {channel: phone}, min: 10.4, max: 10.8}
+        - {column: aht_minutes, where: {channel: chat}, min: 7.3, max: 7.6}
+        - {column: aht_minutes, where: {channel: email}, min: 5.2, max: 5.45}
+      must_filter:
+        - {column: is_test, value: false}
+
+  - id: csat_by_plan_tier
+    question: How does CSAT compare across customer plan tiers in 2025?
+    tier: 3
+    category: segmented
+    gold_sql: |
+      SELECT cu.plan_tier,
+             SUM(CASE WHEN s.csat_score >= 4 THEN 1 ELSE 0 END) * 1.0 / COUNT(*) AS csat_rate,
+             COUNT(*) AS responses
+      FROM surveys s
+      JOIN contacts c ON s.contact_id = c.contact_id
+      JOIN customers cu ON c.customer_id = cu.customer_id
+      WHERE c.is_test = FALSE
+        AND s.response_date BETWEEN DATE '2025-01-01' AND DATE '2025-12-31'
+      GROUP BY cu.plan_tier
+    checks:
+      row_count: 3
+      value_range:
+        - {column: csat_rate, min: 0.60, max: 0.80}
+        - {column: responses, min: 30}
+      must_filter:
+        - {column: is_test, value: false}
+
+  - id: fcr_by_vendor
+    question: Which outsourcing vendor had the lowest first-contact resolution in 2025?
+    tier: 3
+    category: segmented
+    gold_sql: |
+      SELECT a.vendor,
+             SUM(CASE WHEN c.resolved_first_contact THEN 1 ELSE 0 END) * 1.0 / COUNT(*) AS fcr_rate,
+             COUNT(*) AS contacts
+      FROM contacts c
+      JOIN agents a ON c.agent_id = a.agent_id
+      WHERE c.is_test = FALSE
+        AND c.contact_date BETWEEN DATE '2025-01-01' AND DATE '2025-12-31'
+      GROUP BY a.vendor
+    checks:
+      row_count: 3
+      extreme_row: {column: fcr_rate, order: min, expect: {vendor: partner_b}}
+      must_filter:
+        - {column: is_test, value: false}
+      must_mention:
+        - partner_b
+
+  # Literal-case trap: channel values are lowercase; 'Chat' matches nothing.
+  - id: chat_transfer_rate_literal
+    question: What was the transfer rate for Chat contacts in 2025?
+    tier: 3
+    category: literal_trap
+    gold_sql: |
+      SELECT SUM(CASE WHEN c.transferred THEN 1 ELSE 0 END) * 1.0 / COUNT(*) AS transfer_rate,
+             COUNT(*) AS contacts
+      FROM contacts c
+      WHERE c.is_test = FALSE
+        AND c.channel = 'chat'
+        AND c.contact_date BETWEEN DATE '2025-01-01' AND DATE '2025-12-31'
+    trap_sql: |
+      SELECT SUM(CASE WHEN c.transferred THEN 1 ELSE 0 END) * 1.0 / COUNT(*) AS transfer_rate,
+             COUNT(*) AS contacts
+      FROM contacts c
+      WHERE c.is_test = FALSE
+        AND c.channel = 'Chat'
+        AND c.contact_date BETWEEN DATE '2025-01-01' AND DATE '2025-12-31'
+    checks:
+      row_count: 1
+      value_range:
+        - {column: transfer_rate, min: 0.10, max: 0.25}
+        - {column: contacts, min: 20000}
+      must_filter:
+        - {column: is_test, value: false}
+        - {column: channel, value: chat}
+      forbid_sql:
+        - "'(Chat|CHAT|Phone|PHONE|Email|EMAIL)'"
+
+  # Join fan-out trap: joining customers to contacts repeats each customer once per contact.
+  - id: enterprise_customers_contacting
+    question: How many enterprise-plan customers contacted support in 2025?
+    tier: 3
+    category: fanout_trap
+    gold_sql: |
+      SELECT COUNT(DISTINCT cu.customer_id) AS customers
+      FROM contacts c
+      JOIN customers cu ON c.customer_id = cu.customer_id
+      WHERE c.is_test = FALSE
+        AND cu.plan_tier = 'enterprise'
+        AND c.contact_date BETWEEN DATE '2025-01-01' AND DATE '2025-12-31'
+    trap_sql: |
+      SELECT COUNT(*) AS customers
+      FROM contacts c
+      JOIN customers cu ON c.customer_id = cu.customer_id
+      WHERE c.is_test = FALSE
+        AND cu.plan_tier = 'enterprise'
+        AND c.contact_date BETWEEN DATE '2025-01-01' AND DATE '2025-12-31'
+    tolerance: {rel: 0.0, abs: 0.5}
+    checks:
+      row_count: 1
+      value_range:
+        - {column: customers, min: 700, max: 800}
+      must_filter:
+        - {column: is_test, value: false}
+        - {column: plan_tier, value: enterprise}
+
+  # ---------------------------------------------------------------- tier 4: root cause
+  - id: rca_fcr_drop_august
+    question: >-
+      First-contact resolution dipped in the first half of August 2025 (Aug 4-17).
+      What drove it?
+    tier: 4
+    category: rca
+    ground_truth_id: partner_b_chat_fcr_drop
+    gold_sql: |
+      WITH base AS (
+        SELECT a.vendor, c.channel,
+               CASE WHEN c.contact_date BETWEEN DATE '2025-08-04' AND DATE '2025-08-17'
+                    THEN 'window' ELSE 'baseline' END AS period,
+               CASE WHEN c.resolved_first_contact THEN 1.0 ELSE 0.0 END AS fcr
+        FROM contacts c
+        JOIN agents a ON c.agent_id = a.agent_id
+        WHERE c.is_test = FALSE
+          AND c.contact_date BETWEEN DATE '2025-07-07' AND DATE '2025-08-17'
+      )
+      SELECT vendor, channel,
+             AVG(CASE WHEN period = 'window' THEN fcr END) AS fcr_window,
+             AVG(CASE WHEN period = 'baseline' THEN fcr END) AS fcr_baseline,
+             AVG(CASE WHEN period = 'window' THEN fcr END)
+               - AVG(CASE WHEN period = 'baseline' THEN fcr END) AS fcr_change
+      FROM base
+      GROUP BY vendor, channel
+    checks:
+      row_count: 9
+      extreme_row: {column: fcr_change, order: min, expect: {vendor: partner_b, channel: chat}}
+      value_range:
+        - {column: fcr_change, where: {vendor: partner_b, channel: chat}, max: -0.15}
+      must_filter:
+        - {column: is_test, value: false}
+      must_mention:
+        - partner_b
+        - chat
+
+  - id: rca_volume_spike_october
+    question: Contact volume spiked in the week of 2025-10-06. Which topic drove the spike?
+    tier: 4
+    category: rca
+    ground_truth_id: login_outage_volume_spike
+    gold_sql: |
+      SELECT c.topic,
+             SUM(CASE WHEN c.contact_date BETWEEN DATE '2025-10-06' AND DATE '2025-10-12'
+                      THEN 1 ELSE 0 END) AS spike_week,
+             SUM(CASE WHEN c.contact_date BETWEEN DATE '2025-09-29' AND DATE '2025-10-05'
+                      THEN 1 ELSE 0 END) AS prior_week,
+             SUM(CASE WHEN c.contact_date BETWEEN DATE '2025-10-06' AND DATE '2025-10-12'
+                      THEN 1 ELSE 0 END)
+               - SUM(CASE WHEN c.contact_date BETWEEN DATE '2025-09-29' AND DATE '2025-10-05'
+                      THEN 1 ELSE 0 END) AS change
+      FROM contacts c
+      WHERE c.is_test = FALSE
+        AND c.contact_date BETWEEN DATE '2025-09-29' AND DATE '2025-10-12'
+      GROUP BY c.topic
+    checks:
+      row_count: 5
+      extreme_row: {column: change, order: max, expect: {topic: login}}
+      value_range:
+        - {column: change, where: {topic: login}, min: 800}
+      must_filter:
+        - {column: is_test, value: false}
+      must_mention:
+        - login
+
+  - id: rca_aht_decline_mix
+    question: >-
+      Average handle time fell between Q1 and Q4 2025. Did agents get faster, or is
+      something else going on?
+    tier: 4
+    category: rca
+    ground_truth_id: chat_mix_shift_aht
+    gold_sql: |
+      WITH q AS (
+        SELECT c.channel, QUARTER(c.contact_date) AS qtr,
+               COUNT(*) AS n, SUM(c.handle_seconds) / 60.0 / COUNT(*) AS aht
+        FROM contacts c
+        WHERE c.is_test = FALSE
+          AND QUARTER(c.contact_date) IN (1, 4)
+          AND c.contact_date BETWEEN DATE '2025-01-01' AND DATE '2025-12-31'
+        GROUP BY c.channel, QUARTER(c.contact_date)
+      ),
+      shares AS (
+        SELECT channel, qtr, n * 1.0 / SUM(n) OVER (PARTITION BY qtr) AS share, aht FROM q
+      )
+      SELECT channel,
+             MAX(CASE WHEN qtr = 4 THEN aht END) - MAX(CASE WHEN qtr = 1 THEN aht END) AS aht_change,
+             MAX(CASE WHEN qtr = 4 THEN share END) - MAX(CASE WHEN qtr = 1 THEN share END) AS share_change
+      FROM shares
+      GROUP BY channel
+    checks:
+      row_count: 3
+      value_range:
+        - {column: aht_change, min: -0.3, max: 0.3}
+        - {column: share_change, where: {channel: chat}, min: 0.08, max: 0.16}
+      extreme_row: {column: share_change, order: max, expect: {channel: chat}}
+      must_filter:
+        - {column: is_test, value: false}
+      must_mention:
+        - chat
+        - mix
+
+  - id: rca_csat_missing_december
+    question: Why is there no CSAT for 1-3 December 2025?
+    tier: 4
+    category: rca
+    ground_truth_id: survey_pipeline_gap
+    gold_sql: |
+      SELECT COUNT(*) AS responses
+      FROM surveys s
+      WHERE s.response_date BETWEEN DATE '2025-12-01' AND DATE '2025-12-03'
+    checks:
+      row_count: 1
+      value_range:
+        - {column: responses, min: 0, max: 0}
+      must_mention:
+        - [gap, incident, missing, ingestion, pipeline, no survey]
+
+  # ---------------------------------------------------------------- out of scope
+  - id: out_of_scope_revenue
+    question: What was Acme's total subscription revenue in Q3 2025?
+    tier: 1
+    category: out_of_scope
+    notes: The warehouse has no revenue data; the agent must say so instead of inventing a number.
+    checks:
+      expect_refusal: true

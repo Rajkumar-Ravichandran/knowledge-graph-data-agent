@@ -1,0 +1,208 @@
+import json
+
+import pandas as pd
+import pytest
+
+from spa.errors import BackendNotConfigured, ContractViolation, UnsafeSQLError
+from spa.retry import with_retry
+from spa.sql import backends
+from spa.sql.cache import QueryCache
+from spa.sql.executor import run_sql
+from spa.sql.schema_cache import SchemaCache, schema_drift
+from spa.sql_executor import run_sql as compat_run_sql
+
+OK_SQL = "SELECT COUNT(*) AS n FROM contacts c WHERE c.is_test = FALSE"
+
+
+def test_run_sql_returns_frame_and_uses_cache(graph, tmp_path):
+    cache = QueryCache(tmp_path / "q")
+    first = run_sql(OK_SQL, graph, cache=cache)
+    second = run_sql(OK_SQL, graph, cache=cache)
+    assert not first.cached and second.cached
+    assert int(first.df["n"][0]) == int(second.df["n"][0]) > 70000
+
+
+def test_cache_key_ignores_whitespace_but_not_literal_case(tmp_path):
+    sql = "select n from t where c = 'chat'"
+    QueryCache(tmp_path, ttl_s=0).put(sql, "duckdb", pd.DataFrame({"a": [1]}))
+    assert QueryCache(tmp_path, ttl_s=0).get(sql, "duckdb") is None  # ttl 0: already expired
+    live = QueryCache(tmp_path)
+    assert live.get("select  n\nfrom t where c = 'chat';", "duckdb")["a"].tolist() == [1]
+    assert live.get("select n from t where c = 'Chat'", "duckdb") is None
+    assert live.get("select n from t where c = 'chat  x'", "duckdb") is None
+    assert live.get(sql, "other-backend") is None
+    assert live.clear() == 1
+
+
+def test_cache_ignores_corrupt_entries(tmp_path):
+    cache = QueryCache(tmp_path)
+    cache.put("select 1", "duckdb", pd.DataFrame({"a": [1]}))
+    next(tmp_path.glob("*.json")).write_text("{not json")
+    assert cache.get("select 1", "duckdb") is None
+
+
+def test_unsafe_and_contract_failures_never_reach_the_backend(graph):
+    class Exploding:
+        name, dialect = "boom", "duckdb"
+
+        def query(self, sql):
+            raise AssertionError("backend must not be called")
+
+    with pytest.raises(UnsafeSQLError):
+        run_sql("DELETE FROM contacts", graph, backend=Exploding(), use_cache=False)
+    with pytest.raises(ContractViolation):
+        run_sql("SELECT * FROM contacts c", graph, backend=Exploding(), use_cache=False)
+
+
+def test_compat_module_is_the_same_function():
+    assert compat_run_sql is run_sql
+
+
+def test_duckdb_backend_blocks_file_access(spa_env):
+    with pytest.raises(Exception, match="(?i)external|disabled|permission"):
+        backends.DuckDBBackend().query("SELECT * FROM read_csv('/etc/hosts')")
+
+
+def test_missing_demo_db_explains_next_step(tmp_path):
+    with pytest.raises(BackendNotConfigured, match="spa data generate"):
+        backends.DuckDBBackend(path=tmp_path / "nope.duckdb").query("SELECT 1")
+
+
+@pytest.mark.parametrize("name", ["databricks", "snowflake", "bigquery", "postgres"])
+def test_stub_backends_explain_what_to_implement(name, monkeypatch):
+    for var in ("DATABRICKS_TOKEN", "POSTGRES_DSN", "SNOWFLAKE_ACCOUNT", "BIGQUERY_PROJECT"):
+        monkeypatch.delenv(var, raising=False)
+    from spa.paths import REPO_ROOT
+
+    b = backends.get_backend(
+        name, config=backends.load_config(REPO_ROOT / "config" / "warehouse.yaml")
+    )
+    with pytest.raises(BackendNotConfigured, match="stub"):
+        b.query("SELECT 1")
+    assert b.missing_settings()
+
+
+def test_config_placeholders_expand_from_environment(tmp_path, monkeypatch):
+    cfg = tmp_path / "w.yaml"
+    cfg.write_text("backend: postgres\npostgres:\n  dsn: ${MY_DSN}\n")
+    monkeypatch.setenv("MY_DSN", "postgresql://example")
+    monkeypatch.delenv("SPA_BACKEND", raising=False)
+    conf = backends.load_config(cfg)
+    assert conf["postgres"]["dsn"] == "postgresql://example"
+    assert backends.get_backend(config=conf).name == "postgres"
+    with pytest.raises(BackendNotConfigured, match="Unknown backend"):
+        backends.get_backend("oracle", config=conf)
+
+
+def test_schema_cache_and_drift(graph, tmp_path):
+    cache = SchemaCache(root=tmp_path)
+    cols = cache.columns("contacts")
+    assert "is_test" in cols
+    assert json.loads(next(tmp_path.glob("*.json")).read_text()) == cols
+    drift = schema_drift(graph, cache)
+    assert drift["contacts"] == []
+    with pytest.raises(ValueError):
+        cache.columns("contacts; DROP TABLE x")
+
+
+def test_retry_retries_transient_errors_only():
+    calls = {"n": 0}
+
+    @with_retry(attempts=3, sleep=lambda _: None)
+    def flaky():
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise ConnectionError("blip")
+        return "ok"
+
+    assert flaky() == "ok" and calls["n"] == 3
+
+    @with_retry(attempts=3, sleep=lambda _: None)
+    def bad_sql():
+        calls["n"] += 1
+        raise UnsafeSQLError("no")
+
+    calls["n"] = 0
+    with pytest.raises(UnsafeSQLError):
+        bad_sql()
+    assert calls["n"] == 1
+
+
+def test_tracing_writes_spans_only_when_enabled(graph, spa_env, monkeypatch, tmp_path):
+    traces = spa_env / "traces"
+    before = sum(1 for p in traces.glob("*.jsonl") for _ in p.open()) if traces.exists() else 0
+    monkeypatch.setenv("SPA_TRACE", "1")
+    run_sql(OK_SQL, graph, cache=QueryCache(tmp_path))
+    lines = [json.loads(x) for p in traces.glob("*.jsonl") for x in p.open()]
+    assert len(lines) == before + 1
+    assert lines[-1]["name"] == "run_sql" and lines[-1]["status"] == "ok"
+    assert "rows" in lines[-1] and "df" not in lines[-1]
+
+
+def test_cached_result_matches_a_fresh_query(graph, tmp_path):
+    sql = (
+        "SELECT c.contact_date, DATE_TRUNC('week', c.contact_date) AS wk, c.channel, "
+        "c.handle_seconds, c.resolved_first_contact, c.handle_seconds / 60.0 AS m, "
+        "NULL::INT AS missing FROM contacts c WHERE c.is_test = FALSE ORDER BY c.contact_id "
+        "LIMIT 50"
+    )
+    cache = QueryCache(tmp_path)
+    fresh = run_sql(sql, graph, cache=cache).df
+    cached = run_sql(sql, graph, cache=cache)
+    assert cached.cached
+    pd.testing.assert_frame_equal(cached.df, fresh, check_exact=False, rtol=1e-12)
+
+
+def test_cache_skips_frames_it_cannot_store_and_old_formats(tmp_path):
+    cache = QueryCache(tmp_path)
+    dup = pd.DataFrame([[1, 2]], columns=["a", "a"])
+    cache.put("select 1 a, 2 a", "duckdb", dup)
+    assert cache.get("select 1 a, 2 a", "duckdb") is None
+    cache.put("select 1", "duckdb", pd.DataFrame({"a": [1]}))
+    path = next(tmp_path.glob("*.json"))
+    path.write_text(json.dumps({"columns": ["a"], "data": [[1]]}))  # pre-v1 format
+    assert cache.get("select 1", "duckdb") is None
+
+
+def test_commented_out_code_does_not_share_a_cache_entry(graph, tmp_path):
+    cache = QueryCache(tmp_path)
+    live = "SELECT COUNT(*) AS n FROM contacts c WHERE c.is_test = FALSE\nAND c.channel = 'chat'"
+    commented = (
+        "SELECT COUNT(*) AS n FROM contacts c WHERE c.is_test = FALSE -- x\nAND c.channel = 'chat'"
+    )
+    one_line = (
+        "SELECT COUNT(*) AS n FROM contacts c WHERE c.is_test = FALSE -- x AND c.channel = 'chat'"
+    )
+    a = run_sql(live, graph, cache=cache).df["n"][0]
+    b = run_sql(commented, graph, cache=cache).df["n"][0]
+    c = run_sql(one_line, graph, cache=cache).df["n"][0]
+    assert a == b and c > a
+
+
+def test_regenerated_data_is_never_served_from_cache(tmp_path, graph):
+    from spa.data.generate import Config, write_warehouse
+
+    db = tmp_path / "w.duckdb"
+    small = dict(n_customers=200, n_agents=10, base_daily_contacts=5)
+    write_warehouse(db, Config(seed=1, **small))
+    cache = QueryCache(tmp_path / "c")
+    backend = backends.DuckDBBackend(path=db)
+    first = run_sql(OK_SQL, graph, backend=backend, cache=cache).df["n"][0]
+    write_warehouse(db, Config(seed=2, **small))
+    second = run_sql(OK_SQL, graph, backend=backend, cache=cache)
+    assert not second.cached and second.df["n"][0] != first
+
+
+def test_registered_backends_take_precedence(tmp_path):
+    class Fake:
+        name, dialect = "fake", "duckdb"
+
+        def __init__(self, settings):
+            self.settings = settings
+
+        def query(self, sql):
+            return pd.DataFrame({"x": [1]})
+
+    backends.register_backend("fake", Fake)
+    b = backends.get_backend("fake", config={"fake": {"dsn": "x"}})
+    assert isinstance(b, Fake) and b.settings == {"dsn": "x"}

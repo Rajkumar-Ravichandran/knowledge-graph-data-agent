@@ -1,0 +1,87 @@
+# Security and data handling
+
+The template assumes the agent is helpful but fallible: it may write a bad query, follow an
+instruction planted in data, or paste something it should not. Controls are layered so that
+no single one has to be perfect.
+
+## Read-only by construction
+
+The controls, from strongest to weakest. Only the first is a security boundary; the others
+are defence in depth and correctness checks.
+
+1. **The connection itself.** The DuckDB backend opens the demo file read-only with external
+   access disabled (no file or URL reads, no extension loading) and a query timeout. **For any
+   real warehouse, this is the control
+   that matters:** give the agent a role that can only `SELECT` the documented tables, set a
+   server-side statement timeout, and do not grant file, network or UDF privileges.
+2. **Syntax-tree guard** (`spa.sql.guard`): exactly one `SELECT`-style statement; no write
+   node anywhere in the tree; no `SELECT ... INTO` or locking reads; no functions that read
+   files, URLs or settings or have side effects. The function list covers DuckDB, Postgres,
+   Spark/Databricks, Snowflake and BigQuery names, but it is a denylist: review it when you
+   add a backend. Identifier matching follows DuckDB's rules (case folds for ASCII letters
+   only); warehouses where quoted identifiers are case-sensitive (Postgres, Snowflake) need
+   that rule adjusted in `spa.sql.contract._fold`.
+3. **Query contract**: every table read must be documented (table functions in `FROM` are
+   rejected unless allow-listed, and a CTE may not shadow a documented table), and every
+   mandatory filter must be a top-level `AND` condition wherever its table is read.
+4. **Hook** (`hooks/guard_mutating_sql.py`): blocks obviously mutating SQL in the agent's
+   shell commands. It is best effort: an agent can encode or indirect a command past any
+   pattern match, so never rely on it alone.
+
+The demo's answer key (`ground_truth.json`) sits next to the database, outside the warehouse,
+so SQL cannot reach it. An agent with general shell access can still read the file: for
+blind evaluations, keep it on another machine or account.
+
+## Credentials
+
+- Never in the repo. `config/warehouse.yaml` holds `${ENV}` placeholders only; values come
+  from the environment or your secret manager.
+- `.env` is git-ignored. Keep tokens scoped and short-lived.
+- Backends must not log connection strings. Traces (`SPA_TRACE=1`) record SQL text (up to
+  2,000 characters, including any literals in it) and row counts, never result rows. Treat
+  trace files as sensitive if your queries filter on personal data.
+- The query cache stores result rows under `$SPA_HOME/cache`; run `spa cache clear` when you
+  finish with sensitive data.
+
+## Data stays outside the repo
+
+Generated data, caches, traces, eval scorecards and analysis outputs live under `$SPA_HOME`
+(default `~/.spa`). `.gitignore` also excludes `*.duckdb`, `output/` and `ground_truth.json`
+as a backstop.
+
+## Publishing safely: `spa scan`
+
+The scanner has two layers:
+
+- **Generic rules** shipped in the repo: cloud keys, tokens, private keys, credential
+  assignments, real-looking email addresses, private IP ranges, internal hostnames, account
+  ids.
+- **A private denylist** at `~/.spa/denylist.txt` (or `$SPA_DENYLIST`): the names that must
+  never appear, such as your employer, internal systems and colleagues. It is deliberately not
+  committed: a public denylist would reveal exactly what the repo was scrubbed of.
+
+Run it in CI and before every push. Also check the git identity you are about to publish:
+
+```bash
+spa scan
+git log --format='%an <%ae>' | sort -u
+```
+
+If something sensitive was ever committed, scrubbing the file is not enough: rewrite history
+(or start a fresh repository from a clean tree) before publishing.
+
+## Prompt injection through data
+
+Text in the warehouse (ticket notes, survey comments, transcripts) is data, not
+instructions. The guard and the contract do not depend on the model's judgement, so an
+injected instruction cannot make a query write or skip a mandatory filter. Given an evidence
+file, the judge locks the computed sections of a `spa rca` report and checks the agent's
+`## Notes` for ungrounded numbers and contradictions; Notes remain prose, flagged for L2
+review, and grounding is a sanity check, not proof (see `src/spa/judge.py`). What the template does
+not do for you: tell the model to distrust free text. Add that rule to `AGENTS.md` and to any
+skill that reads free-text columns, keep such columns out of prompts unless needed, and never
+let query output choose which tool runs next without a person or a rule in the loop.
+
+## Reporting a problem
+
+Open a private security advisory on the hosting platform rather than a public issue.

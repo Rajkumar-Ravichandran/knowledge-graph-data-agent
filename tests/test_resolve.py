@@ -1,0 +1,170 @@
+import pytest
+
+from spa.kg.resolve import _dates, resolve
+
+
+@pytest.mark.parametrize(
+    ("text", "window"),
+    [
+        ("between 2025-08-17 and 2025-08-04", ("2025-08-04", "2025-08-17")),
+        ("in the week of 2025-10-06", ("2025-10-05", "2025-10-11")),
+        ("in the week of 2025-10-09", ("2025-10-05", "2025-10-11")),  # Sunday week start
+        ("contact volume in 2025-09", ("2025-09-01", "2025-09-30")),
+        ("in Sept 2025", ("2025-09-01", "2025-09-30")),
+        ("in Sept. 2025", ("2025-09-01", "2025-09-30")),
+        ("in 2025-13-01", (None, None)),  # a bad date is not the whole year 2025
+        ("in Q4 2025", ("2025-10-01", "2025-12-31")),
+        ("in Q1 2024", ("2024-01-01", "2024-03-31")),
+        ("for February 2024", ("2024-02-01", "2024-02-29")),
+        ("in Dec 2025", ("2025-12-01", "2025-12-31")),
+        ("during 2025", ("2025-01-01", "2025-12-31")),
+        ("no dates here", (None, None)),
+    ],
+)
+def test_date_parsing(text, window):
+    assert _dates(text) == window
+
+
+def test_definition_question_is_tier_1(graph):
+    r = resolve("What is AHT?", graph)
+    assert r.tier == 1 and r.metrics == ["aht_minutes"] and not r.needs_clarification
+
+
+def test_longest_alias_wins_and_is_not_rematched(graph):
+    r = resolve("first contact resolution for enterprise customers in Q3 2025", graph)
+    assert r.metrics == ["fcr_rate"] and r.segments == ["enterprise"]
+    assert "plan_tier" not in r.filters  # "enterprise" was claimed by the segment
+
+
+def test_dimension_value_becomes_a_filter_not_a_breakdown(graph):
+    r = resolve("FCR on chat in the EMEA region during Q3 2025", graph)
+    assert r.filters == {"channel": "chat", "region": "EMEA"} and r.dimensions == []
+    assert set(r.tables) == {"contacts", "customers"}
+
+
+def test_lexicon_maps_jargon_and_flags_unavailable_metrics(graph):
+    r = resolve("How much deflection did BPO agents drive in 2025?", graph)
+    assert r.segments == ["outsourced"] and r.unavailable and r.metrics == []
+    assert not r.needs_clarification
+
+
+def test_tiers(graph):
+    assert resolve("Why did FCR drop in August 2025?", graph).tier == 3
+    assert resolve("Is the FCR change in August 2025 significant?", graph).tier == 4
+    assert resolve("Forecast contact volume for December 2025", graph).tier == 4
+    assert resolve("CSAT in October 2025", graph).tier == 2
+
+
+def test_artifact_carries_definitions_joins_filters_and_caveats(graph):
+    r = resolve("CSAT for enterprise customers in Q4 2025", graph)
+    md = r.to_markdown()
+    assert "s.contact_id = c.contact_id" in md
+    assert "cu.plan_tier = 'enterprise'" in md
+    assert "c.is_test = FALSE" in md  # the joined table's mandatory filter
+    assert "survey-gap-2025-12" in md  # data incident overlapping the window
+    assert "s.csat_score >= 4" in md
+
+
+def test_incident_outside_the_window_is_not_attached(graph):
+    r = resolve("CSAT in March 2025", graph)
+    assert not any("survey-gap" in c for c in r.caveats)
+
+
+def test_prior_findings_are_attached(graph):
+    r = resolve("AHT by channel in 2025", graph)
+    assert any("aht-mix-shift-2025" in f for f in r.prior_findings)
+
+
+def test_missing_metric_or_period_asks_for_clarification(graph):
+    assert resolve("How are we doing?", graph).needs_clarification
+    r = resolve("What was FCR by vendor?", graph)
+    assert any("period" in q for q in r.needs_clarification)
+
+
+def test_generic_words_do_not_claim_a_metric_and_order_follows_the_question(graph):
+    r = resolve("What was FCR for the billing team in March 2025?", graph)
+    assert r.metrics == ["fcr_rate"] and r.filters == {"team": "billing"}
+    r = resolve("Transfer rate on phone contacts in May 2025", graph)
+    assert r.metrics == ["transfer_rate"] and r.filters == {"channel": "phone"}
+    r = resolve("What was CSAT and FCR in May 2025?", graph)
+    assert r.metrics == ["csat_rate", "fcr_rate"] and r.needs_clarification
+
+
+def test_value_shared_by_two_dimensions_needs_a_context_word(graph):
+    r = resolve("What was FCR for billing contacts in March 2025?", graph)
+    assert r.filters == {} and any("team or topic" in q for q in r.needs_clarification)
+    assert resolve("FCR for billing topic contacts in March 2025", graph).filters == {
+        "topic": "billing"
+    }
+
+
+def test_what_is_with_a_filter_asks_for_a_value_not_a_definition(graph):
+    r = resolve("What is the transfer rate for partner_b?", graph)
+    assert r.tier == 2 and any("period" in q for q in r.needs_clarification)
+
+
+def test_ranges_comparisons_and_invalid_dates(graph):
+    r = resolve("FCR from March 2025 to May 2025", graph)
+    assert (r.start, r.end) == ("2025-03-01", "2025-05-31")
+    r = resolve("FCR 2025-08-04 to 2025-08-17 vs 2025-07-21 to 2025-08-03", graph)
+    assert (r.start, r.end, r.compare_start, r.compare_end) == (
+        "2025-08-04",
+        "2025-08-17",
+        "2025-07-21",
+        "2025-08-03",
+    )
+    assert r.tier == 3 and "Compared with" in r.to_markdown()
+    r = resolve("FCR on 2025-02-30", graph)
+    assert any("not a valid date" in q for q in r.needs_clarification)
+
+
+def test_comparison_split_on_vs_with_single_dates_and_weeks(graph):
+    r = resolve("contact volume on 2025-08-04 vs 2025-08-11", graph)
+    assert (r.start, r.end, r.compare_start, r.compare_end) == (
+        "2025-08-04",
+        "2025-08-04",
+        "2025-08-11",
+        "2025-08-11",
+    )
+    r = resolve("FCR week of 2025-08-04 vs week of 2025-07-28", graph)
+    assert (r.start, r.end, r.compare_start, r.compare_end) == (
+        "2025-08-03",
+        "2025-08-09",
+        "2025-07-27",
+        "2025-08-02",
+    )
+
+
+def test_two_values_of_one_dimension_become_a_breakdown(graph):
+    r = resolve("FCR for chat vs phone in August 2025", graph)
+    assert r.filters == {}  # was {'channel': 'chat'}: 'phone' silently overwrote/was dropped
+    assert r.dimensions == ["channel"] and r.breakdown_values == {"channel": ["chat", "phone"]}
+    assert r.tier == 3 and (r.start, r.end) == ("2025-08-01", "2025-08-31")
+    assert any("chat and phone" in c for c in r.caveats)
+    one = resolve("FCR for chat in August 2025", graph)
+    assert one.filters == {"channel": "chat"} and not one.breakdown_values
+
+
+def test_invalid_iso_date_asks_instead_of_using_the_year(graph):
+    r = resolve("FCR in 2025-13-01", graph)
+    assert r.start is None
+    assert any("not a valid date" in c for c in r.needs_clarification)
+
+
+@pytest.mark.parametrize(
+    ("question", "tier"),
+    [
+        ("What caused the FCR drop in August 2025?", 4),
+        ("Did the staffing change cause the FCR drop in August 2025?", 4),
+        ("What is the causal effect of the staffing change on FCR in 2025?", 4),
+        ("What is the root cause of the FCR drop in August 2025?", 3),
+        ("FCR root-cause for August 2025", 3),
+        ("What drove AHT in Sept 2025?", 3),
+        ("Which channel drives the FCR drop in August 2025?", 3),
+        ("What is driving AHT in Q3 2025?", 3),
+        ("How much deflection did BPO agents drive in 2025?", 2),
+        ("FCR in August 2025", 2),
+    ],
+)
+def test_tier_keywords(graph, question, tier):
+    assert resolve(question, graph).tier == tier

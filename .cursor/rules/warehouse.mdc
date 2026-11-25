@@ -1,0 +1,25 @@
+---
+description: Warehouse access rules. Apply when writing, running or debugging SQL, connecting to a warehouse, or editing the SQL executor, backends or warehouse configuration.
+globs:
+  - "src/spa/sql/**"
+  - "config/warehouse.yaml"
+  - "**/*.sql"
+alwaysApply: false
+---
+
+# Warehouse access
+
+- Every query goes through the executor (`spa sql`, `spa metric`, `spa rca`, or
+  `spa.sql.executor.run_sql` in Python). Never open a database driver connection directly.
+- Run the `kg-resolver` skill first; use only the tables, columns, mandatory filters, join
+  conditions and literals listed in `kg_resolution.md`.
+- Read-only. Mutating statements are rejected by the executor and blocked by a shell hook.
+  If a query is rejected by the contract, fix the SQL; never remove a mandatory filter.
+- The backend comes from `config/warehouse.yaml` (override the path with
+  `SPA_WAREHOUSE_CONFIG`) or `SPA_BACKEND`. The default is the
+  offline DuckDB demo (`spa data generate`). Cloud adapters are stubs until implemented.
+- Credentials come from the environment only. Never write hosts, tokens, passwords or account
+  ids into code, config, skills, outputs or chat.
+- Changes to the executor, guard or contract need tests that prove mutating SQL is still
+  rejected and mandatory filters are still enforced.
+- See the `warehouse` skill (`skills/warehouse/SKILL.md`) for setup and diagnosis.

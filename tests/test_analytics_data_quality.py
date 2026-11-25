@@ -1,0 +1,125 @@
+"""Data-quality detectors: freshness, nulls, duplicates, volume anomalies, test-record leakage."""
+
+from __future__ import annotations
+
+import duckdb
+import numpy as np
+import pandas as pd
+import pytest
+
+from spa.analytics import data_quality as dq
+from spa.data.generate import Config, build_tables
+
+
+@pytest.fixture(scope="module")
+def demo_tables():
+    return build_tables(Config())
+
+
+def test_freshness_grades():
+    assert dq.check_freshness("2025-06-10", "2025-06-11").status == "pass"
+    assert dq.check_freshness("2025-06-08", "2025-06-11").status == "warn"
+    stale = dq.check_freshness("2025-05-01", "2025-06-11")
+    assert stale.status == "fail" and stale.value == 41
+    assert dq.check_freshness(None, "2025-06-11").status == "fail"
+    assert dq.check_freshness("2025-06-12", "2025-06-11").status == "warn"
+
+
+def test_freshness_from_sql_with_duckdb():
+    con = duckdb.connect()
+    con.execute(
+        "CREATE TABLE t AS SELECT DATE '2025-03-01' + CAST(i AS INTEGER) AS d FROM range(10) r(i)"
+    )
+    r = dq.freshness_from_sql(lambda sql: con.execute(sql).fetchdf(), "t", "d", "2025-03-11")
+    assert r.status == "pass" and r.value == 1
+    with pytest.raises(ValueError):
+        dq.freshness_from_sql(
+            lambda sql: con.execute(sql).fetchdf(), "t; DROP TABLE t", "d", "2025-03-11"
+        )
+
+
+def test_null_rates():
+    df = pd.DataFrame({"a": [1, None, 3, 4], "b": [1, 2, 3, 4]})
+    res = {r.check: r for r in dq.null_rates(df, ["a", "b", "zz"], max_rate=0.1)}
+    assert res["nulls:a"].status == "fail" and res["nulls:a"].value == pytest.approx(0.25)
+    assert res["nulls:b"].ok
+    assert res["nulls:zz"].status == "fail"
+    lenient = dq.null_rates(df, ["a"], max_rate=0.3, warn_rate=0.1)[0]
+    assert lenient.status == "warn"
+
+
+def test_duplicate_keys():
+    df = pd.DataFrame({"id": [1, 2, 2, 3, 3, 3], "v": range(6)})
+    r = dq.duplicate_keys(df, ["id"])
+    assert r.status == "fail" and r.value == 3
+    assert r.data.iloc[0]["id"] == 3 and r.data.iloc[0]["rows"] == 3
+    assert dq.duplicate_keys(df.drop_duplicates("id"), ["id"]).ok
+
+
+def test_volume_detects_planted_outage_spike_and_survey_gap(demo_tables):
+    contacts = demo_tables["contacts"]
+    r = dq.volume_anomalies(contacts, "contact_date")
+    spikes = r.data[r.data["kind"] == "spike"]["date"].dt.strftime("%Y-%m-%d").tolist()
+    assert any("2025-10-06" <= d <= "2025-10-12" for d in spikes)
+    surveys = demo_tables["surveys"]
+    g = dq.volume_anomalies(surveys, "response_date", end="2025-12-31")
+    gaps = g.data[g.data["kind"] == "gap"]["date"].dt.strftime("%Y-%m-%d").tolist()
+    assert {"2025-12-01", "2025-12-02", "2025-12-03"} <= set(gaps)
+    assert g.status == "fail"
+
+
+def test_volume_quiet_series_passes():
+    rng = np.random.default_rng(0)
+    days = pd.date_range("2025-01-01", periods=120, freq="D")
+    df = pd.DataFrame({"d": np.repeat(days, rng.poisson(200, len(days)))})
+    assert dq.volume_anomalies(df, "d").status == "pass"
+
+
+def test_test_record_leakage(demo_tables):
+    contacts = demo_tables["contacts"]
+    leaked = dq.test_record_leakage(contacts, text_columns=[])
+    assert leaked.status == "fail" and leaked.value == int(contacts["is_test"].sum())
+    clean = contacts[~contacts["is_test"]]
+    assert dq.test_record_leakage(clean, text_columns=[]).ok
+    people = pd.DataFrame(
+        {
+            "email": ["a@corp.io", "qa_bot@corp.io", "x@example.com"],  # scan:allow
+            "name": ["Ann", "Bob", "Test user"],
+        }
+    )
+    r = dq.test_record_leakage(people, flag_column=None)
+    assert r.value == 2
+    assert dq.test_record_leakage(people, flag_column=None, max_rate=0.9).ok
+
+
+def test_run_checks_report(demo_tables):
+    contacts = demo_tables["contacts"]
+    rep = dq.run_checks(
+        contacts,
+        date_column="contact_date",
+        as_of="2026-01-01",
+        keys=["contact_id"],
+        required_columns=["topic", "channel"],
+    )
+    frame = rep.to_frame()
+    assert set(frame["check"]) >= {"freshness", "duplicates:contact_id", "test_records"}
+    assert rep.status == "fail"  # test rows are present in the raw table
+    assert "| test_records | fail |" in rep.to_markdown()
+
+
+def test_sql_checks_on_kg_tables_pass_the_query_contract(graph):
+    from spa.sql.contract import check_contract
+
+    seen: list[str] = []
+
+    def run(sql: str) -> pd.DataFrame:
+        seen.append(sql)
+        res = check_contract(sql, graph)
+        assert res.ok, (sql, res.errors)
+        return pd.DataFrame({"max_date": [pd.Timestamp("2025-03-10")], "contact_id": [1]})
+
+    r = dq.freshness_from_sql(run, "contacts", "contact_date", "2025-03-11", graph=graph)
+    assert r.status == "pass"
+    assert "c.contact_date" in seen[0] and "c.is_test = FALSE" in seen[0]
+    dq.run_table_checks(run, "contacts", limit=10, graph=graph)
+    assert seen[1] == "SELECT * FROM contacts c WHERE c.is_test = FALSE LIMIT 10"

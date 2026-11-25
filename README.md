@@ -1,0 +1,246 @@
+# Service performance data agent (template)
+
+A template for building a **data agent that answers business questions from a warehouse
+without making numbers up**. A markdown knowledge graph defines what every metric, table and
+segment means. Deterministic code enforces those definitions on every query. An LLM agent
+(Claude Code, Cursor, an MCP client, or anything that can run shell commands) plans and
+explains on top.
+
+It ships with a fictional support-operations company, **Acme Support**, and a synthetic
+warehouse with four planted anomalies. Everything runs offline, with no credentials.
+
+## Why
+
+Language models are good at turning a vague question into a plan and at explaining a
+result. They are bad at remembering that a table contains QA traffic, that a literal is
+lowercase, or that a blended rate moved because the mix changed. Analysts are good at those
+things, but that knowledge usually lives in people's heads and old chat threads.
+
+This template puts that knowledge in reviewable markdown files and makes code enforce it:
+
+- A query that forgets a documented mandatory filter is rejected before it runs.
+- A wrong-case literal (`'Chat'` for `'chat'`) gets a "did you mean" warning instead of a
+  silent zero.
+- A report whose numbers, directions or drivers do not match the analysis fails a
+  deterministic quality gate.
+- New knowledge the agent learns is staged for a person to approve, never written straight
+  into the graph.
+
+## Quickstart
+
+Requires Python 3.11 or newer and `make`. Use an **editable** install (`make setup` or
+`pip install -e '.[dev]'`); a plain `pip install .` does not bundle `knowledge_graph/`.
+
+```bash
+make setup PYTHON=python3.12     # .venv + editable install with dev tools (any Python >= 3.11)
+.venv/bin/spa data generate      # synthetic warehouse in $SPA_HOME/demo (default ~/.spa, outside the repo)
+make check                       # lint, tests, KG validation, leak scan, both evals
+```
+
+On a laptop this takes about a minute. Then ask it something:
+
+```bash
+.venv/bin/spa kg resolve "Why did first-contact resolution drop between 2025-08-04 and 2025-08-17?"
+.venv/bin/spa metric fcr_rate --start 2025-08-04 --end 2025-08-17 --by vendor
+.venv/bin/spa rca fcr_rate --baseline 2025-07-21:2025-08-03 --current 2025-08-04:2025-08-17 \
+    --out ~/.spa/output/fcr.md
+.venv/bin/spa judge ~/.spa/output/fcr.md
+```
+
+The last two commands find that `vendor x channel = partner_b | chat` explains 85% of the
+drop, and the judge returns `L1 verdict: PASS`. New to the project? Start with
+[docs/ONBOARDING.md](docs/ONBOARDING.md).
+
+## What happens when it answers a question
+
+1. **Resolve** (`spa kg resolve`). The question is mapped to knowledge graph nodes: metric
+   `fcr_rate`, the window, tier 3 (root cause), the table and its mandatory `is_test`
+   filter, and any data incidents or prior findings that touch the window. A question the
+   graph cannot answer gets a clarifying question, not a guess.
+2. **Query** only through the read-only, contract-checked executor (`spa sql`,
+   `spa metric`). A syntax-tree guard allows exactly one `SELECT`; the query contract checks
+   tables, mandatory filters, columns and literals against the graph.
+3. **Decompose** the change (`spa rca`): a significance test, data checks, a rate/mix
+   decomposition by every reachable dimension, then a joint drill-down.
+4. **Gate** the write-up (`spa judge`): required sections, machine-readable `SIGNAL` lines,
+   values inside each metric's valid range and, given the evidence file `spa rca --out`
+   writes, every number, direction and driver checked against what the queries returned.
+5. **Propose** what it learned as a staged draft that a person reviews (`spa kg review`).
+
+```mermaid
+flowchart LR
+    Q[Question] --> R[KG resolver<br/>spa kg resolve]
+    KG[(knowledge_graph/<br/>markdown nodes)] --> R
+    R --> B[SQL builder<br/>or agent SQL]
+    B --> G[Read-only guard<br/>sqlglot AST]
+    G --> C[Query contract<br/>mandatory filters, literals, columns]
+    KG --> C
+    C --> X[Cache / backend<br/>DuckDB, adapter stubs]
+    X --> A[Analysis<br/>RCA, stats]
+    A --> J[L1 judge<br/>structure, ranges, grounding]
+    J --> O[Deliverable]
+    A -. staged draft .-> S[_staged/ -> human review]
+    S --> KG
+```
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the design and the reasons behind it.
+
+## Feature tour
+
+| Feature | Where it lives | Try it |
+|---|---|---|
+| Knowledge graph: 122 typed markdown nodes (metrics, tables, segments, dimensions, SQL patterns, lexicon, incidents, findings, methodology, domains) | `knowledge_graph/` | `spa kg show fcr_rate` |
+| Schema and validator | `knowledge_graph/SCHEMA.md`, `src/spa/kg/` | `spa kg validate --strict` |
+| Resolver gate with tiers 1 to 4 | `src/spa/kg/resolve.py` | `spa kg resolve "<question>"` |
+| Read-only SQL guard, query contract, cache, backends | `src/spa/sql/` | `spa sql "<sql>"` |
+| Metric SQL built from node definitions | `src/spa/sql/builder.py` | `spa metric <id> --show-sql` |
+| Root cause analysis (rate/mix) | `src/spa/rca.py`, `src/spa/analytics/rate_mix.py` | `spa rca <metric> --baseline A:B --current C:D` |
+| Statistics and causal estimators (tier 4, behind a Modeling Brief) | `src/spa/analytics/` | skills `stats`, `causal` |
+| Business review against targets with intention-to-target bands | `src/spa/analytics/business_review.py`, `knowledge_graph/TARGETS.md` | skill `business-review` |
+| L1 quality gate | `src/spa/judge.py` | `spa judge <report>` |
+| Staged curation flow | `src/spa/kg/review.py`, `knowledge_graph/_staged/` | `spa kg review` |
+| Voice of customer: TF-IDF search, trending, friction points | `src/spa/voc/`, `scripts/voc_query.py` | `scripts/voc_setup.sh` |
+| Repository crawler that stages table and SQL-pattern drafts | `src/spa/crawler/`, `scripts/crawl_github.py` | `python scripts/crawl_github.py crawl <path>` |
+| Agent layer: routing core, 24 skills, 2 subagents, 5 commands, hooks | `AGENTS.md`, `skills/`, `agents/`, `commands/`, `hooks/` | open the repo in your agent |
+| MCP server over the graph (markdown default, optional Neo4j) | `mcp_server/` | `python -m mcp_server --list-tools` |
+| Graph export and offline HTML view | `graph/` | `python graph/visualize.py --out ~/.spa/output/kg.html` |
+| Evals: golden SQL, trap queries, resolver and RCA suites | `eval/`, `src/spa/evals/` | `spa eval`, `spa eval-agent` |
+| Leak scanner with a private denylist | `scripts/scan_sensitive.py` | `spa scan` |
+| Plugin bundle built from the sources | `scripts/build_plugin.py`, `plugin/` | `python scripts/build_plugin.py` |
+| Environment check | `src/spa/doctor.py` | `spa doctor` |
+
+## How agents use it
+
+Every route ends at the same `spa` commands, so the guard, contract and judge apply no
+matter which agent is driving.
+
+- **Claude Code, from a clone.** Open the repository. `CLAUDE.md` points the agent at
+  `AGENTS.md`, the routing core (tiers, skills, policies). Skills in `skills/` call `spa`
+  commands; the `analyst` and `specialist` subagents live in `agents/`.
+- **Claude Code, as a plugin.** The repository root is a plugin marketplace
+  (`.claude-plugin/marketplace.json`) that installs the bundle in `plugin/`. The bundle
+  carries the skills, commands, hooks, the knowledge graph and the library, and creates its
+  own virtual environment under `$SPA_HOME/venv` on first use. See [PLUGINS.md](PLUGINS.md).
+- **Cursor.** `.cursor/rules/data-agent.mdc` is always applied and points at `AGENTS.md`;
+  `warehouse.mdc` and `docs-workflow.mdc` apply to SQL and deliverable work.
+- **Any MCP client.** `python -m mcp_server` serves the graph as tools (`kg_search`,
+  `kg_get_metric_context`, `kg_stage_draft` and others). Copy the entry from
+  `.mcp.json.example`; install the `mcp` extra first. See
+  [mcp_server/README.md](mcp_server/README.md).
+- **Anything else.** An agent that can run shell commands only needs `AGENTS.md` and the
+  `spa` CLI. From Python, `spa.sql.executor.run_sql(sql)` returns a result whose `.df` is a
+  pandas DataFrame.
+
+Hooks add a second line of defence in Claude Code: `hooks/guard_mutating_sql.py` blocks
+mutating SQL in shell commands, and `hooks/session_start.sh` creates a scratch directory and
+injects the routing core.
+
+## Build a new solution on it
+
+The demo domain is an example, not a dependency. To point the template at your own data:
+
+1. Fork it and create your private denylist at `~/.spa/denylist.txt`.
+2. Implement a backend for your warehouse ([docs/SETUP_WAREHOUSE.md](docs/SETUP_WAREHOUSE.md)).
+3. Document your tables (`spa kg draft-table`), then metrics, segments and dimensions
+   ([docs/KG_AUTHORING.md](docs/KG_AUTHORING.md)). `spa new-domain <name>` gives a subject
+   area its own folder.
+4. Add golden questions to `eval/` and keep `make check` green.
+
+[docs/EXTENDING.md](docs/EXTENDING.md) walks through each step.
+
+## The `spa` command line
+
+| Command | What it does |
+|---|---|
+| `spa data generate [--seed N] [--path FILE]` | Build the synthetic Acme warehouse (DuckDB) and its private ground truth |
+| `spa kg validate [--strict] [--fail-stale] [--files ...]` | Validate nodes against `knowledge_graph/SCHEMA.md` (staleness fails only with `--fail-stale`) |
+| `spa kg resolve "<question>" [--json] [--out FILE]` | The mandatory gate: map a question to nodes, tier, window, caveats |
+| `spa kg show <id>` / `spa kg index` | Print a node / regenerate `INDEX.md` |
+| `spa kg review [--diff ID \| --approve ID \| --reject ID --note TEXT \| reindex]` | Curate staged drafts (default: list them) |
+| `spa kg draft-table <table> [--domain NAME]` / `spa kg drift` | Stage a table node from the live schema / compare table nodes with the warehouse |
+| `spa sql "<sql>"` (or `--sql`, `-f FILE`, `--stdin`) `[--format table\|json\|csv] [--no-cache]` | One read-only, contract-checked query |
+| `spa metric <id> --start --end [--segment] [--by] [--filter d=v] [--grain] [--show-sql]` | A metric computed from its KG definition |
+| `spa rca <metric> --baseline A:B --current C:D [--dims] [--segment] [--filter] [--out FILE]` | Deterministic root cause analysis |
+| `spa judge <report> [--evidence FILE] [--json] [--require-evidence]` | L1 quality gate (non-zero exit on FAIL) |
+| `spa eval [--mode gold\|answers ...]` | Golden SQL, trap and RCA prompts (`eval/run_eval.py`) |
+| `spa eval-agent [--agent mod:fn] [--suites ...] [--fail-under X]` | Score a live agent function on the resolver, SQL and RCA suites |
+| `spa scan [--summary] [--no-denylist]` | Secrets and private-name scan |
+| `spa cache clear` | Delete cached query results and schemas |
+| `spa new-domain <name>` | Scaffold `knowledge_graph/domains/<name>/` |
+| `spa doctor [--json]` | Check the local setup and print a fix for each problem |
+
+Run `spa <command> --help` for every flag.
+
+## Project layout
+
+| Path | Contents |
+|---|---|
+| `knowledge_graph/` | The graph: `SCHEMA.md`, `INDEX.md`, `TARGETS.md`, `SOURCES.md`, typed node folders, `_templates/`, `_staged/` |
+| `src/spa/` | The library and CLI: `kg/`, `sql/`, `analytics/`, `voc/`, `crawler/`, `integrations/`, `evals/`, `data/`, `rca.py`, `judge.py`, `doctor.py`, `cli.py` |
+| `AGENTS.md`, `CLAUDE.md` | Routing core for every agent, and the Claude Code pointer to it |
+| `skills/`, `agents/`, `commands/`, `hooks/` | Skills, subagents, slash commands, hooks |
+| `.claude-plugin/`, `plugin/` | Plugin manifest and marketplace; `plugin/` is generated, never hand-edited |
+| `.cursor/rules/` | Cursor rules |
+| `mcp_server/`, `graph/` | MCP server over the graph; graph export and visualisation |
+| `eval/` | Golden prompts, trap queries, runner, scorecards |
+| `config/` | `warehouse.yaml` (backend selection with `${ENV}` placeholders), `palette.yaml` (chart colours) |
+| `scripts/` | Maintainer tools: plugin build and parity check, scanner, crawler, freshness, VOC, Slack bridge, PR sweep, git hooks, setup |
+| `tests/` | pytest suite, including a frozen copy of the demo graph in `tests/fixtures/kg/` |
+| `docs/` | Guides (below) and the GitHub Pages site (`docs/index.html`) |
+
+Generated data, caches, traces and outputs live in `$SPA_HOME` (default `~/.spa`), never in
+the repository.
+
+## Make targets
+
+| Target | Runs |
+|---|---|
+| `make setup` | Create `.venv` with `$(PYTHON)` (default `python3`) and install `.[dev]` |
+| `make data` | `spa data generate` |
+| `make lint` | `ruff check .` and `ruff format --check .` |
+| `make test` | `pytest -q` |
+| `make kg` | `spa kg validate --strict` |
+| `make scan` | `spa scan` |
+| `make eval` | `make data`, then `spa eval --mode gold` and `spa eval-agent` |
+| `make check` | `lint`, `test`, `kg`, `scan`, `eval` |
+
+`PY` (default `.venv/bin/python`) picks the interpreter the other targets use.
+
+Optional dependency groups: `stats`, `causal-ml`, `voc`, `mcp`, `graph`, `integrations`,
+`google`. Install with `.venv/bin/python -m pip install -e '.[mcp,graph]'`, or
+`scripts/setup.sh --extras mcp,graph`. `requirements.txt` lists the core dependencies for
+tools that do not read `pyproject.toml`.
+
+## Documentation
+
+| Guide | For |
+|---|---|
+| [docs/ONBOARDING.md](docs/ONBOARDING.md) | The full walk-through: setup, first question, authoring every node type, review, validation, evals, plugin build |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the layers fit together and why |
+| [docs/KG_AUTHORING.md](docs/KG_AUTHORING.md) | Writing good nodes, and the validation messages to expect |
+| [docs/EXTENDING.md](docs/EXTENDING.md) | Building your own solution on the template |
+| [docs/SETUP_WAREHOUSE.md](docs/SETUP_WAREHOUSE.md) | Implementing and configuring a warehouse backend |
+| [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Error messages and their fixes |
+| [docs/SECURITY.md](docs/SECURITY.md) | Read-only controls, credentials, publishing safely |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | What is planned and what is out of scope |
+| [STYLE_GUIDE.md](STYLE_GUIDE.md) | Writing, code and KG conventions |
+| [docs/onboarding.html](docs/onboarding.html), [docs/cheatsheet.html](docs/cheatsheet.html) | Offline HTML versions of the guide and a one-page command reference |
+
+## Contributing
+
+1. Branch from `main`, and install the git hooks once: `bash scripts/git_hooks/install.sh`.
+2. Make the change. Follow [STYLE_GUIDE.md](STYLE_GUIDE.md). If you change anything that the
+   plugin bundles (skills, commands, hooks, `src/spa/`, the graph, `AGENTS.md`), rebuild it
+   with `.venv/bin/python scripts/build_plugin.py`.
+3. Run `make check`. It must pass, and `spa scan` must report 0 findings.
+4. Add a line to [CHANGELOG.md](CHANGELOG.md) under "Unreleased", and open a pull request.
+
+Knowledge graph changes follow the same path: edit or approve nodes, run
+`spa kg validate --strict` and `spa kg index`, and commit the node with `INDEX.md`.
+
+Report security problems privately (see [docs/SECURITY.md](docs/SECURITY.md)).
+
+## License
+
+MIT (see [LICENSE](LICENSE)). The Acme Support company, its data and its people are
+fictional.

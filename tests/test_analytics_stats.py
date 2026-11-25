@@ -1,0 +1,170 @@
+"""Significance tests, intervals, change verdicts, p-value adjustment and forecasts."""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from spa.analytics import MissingDependency, has_module
+from spa.analytics import stats as st
+
+
+def test_normal_ppf_inverts_sf():
+    for p in (0.001, 0.025, 0.3, 0.5, 0.9, 0.999):
+        z = st.normal_ppf(p)
+        assert 1 - st.normal_sf(z) == pytest.approx(p, abs=1e-8)
+    assert st.z_critical(0.95) == pytest.approx(1.959964, abs=1e-5)
+
+
+def test_wilson_matches_reference_and_handles_edges():
+    lo, hi = st.wilson_interval(81, 263)
+    assert (lo, hi) == pytest.approx((0.2553, 0.3662), abs=1e-3)
+    lo0, hi0 = st.wilson_interval(0, 50)
+    assert lo0 == 0.0 and 0 < hi0 < 0.1
+    lo1, hi1 = st.wilson_interval(50, 50)
+    assert hi1 == 1.0 and 0.9 < lo1 < 1.0
+    assert all(math.isnan(v) for v in st.wilson_interval(0, 0))
+    with pytest.raises(ValueError):
+        st.wilson_interval(5, 3)
+
+
+def test_two_proportion_detects_large_move():
+    r = st.two_proportion_z(1760, 2000, 1700, 2000)
+    assert r.significant and r.estimate == pytest.approx(-0.03)
+    assert r.ci[1] < 0 < 1 - r.ci[0]
+
+
+def test_two_proportion_zero_counts():
+    both_zero = st.two_proportion_z(0, 100, 0, 100)
+    assert not both_zero.significant and both_zero.p_value == 1.0
+    one_zero = st.two_proportion_z(0, 100, 10, 100)
+    assert one_zero.significant
+    assert one_zero.ci[0] > 0  # hybrid interval stays informative at a zero cell
+    empty = st.two_proportion_z(0, 0, 5, 10)
+    assert empty.p_value == 1.0 and not empty.significant
+
+
+def test_welch_summary_and_raw_agree():
+    rng = np.random.default_rng(0)
+    a, b = rng.normal(10, 2, 200), rng.normal(11.5, 3, 150)
+    raw = st.welch_t(a, b)
+    summ = st.welch_from_summary(a.mean(), a.std(ddof=1), len(a), b.mean(), b.std(ddof=1), len(b))
+    assert raw.p_value == pytest.approx(summ.p_value)
+    assert raw.significant
+    assert st.welch_t([1.0], [2.0, 3.0]).p_value == 1.0
+    const = st.welch_from_summary(5, 0, 10, 5, 0, 10)
+    assert not const.significant
+
+
+def test_bootstrap_ci_covers_mean_and_ratio():
+    rng = np.random.default_rng(1)
+    x = rng.normal(5, 1, 400)
+    r = st.bootstrap_ci(x, n_boot=500)
+    assert r.ci[0] < 5 < r.ci[1]
+    assert r.se == pytest.approx(1 / math.sqrt(400), rel=0.25)
+    pairs = np.column_stack([rng.binomial(10, 0.3, 300), np.full(300, 10)])
+    ratio = st.bootstrap_ci(pairs, statistic=lambda m: m[:, 0].sum() / m[:, 1].sum(), n_boot=300)
+    assert ratio.ci[0] < 0.3 < ratio.ci[1]
+    d = st.bootstrap_diff_ci(rng.normal(0, 1, 300), rng.normal(1, 1, 300), n_boot=300)
+    assert d.ci[0] > 0
+    basic = st.bootstrap_ci(x, n_boot=200, method="basic")
+    assert basic.ci[0] < basic.estimate < basic.ci[1]
+
+
+@pytest.mark.parametrize(
+    ("direction", "expected"),
+    [("higher_better", "worsened"), ("lower_better", "improved"), ("neutral", "decreased")],
+)
+def test_change_verdict_is_direction_aware(direction, expected):
+    r = st.proportion_change(880, 1000, 800, 1000, direction=direction)
+    assert r.verdict == expected
+
+
+def test_change_noise_and_insufficient_data():
+    assert st.proportion_change(70, 100, 67, 100).verdict == "no_significant_change"
+    assert st.proportion_change(5, 10, 9, 10).verdict == "insufficient_data"
+    m = st.mean_change(10.0, 3.0, 500, 9.0, 3.0, 500, direction="lower_better")
+    assert m.verdict == "improved"
+
+
+def test_wow_change_uses_last_two_weeks():
+    weekly = pd.DataFrame(
+        {
+            "week": ["2025-01-05", "2025-01-12", "2025-01-19"],
+            "k": [700, 710, 600],
+            "n": [1000, 1000, 1000],
+        }
+    )
+    r = st.wow_change(weekly, "k", "n", direction="higher_better")
+    assert r.prior == pytest.approx(0.71) and r.current == pytest.approx(0.60)
+    assert r.verdict == "worsened"
+    assert st.wow_change(weekly.head(1), "k", "n").verdict == "insufficient_data"
+
+
+def test_adjust_pvalues_known_values():
+    p = [0.01, 0.04, 0.03, 0.005]
+    assert st.adjust_pvalues(p, "bonferroni") == pytest.approx([0.04, 0.16, 0.12, 0.02])
+    assert st.adjust_pvalues(p, "holm") == pytest.approx([0.03, 0.06, 0.06, 0.02])
+    assert st.adjust_pvalues(p, "fdr_bh") == pytest.approx([0.02, 0.04, 0.04, 0.02])
+    if has_module("statsmodels"):
+        from statsmodels.stats.multitest import multipletests
+
+        rng = np.random.default_rng(2)
+        q = rng.random(30) ** 3
+        for ours, theirs in (("holm", "holm"), ("fdr_bh", "fdr_bh")):
+            assert st.adjust_pvalues(q, ours) == pytest.approx(multipletests(q, method=theirs)[1])
+    assert st.reject(p, 0.05, "holm").tolist() == [True, False, False, True]
+    assert len(st.adjust_pvalues([])) == 0
+    with pytest.raises(ValueError):
+        st.adjust_pvalues([0.5], "nope")
+
+
+def _daily(days=70, seed=0):
+    rng = np.random.default_rng(seed)
+    idx = pd.date_range("2025-03-01", periods=days, freq="D")
+    weekly = np.where(idx.day_of_week >= 5, 50.0, 100.0)
+    return pd.Series(weekly + rng.normal(0, 3, days), index=idx)
+
+
+def test_seasonal_naive_forecast_to_month_end():
+    s = _daily()  # through 2025-05-09
+    r = st.forecast_to_period_end(s, "2025-05-31")
+    assert r.days_remaining == 22 and r.days_observed == 9
+    expected = s["2025-05-01":].sum() + 22 * (5 * 100 + 2 * 50) / 7
+    assert r.projected_total == pytest.approx(expected, rel=0.03)
+    lo, hi = r.projected_interval
+    assert lo < r.projected_total < hi
+    assert (r.forecast["upper"] >= r.forecast["lower"]).all()
+
+
+def test_ses_and_period_already_complete():
+    s = _daily()
+    r = st.forecast_to_period_end(s, "2025-05-15", method="ses")
+    assert r.days_remaining == 6
+    done = st.forecast_to_period_end(s, "2025-05-09")
+    assert done.days_remaining == 0 and done.projected_total == pytest.approx(done.observed_total)
+    with pytest.raises(ValueError):
+        st.forecast_to_period_end(s.head(5), "2025-05-31")
+
+
+def test_ets_forecast_or_clear_error():
+    s = _daily()
+    if has_module("statsmodels"):
+        r = st.forecast_to_period_end(s, "2025-05-31", method="ets")
+        assert r.projected_total == pytest.approx(s["2025-05-01":].sum() + 22 * 600 / 7, rel=0.05)
+    else:
+        with pytest.raises(MissingDependency, match="statsmodels"):
+            st.forecast_to_period_end(s, "2025-05-31", method="ets")
+
+
+def test_forecast_ignores_gap_days_before_period_start():
+    """Data ending 2025-05-09 projected for June: May 10-31 are forecast to carry the season
+    forward, but must not be counted in June's total."""
+    s = _daily()
+    june = st.forecast_to_period_end(s, "2025-06-30", period_start="2025-06-01")
+    assert june.days_remaining == 30 and june.days_observed == 0
+    assert june.forecast["date"].min() == pd.Timestamp("2025-06-01")
+    assert june.projected_total == pytest.approx(30 * 600 / 7, rel=0.03)

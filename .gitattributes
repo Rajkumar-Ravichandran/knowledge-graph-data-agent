@@ -1,0 +1,20 @@
+# Normalise line endings; scripts must keep LF to run on macOS/Linux.
+* text=auto
+*.sh text eol=lf
+scripts/git_hooks/* text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+
+# Binary data never diffs as text.
+*.duckdb binary
+*.parquet binary
+*.png binary
+*.jpg binary
+*.pdf binary
+
+# Generated files: collapsed in diffs and excluded from language stats.
+docs/dashboard/index.html linguist-generated=true
+knowledge_graph/INDEX.md linguist-generated=true
+plugin/** linguist-generated=true

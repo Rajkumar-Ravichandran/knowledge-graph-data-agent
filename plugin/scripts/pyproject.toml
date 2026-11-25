@@ -1,0 +1,44 @@
+# Runtime dependencies for the plugin bundle, read by scripts/spa-python.
+# Generated from the repository pyproject.toml by scripts/build_plugin.py.
+[project]
+name = "spa-plugin-runtime"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "duckdb>=1.1",
+    "pandas>=2.2",
+    "numpy>=1.26",
+    "pyyaml>=6.0",
+    "sqlglot>=25.0",
+]
+
+[project.optional-dependencies]
+causal-ml = [
+    "econml>=0.15",
+]
+google = [
+    "google-auth>=2.29",
+    "google-auth-oauthlib>=1.2",
+    "google-api-python-client>=2.120",
+    "google-auth-httplib2>=0.2",
+]
+graph = [
+    "networkx>=3.2",
+    "neo4j>=5.14",
+]
+integrations = [
+    "boto3>=1.34",
+    "requests>=2.31",
+    "opentelemetry-api>=1.24",
+]
+mcp = [
+    "mcp>=1.2",
+]
+stats = [
+    "scipy>=1.11",
+    "statsmodels>=0.14",
+    "scikit-learn>=1.4",
+]
+voc = [
+    "sentence-transformers>=2.6",
+]

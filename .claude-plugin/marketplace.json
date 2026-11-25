@@ -1,0 +1,17 @@
+{
+  "name": "service-performance-data-agent",
+  "description": "Marketplace for the Service Performance Data Agent template. Lists the bundled plugin built into plugin/ by scripts/build_plugin.py. Companion plugins are recommended in PLUGINS.md rather than pinned here, so this file stays free of third-party sources.",
+  "owner": {
+    "name": "Data Agent Template"
+  },
+  "plugins": [
+    {
+      "name": "service-performance-data-agent",
+      "source": "./plugin",
+      "description": "Knowledge-graph-grounded data agent for support operations analytics: resolver gate, read-only contract-checked SQL, rate/mix RCA, statistics and causal skills behind a Modeling Brief, L1/L2 quality gates and staged KG contributions. Ships a synthetic offline demo domain.",
+      "version": "0.1.0",
+      "license": "MIT",
+      "keywords": ["data-agent", "knowledge-graph", "analytics", "sql", "template"]
+    }
+  ]
+}

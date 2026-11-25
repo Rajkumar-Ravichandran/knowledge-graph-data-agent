@@ -1,0 +1,337 @@
+import datetime as dt
+
+import pytest
+
+from spa.kg import load_graph, review
+from spa.kg.index import index_is_current, render_index, write_index
+from spa.kg.loader import FrontmatterError, parse_markdown
+from spa.kg.taxonomy import id_ok, is_node_path, type_for_path
+from spa.kg.validate import validate
+from spa.registry import build_registry
+from tests.conftest import TODAY, write_node
+
+
+def test_type_comes_from_first_typed_directory():
+    assert type_for_path("core/metrics/x.md") == "metric"
+    assert type_for_path("domains/billing/metrics/x.md") == "metric"
+    assert type_for_path("core/x.md") is None
+    assert not is_node_path("_templates/metric.md")
+    assert not is_node_path("core/metrics/_template.md")
+    assert not is_node_path("INDEX.md")
+    assert id_ok("finding", "x-y", "2025-01-01-x-y")
+    assert not id_ok("metric", "Bad Id", "Bad Id")
+
+
+def test_frontmatter_errors():
+    with pytest.raises(FrontmatterError):
+        parse_markdown("no frontmatter")
+    with pytest.raises(FrontmatterError):
+        parse_markdown("---\n: [\n---\nbody")
+    meta, body = parse_markdown("---\nid: a\n---\nbody")
+    assert meta == {"id": "a"} and body == "body"
+
+
+def test_mini_graph_is_valid_strict(mini_kg):
+    report = validate(mini_kg)
+    assert report.n_nodes == 2
+    assert report.ok(strict=True), [str(i) for i in report.issues]
+
+
+@pytest.mark.parametrize(
+    ("edit", "message"),
+    [
+        (("related: [event_count]", "related: [ghost]"), "unknown node `ghost`"),
+        (("related: [event_count]", "related: [core/metrics/event_count.md]"), "bare node id"),
+        (("alias: e\n", ""), "missing required field `alias`"),
+        (("type: table", "type: metric"), "does not match"),
+        (("last_verified: " + TODAY, "last_verified: soon"), "YYYY-MM-DD"),
+    ],
+)
+def test_validator_catches_broken_table_nodes(mini_kg, edit, message):
+    path = mini_kg / "core/tables/events.md"
+    path.write_text(path.read_text().replace(*edit))
+    report = validate(mini_kg)
+    assert any(message in i.message for i in report.errors()), [str(i) for i in report.issues]
+
+
+def test_validator_checks_metric_enums_and_ranges(mini_kg):
+    path = mini_kg / "core/metrics/event_count.md"
+    path.write_text(
+        path.read_text()
+        .replace("direction: neutral", "direction: sideways")
+        .replace("valid_range: [0, 1000000]", "valid_range: [5, 1]")
+    )
+    msgs = [i.message for i in validate(mini_kg).errors()]
+    assert any("sideways" in m for m in msgs) and any("valid_range" in m for m in msgs)
+
+
+def test_validator_runs_sql_patterns_through_the_contract(mini_kg):
+    write_node(
+        mini_kg,
+        "core/sql-patterns/bad.md",
+        """---
+id: bad
+title: Bad
+type: sql-pattern
+last_verified: {TODAY}
+related: []
+queries_tables: [events]
+computes_metrics: [event_count]
+---
+
+## SQL
+
+```sql
+SELECT COUNT(*) FROM events e
+```
+""",
+    )
+    msgs = [i.message for i in validate(mini_kg).errors()]
+    assert any("Missing mandatory filter" in m for m in msgs)
+
+
+def test_join_key_on_is_rejected_with_explanation(mini_kg):
+    path = mini_kg / "core/tables/events.md"
+    path.write_text(
+        path.read_text().replace(
+            "known_literals:", "joins:\n  - table: events\n    on: e.a = e.a\nknown_literals:"
+        )
+    )
+    assert any("not `on`" in i.message for i in validate(mini_kg).errors())
+
+
+def test_stale_node_fails_only_the_freshness_check(mini_kg):
+    path = mini_kg / "core/metrics/event_count.md"
+    old = (dt.date.today() - dt.timedelta(days=400)).isoformat()
+    path.write_text(path.read_text().replace(TODAY, old))
+    report = validate(mini_kg)
+    assert report.ok() and report.ok(strict=True)  # a calendar date must not break CI
+    assert not report.ok(fail_stale=True)
+
+
+def test_duplicate_ids_are_errors(mini_kg):
+    write_node(
+        mini_kg,
+        "domains/x/metrics/event_count.md",
+        (mini_kg / "core/metrics/event_count.md").read_text(),
+    )
+    assert any("duplicate id" in i.message for i in validate(mini_kg).errors())
+
+
+def test_review_round_trip_new_node(mini_kg):
+    meta = {
+        "id": "event_rate",
+        "title": "Event rate",
+        "type": "metric",
+        "last_verified": TODAY,
+        "related": ["events"],
+        "table": "events",
+        "numerator": "SUM(CASE WHEN e.kind = 'a' THEN 1 ELSE 0 END)",
+        "denominator": "COUNT(*)",
+        "unit": "rate",
+        "direction": "higher_better",
+        "valid_range": [0, 1],
+        "date_column": "e.event_date",
+    }
+    body = "## Definition\n\nShare of kind a.\n\n## Caveats\n\n- None.\n"
+    draft = review.stage(meta, body, "core/metrics/event_rate.md", "new", "test", mini_kg)
+    assert draft.exists()
+    [d] = review.list_drafts(mini_kg)
+    assert review.check_draft(d, mini_kg) == []
+    assert "+id: event_rate" in review.diff("event_rate", mini_kg)
+    target = review.approve("event_rate", mini_kg)
+    assert target.exists() and not draft.exists()
+    assert "staging" not in target.read_text()
+    assert validate(mini_kg).ok(strict=True)
+
+
+def test_review_rejects_invalid_and_conflicting_drafts(mini_kg):
+    review.stage(
+        {"id": "events", "title": "x", "type": "table", "last_verified": TODAY, "related": []},
+        "x",
+        "core/tables/events.md",
+        "new",
+        "dup",
+        mini_kg,
+    )
+    [d] = review.list_drafts(mini_kg)
+    msgs = [p.message for p in review.check_draft(d, mini_kg)]
+    assert any("already exists" in m for m in msgs)
+    assert any("missing required field" in m for m in msgs)
+    with pytest.raises(ValueError, match="does not validate"):
+        review.approve("events", mini_kg)
+    rejected = review.reject("events", "duplicate", mini_kg)
+    assert "duplicate" in rejected.read_text() and review.list_drafts(mini_kg) == []
+
+
+def test_review_refuses_paths_outside_the_graph(mini_kg):
+    for target in ("../evil.md", "/tmp/evil.md", "core/../../evil.md"):
+        with pytest.raises(ValueError, match="inside the knowledge graph"):
+            review.stage({"id": "evil"}, "x", target, "new", "x", mini_kg)
+    assert not (mini_kg.parent / "evil.md").exists() and review.list_drafts(mini_kg) == []
+    hand_written = mini_kg / "_staged" / "metrics" / "evil.md"
+    hand_written.parent.mkdir(parents=True)
+    hand_written.write_text(
+        f"---\nid: evil\ntype: metric\nstaging:\n  change_type: new\n"
+        f"  target_node: ../evil.md\n  evidence: x\n  proposed: {TODAY}\n---\nx\n"
+    )
+    [d] = review.list_drafts(mini_kg)
+    assert any("inside the KG" in p.message for p in review.check_draft(d, mini_kg))
+    with pytest.raises(ValueError, match="does not validate"):
+        review.approve("evil", mini_kg)
+    with pytest.raises(ValueError):
+        review.stage({"id": "a"}, "x", "core/metrics/a.md", "rewrite", "x", mini_kg)
+
+
+def test_deprecating_a_finding_marks_it_superseded(mini_kg):
+    write_node(
+        mini_kg,
+        "log/findings/2026-01-01-f.md",
+        f"""---
+id: f
+title: F
+type: finding
+last_verified: {TODAY}
+related: []
+finding_type: trend
+date: 2026-01-01
+status: active
+metrics: [event_count]
+---
+
+## Summary
+
+x
+
+## Evidence
+
+y
+""",
+    )
+    meta, body = parse_markdown((mini_kg / "log/findings/2026-01-01-f.md").read_text())
+    review.stage(meta, body, "log/findings/2026-01-01-f.md", "deprecate", "replaced", mini_kg)
+    out = review.approve("f", mini_kg).read_text()
+    assert "status: superseded" in out
+
+
+def test_pending_index_lists_drafts(mini_kg):
+    review.stage(
+        {"id": "q", "title": "q", "type": "metric", "last_verified": TODAY, "related": []},
+        "x",
+        "core/metrics/q.md",
+        "new",
+        "evidence | with pipe",
+        mini_kg,
+    )
+    text = review.render_pending_index(mini_kg)
+    assert "`q`" in text and "evidence \\| with pipe" in text and "| no |" in text
+
+
+def test_index_is_generated_and_detects_staleness(mini_kg):
+    assert not index_is_current(mini_kg)
+    write_index(mini_kg)
+    assert index_is_current(mini_kg)
+    assert "`event_count`" in render_index(load_graph(mini_kg))
+
+
+def test_registry_is_a_view_of_the_nodes(graph):
+    reg = build_registry(graph)
+    fcr = reg.metric("fcr")
+    assert fcr.id == "fcr_rate" and fcr.unit == "rate" and fcr.in_valid_range(0.7)
+    assert not fcr.in_valid_range(70)
+    assert "c.is_test = FALSE" in reg.tables["contacts"].mandatory_filters
+    assert reg.segments["enterprise"].filter == "cu.plan_tier = 'enterprise'"
+    assert reg.dimensions["vendor"] == "a.vendor"
+    with pytest.raises(KeyError):
+        reg.metric("revenue")
+
+
+def test_review_blocks_duplicate_ids_wrong_paths_and_hidden_targets(mini_kg):
+    meta = {
+        "id": "event_count",
+        "title": "x",
+        "type": "metric",
+        "last_verified": TODAY,
+        "related": [],
+    }
+    review.stage(meta, "x", "domains/other/metrics/event_count.md", "new", "dup", mini_kg)
+    [d] = review.list_drafts(mini_kg)
+    assert any("already exists at" in p.message for p in review.check_draft(d, mini_kg))
+    review.reject("event_count", "dup", mini_kg)
+    review.stage(meta, "x", "domains/other/metrics/event_count.md", "update", "moved", mini_kg)
+    [d] = review.list_drafts(mini_kg)
+    msgs = [p.message for p in review.check_draft(d, mini_kg)]
+    assert any("lives at" in m for m in msgs) or any("does not exist" in m for m in msgs)
+    for hidden in ("_templates/metrics/x.md", "_staged/metrics/x.md", "core\\metrics\\x.md"):
+        with pytest.raises(ValueError):
+            review.stage({"id": "x"}, "x", hidden, "new", "x", mini_kg)
+
+
+def test_rejections_never_overwrite_each_other(mini_kg):
+    for note in ("first", "second"):
+        review.stage(
+            {"id": "q", "title": "q", "type": "metric", "last_verified": TODAY, "related": []},
+            "x",
+            "core/metrics/q.md",
+            "new",
+            note,
+            mini_kg,
+        )
+        review.reject("q", note, mini_kg)
+    rejected = sorted((mini_kg / "_staged" / "_rejected").glob("*.md"))
+    assert len(rejected) == 2
+
+
+@pytest.mark.parametrize(
+    ("edit", "message"),
+    [
+        (("direction: neutral", "direction: [neutral]"), "allowed"),
+        (("valid_range: [0, 1000000]", "valid_range: [low, high]"), "valid_range"),
+    ],
+)
+def test_validator_survives_odd_types(mini_kg, edit, message):
+    path = mini_kg / "core/metrics/event_count.md"
+    path.write_text(path.read_text().replace(*edit))
+    assert any(message in i.message for i in validate(mini_kg).errors())
+
+
+def test_two_nodes_for_one_warehouse_table_are_rejected(mini_kg):
+    src = (mini_kg / "core/tables/events.md").read_text()
+    dup = src.replace("id: events", "id: events_v2").replace(
+        "mandatory_filters:\n  - column: is_test\n    sql: e.is_test = FALSE\n", ""
+    )
+    write_node(mini_kg, "domains/x/tables/events_v2.md", dup)
+    msgs = [i.message for i in validate(mini_kg).errors()]
+    assert any("documented by several nodes" in m for m in msgs)
+
+
+def test_deprecated_nodes_are_skipped_by_resolver_and_builder(tmp_path):
+    """An approved `deprecate` sets `deprecated: true`; the resolver must stop matching the
+    node (and say so) and the builder must refuse it, rather than both ignoring the flag."""
+    import shutil
+
+    from spa.errors import ResolutionError
+    from spa.kg.resolve import resolve
+    from spa.sql.builder import build_metric_sql
+    from tests.conftest import FIXTURE_KG
+
+    root = tmp_path / "knowledge_graph"
+    shutil.copytree(FIXTURE_KG, root)
+    question = "FCR by region in August 2025"
+    before = resolve(question, load_graph(root))
+    assert before.dimensions == ["region"] and not before.needs_clarification
+
+    target = next(p for p in root.rglob("region.md") if "dimensions" in p.parts)
+    rel = target.relative_to(root).as_posix()
+    meta, body = parse_markdown(target.read_text())
+    review.stage(meta, body, rel, "deprecate", "column dropped upstream", root)
+    review.approve("region", root)
+
+    graph = load_graph(root)
+    assert graph.get("region").deprecated
+    after = resolve(question, graph)
+    assert "region" not in after.dimensions
+    assert any("`region` is deprecated" in c for c in after.needs_clarification)
+    with pytest.raises(ResolutionError, match="deprecated"):
+        build_metric_sql(graph, "fcr_rate", "2025-08-01", "2025-08-31", by=["region"])
+    build_metric_sql(graph, "fcr_rate", "2025-08-01", "2025-08-31", by=["channel"])
