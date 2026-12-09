@@ -135,7 +135,10 @@ defines an analyst subagent (one workstream each) and a specialist (statistics, 
 
 Tier 4 work is gated twice: the routing core requires a Modeling Brief that the user
 confirms, and every estimator in `spa.analytics.causal` refuses to run without a confirmed
-`ModelingBrief` object.
+`ModelingBrief` object. The resolver artifact lists **Methodology (Tier 4)** nodes;
+agents read `methodology/analytical/causal-dag.md` for confounders, mediators, and the
+append-only evidence log before locking the brief (`causal-analysis-workflow`,
+`causal-method-selector`, `significance-policy`).
 
 ### 8. Packaging and access
 

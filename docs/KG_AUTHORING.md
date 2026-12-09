@@ -49,6 +49,15 @@ resolution" will not be mistaken for "resolution".
 `status`. Mark a finding `superseded` rather than deleting it when a later analysis
 replaces it.
 
+## Tier 4 causal DAG (`causal-dag`)
+
+Use one living **`methodology/analytical/causal-dag.md`** node (copy the pattern from the
+shipped Acme file). Keep **known / supported / candidate** edge tables, mediator warnings,
+standard confounder sets, and an **Evidence Log** section with the `<!-- evidence-log-anchor -->`
+marker. Agents may **append** log rows only; structural edits go through review. Pair the
+node with `causal-analysis-workflow` and `causal-method-selector` analysis-pattern nodes and
+link them from `tiering` and `INDEX.md` after `spa kg index`.
+
 **Keep nodes short.** One concept per node, under 400 lines. Link related nodes instead of
 repeating them.
 

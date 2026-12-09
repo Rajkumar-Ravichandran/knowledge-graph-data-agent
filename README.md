@@ -1,5 +1,9 @@
 # Service performance data agent (template)
 
+**Agents unpacking the zip:** start with **[AGENT_QUICKSTART.md](AGENT_QUICKSTART.md)** (setup,
+mandatory resolver → query → judge flow, and example mock business questions). Humans can
+stay on this page or use [docs/ONBOARDING.md](docs/ONBOARDING.md).
+
 A template for building a **data agent that answers business questions from a warehouse
 without making numbers up**. A markdown knowledge graph defines what every metric, table and
 segment means. Deterministic code enforces those definitions on every query. An LLM agent
@@ -89,7 +93,7 @@ flowchart LR
 
 | Feature | Where it lives | Try it |
 |---|---|---|
-| Knowledge graph: 122 typed markdown nodes (metrics, tables, segments, dimensions, SQL patterns, lexicon, incidents, findings, methodology, domains) | `knowledge_graph/` | `spa kg show fcr_rate` |
+| Knowledge graph: 125 typed markdown nodes (metrics, tables, segments, dimensions, SQL patterns, lexicon, incidents, findings, methodology, domains) | `knowledge_graph/` | `spa kg show fcr_rate` |
 | Schema and validator | `knowledge_graph/SCHEMA.md`, `src/spa/kg/` | `spa kg validate --strict` |
 | Resolver gate with tiers 1 to 4 | `src/spa/kg/resolve.py` | `spa kg resolve "<question>"` |
 | Read-only SQL guard, query contract, cache, backends | `src/spa/sql/` | `spa sql "<sql>"` |
