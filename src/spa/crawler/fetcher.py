@@ -160,7 +160,20 @@ class GitHubClient:
         last = None
         for attempt in range(self.retries):
             self.calls += 1
-            resp = self.session.get(url, headers=self.headers, timeout=30)
+            try:
+                resp = self.session.get(url, headers=self.headers, timeout=30)
+            except Exception as e:
+                request_error = type(e).__module__.split(".", 1)[0] == "requests"
+                if (
+                    not isinstance(e, (ConnectionError, TimeoutError, OSError))
+                    and not request_error
+                ):
+                    raise
+                last = f"network error ({type(e).__name__})"
+                if attempt + 1 == self.retries:
+                    break
+                self.sleep(2**attempt)
+                continue
             if resp.status_code == 200:
                 return resp.content if raw else resp.json()
             if resp.status_code in (403, 429) and "rate limit" in resp.text.lower():

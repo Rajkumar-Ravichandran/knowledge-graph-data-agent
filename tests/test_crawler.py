@@ -222,6 +222,34 @@ def test_github_client_retries_5xx_and_reports_rate_limit():
         GitHubClient(session=FakeSession({}), token="").default_branch("acme", "private")
 
 
+def test_github_client_retries_transient_connection_failures():
+    class FlakySession(FakeSession):
+        def __init__(self):
+            super().__init__({"/repos/acme/x": FakeResponse(200, {"default_branch": "main"})})
+            self.fail_once = True
+
+        def get(self, url, headers=None, timeout=None):
+            if self.fail_once:
+                self.fail_once = False
+                raise ConnectionError("temporary connection reset")
+            return super().get(url, headers=headers, timeout=timeout)
+
+    client = GitHubClient(session=FlakySession(), token="", sleep=lambda _: None)
+    assert client.default_branch("acme", "x") == "main"
+    assert client.calls == 2
+
+
+def test_github_client_reports_exhausted_connection_failures():
+    class OfflineSession(FakeSession):
+        def get(self, url, headers=None, timeout=None):
+            raise TimeoutError("network unavailable")
+
+    client = GitHubClient(session=OfflineSession({}), retries=2, token="", sleep=lambda _: None)
+    with pytest.raises(FetchError, match=r"network error \(TimeoutError\)"):
+        client.default_branch("acme", "x")
+    assert client.calls == 2
+
+
 def test_truncated_tree_is_an_error():
     routes = {"/git/trees/": FakeResponse(200, {"truncated": True, "tree": []})}
     with pytest.raises(FetchError, match="truncated"):
