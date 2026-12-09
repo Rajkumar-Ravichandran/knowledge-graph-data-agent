@@ -15,8 +15,10 @@ from spa.kg.resolve import _dates, _periods, resolve
         ("in Sept 2025", ("2025-09-01", "2025-09-30")),
         ("in Sept. 2025", ("2025-09-01", "2025-09-30")),
         ("in 2025-13-01", (None, None)),  # a bad date is not the whole year 2025
+        ("in 2025-13", (None, None)),
         ("in Q4 2025", ("2025-10-01", "2025-12-31")),
         ("in Q1 2024", ("2024-01-01", "2024-03-31")),
+        ("in Q5 2025", (None, None)),
         ("for February 2024", ("2024-02-01", "2024-02-29")),
         ("in Dec 2025", ("2025-12-01", "2025-12-31")),
         ("during 2025", ("2025-01-01", "2025-12-31")),
@@ -243,10 +245,18 @@ def test_two_values_of_one_dimension_become_a_breakdown(graph):
     assert one.filters == {"channel": "chat"} and not one.breakdown_values
 
 
-def test_invalid_iso_date_asks_instead_of_using_the_year(graph):
-    r = resolve("FCR in 2025-13-01", graph)
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("FCR in 2025-13-01", "not a valid date"),
+        ("FCR in 2025-13", "not a valid month"),
+        ("FCR in Q5 2025", "not a valid quarter"),
+    ],
+)
+def test_invalid_period_asks_instead_of_using_the_year(graph, question, expected):
+    r = resolve(question, graph)
     assert r.start is None
-    assert any("not a valid date" in c for c in r.needs_clarification)
+    assert any(expected in c for c in r.needs_clarification)
 
 
 @pytest.mark.parametrize(

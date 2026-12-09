@@ -73,7 +73,8 @@ _GRAIN = [
 ]
 _ISO = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
 _ISO_MONTH = re.compile(r"\b(20\d{2})-(0[1-9]|1[0-2])\b(?!-\d)")
-_QUARTER = re.compile(r"\bq([1-4])\s*(\d{4})\b", re.I)
+_INVALID_ISO_MONTH = re.compile(r"\b(20\d{2})-(\d{2})\b(?!-\d)")
+_QUARTER = re.compile(r"\bq(\d+)\s*(\d{4})\b", re.I)
 _MONTH_YEAR = re.compile(
     r"\b(" + "|".join(sorted(_MONTHS, key=len, reverse=True)) + r")\.?\s+(\d{4})\b", re.I
 )
@@ -229,6 +230,9 @@ def _windows(
             found.append((pos, d.isoformat(), d.isoformat()))
     for m in _QUARTER.finditer(text):
         q, y = int(m.group(1)), int(m.group(2))
+        if not 1 <= q <= 4:
+            problems.append(f"Q{q} {y} is not a valid quarter.")
+            continue
         found.append(
             (m.start(), dt.date(y, 3 * q - 2, 1).isoformat(), _month_end(y, 3 * q).isoformat())
         )
@@ -238,6 +242,9 @@ def _windows(
     for m in _ISO_MONTH.finditer(text):
         y, mon = int(m.group(1)), int(m.group(2))
         found.append((m.start(), dt.date(y, mon, 1).isoformat(), _month_end(y, mon).isoformat()))
+    for m in _INVALID_ISO_MONTH.finditer(text):
+        if not 1 <= int(m.group(2)) <= 12:
+            problems.append(f"{m.group(1)}-{m.group(2)} is not a valid month.")
     for m in re.finditer(r"\byesterday\b", text, re.I):
         day = reference - dt.timedelta(days=1)
         found.append((m.start(), day.isoformat(), day.isoformat()))
