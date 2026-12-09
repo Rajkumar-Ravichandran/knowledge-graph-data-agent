@@ -8,6 +8,7 @@ two so the table node can be updated through the review flow.
 from __future__ import annotations
 
 import json
+import math
 import re
 import time
 from pathlib import Path
@@ -24,6 +25,8 @@ class SchemaCache:
     def __init__(
         self, backend: Backend | None = None, root: Path | None = None, ttl_s: float = 24 * 3600
     ):
+        if not math.isfinite(ttl_s) or ttl_s < 0:
+            raise ValueError("ttl_s must be finite and non-negative")
         self.backend = backend or get_backend()
         self.root = Path(root or cache_dir() / "schemas")
         self.ttl_s = ttl_s

@@ -105,6 +105,12 @@ def test_schema_cache_and_drift(graph, tmp_path):
         cache.columns("contacts; DROP TABLE x")
 
 
+@pytest.mark.parametrize("ttl_s", [-1, float("nan"), float("inf"), float("-inf")])
+def test_schema_cache_rejects_invalid_ttl(ttl_s):
+    with pytest.raises(ValueError, match="ttl_s must be finite and non-negative"):
+        SchemaCache(ttl_s=ttl_s)
+
+
 def test_retry_retries_transient_errors_only():
     calls = {"n": 0}
 
