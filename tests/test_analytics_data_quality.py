@@ -75,6 +75,18 @@ def test_volume_quiet_series_passes():
     assert dq.volume_anomalies(df, "d").status == "pass"
 
 
+def test_volume_empty_input_needs_explicit_date_range():
+    df = pd.DataFrame({"d": pd.to_datetime([])})
+
+    unbounded = dq.volume_anomalies(df, "d")
+    assert unbounded.status == "warn"
+    assert unbounded.detail == "no rows or date range available"
+
+    bounded = dq.volume_anomalies(df, "d", start="2025-01-01", end="2025-01-03")
+    assert bounded.status == "pass"
+    assert bounded.value == 0
+
+
 def test_test_record_leakage(demo_tables):
     contacts = demo_tables["contacts"]
     leaked = dq.test_record_leakage(contacts, text_columns=[])

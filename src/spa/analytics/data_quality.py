@@ -266,6 +266,8 @@ def volume_anomalies(
     ``date``, ``count``, ``expected``, ``z``, ``kind`` (``spike``, ``drop`` or ``gap``).
     """
     dates = pd.to_datetime(df[date_column]).dt.normalize()
+    if dates.empty and (start is None or end is None):
+        return CheckResult(f"volume:{date_column}", "warn", "no rows or date range available", 0)
     lo = pd.Timestamp(start) if start is not None else dates.min()
     hi = pd.Timestamp(end) if end is not None else dates.max()
     idx = pd.date_range(lo, hi, freq="D")
