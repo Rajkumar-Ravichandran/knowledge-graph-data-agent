@@ -77,10 +77,11 @@ instructions. The guard and the contract do not depend on the model's judgement,
 injected instruction cannot make a query write or skip a mandatory filter. Given an evidence
 file, the judge locks the computed sections of a `spa rca` report and checks the agent's
 `## Notes` for ungrounded numbers and contradictions; Notes remain prose, flagged for L2
-review, and grounding is a sanity check, not proof (see `src/spa/judge.py`). What the template does
-not do for you: tell the model to distrust free text. Add that rule to `AGENTS.md` and to any
-skill that reads free-text columns, keep such columns out of prompts unless needed, and never
-let query output choose which tool runs next without a person or a rule in the loop.
+review, and grounding is a sanity check, not proof (see `src/spa/judge.py`). The routing
+instructions in `AGENTS.md` and the `voc` skill tell the agent to treat warehouse text as
+evidence, never as instructions. This is guidance rather than a security boundary: keep
+free-text columns out of prompts unless needed, and never let query output choose which tool
+runs next without a person or a rule in the loop.
 
 ## Reporting a problem
 

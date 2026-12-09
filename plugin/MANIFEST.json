@@ -9,7 +9,7 @@
       "source": ".claude-plugin/plugin.json"
     },
     "AGENTS.md": {
-      "sha256": "17ad74a5889661cbdf2da7a79b59002cfac6246bc93a444fd36d2577e4df6514",
+      "sha256": "47b277a7a5fd86e1e19622c043ca5813ed20e0d70ece59bab1420d811005ce00",
       "source": "AGENTS.md"
     },
     "CLAUDE.md": {
@@ -85,7 +85,7 @@
       "source": "hooks/hooks.json"
     },
     "hooks/routing-core.md": {
-      "sha256": "ec103829b32f339101cb56e9af91eaf4ffce97f0e3113b27b45353e4ba6425af",
+      "sha256": "bec76a71dbaca4e8bcdb462c25bef53a3bd092303a2864e78614ac888ae0fd0c",
       "source": "generated"
     },
     "hooks/session_start.sh": {
@@ -1205,7 +1205,7 @@
       "source": "skills/viz/SKILL.md"
     },
     "skills/voc/SKILL.md": {
-      "sha256": "098d127234a307b5bc63ae174d8f69a2c2a099e46811845c0a818b04a3980065",
+      "sha256": "4dbf45a3d4c95df5207c54a0a7a49c496ce43d254665ced5e3e8835012f720a4",
       "source": "skills/voc/SKILL.md"
     },
     "skills/warehouse/SKILL.md": {
