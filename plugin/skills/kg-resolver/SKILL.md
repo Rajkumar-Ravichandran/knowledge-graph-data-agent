@@ -52,7 +52,10 @@ description: Internal gate, not a user-facing skill. Run it as the first step of
    - `## Segment filters`: the `filter` of each segment, with the table it applies to;
    - `## Quirks`: table and metric caveats that matter here (lowercase literals, survey
      metrics dated by response date, low survey coverage).
-6. **Announce** the tier and plan in one line, then hand off to the next skill.
+6. **Tier 4:** if the artifact lists **Methodology (Tier 4)**, read those nodes before the
+   Modeling Brief (`causal-dag` first). Hand off to `stats` or `causal` after the brief is
+   confirmed.
+7. **Announce** the tier and plan in one line, then hand off to the next skill.
 
 ## Example (completed artifact)
 

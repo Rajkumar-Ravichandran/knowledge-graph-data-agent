@@ -9,7 +9,7 @@
       "source": ".claude-plugin/plugin.json"
     },
     "AGENTS.md": {
-      "sha256": "02c8b6fa105879570a0a95c87305ef05d4f14dee23bbd637045fdf0099a5efd9",
+      "sha256": "17ad74a5889661cbdf2da7a79b59002cfac6246bc93a444fd36d2577e4df6514",
       "source": "AGENTS.md"
     },
     "CLAUDE.md": {
@@ -69,7 +69,7 @@
       "source": "eval/golden.yaml"
     },
     "eval/resolver_golden.yaml": {
-      "sha256": "4dc5ff17868a2ab5aa81cdc87aa0005e31f0b3e9caeba62a275abe146e7fca6d",
+      "sha256": "360ec2aff38d120c7fa26a587357cffee14ebc6834c23154afc3673f0f9cb5c9",
       "source": "eval/resolver_golden.yaml"
     },
     "eval/run_eval.py": {
@@ -85,7 +85,7 @@
       "source": "hooks/hooks.json"
     },
     "hooks/routing-core.md": {
-      "sha256": "050c6288919884cd922dd349e6665c3883faf36ba040bbdded387bc177ae8a7c",
+      "sha256": "ec103829b32f339101cb56e9af91eaf4ffce97f0e3113b27b45353e4ba6425af",
       "source": "generated"
     },
     "hooks/session_start.sh": {
@@ -93,11 +93,11 @@
       "source": "hooks/session_start.sh"
     },
     "knowledge_graph/INDEX.md": {
-      "sha256": "240ac4c53ba38b820e11955eb1fd6d278d2f8187642b4a3a0f7c1d7ed7b0ca0c",
+      "sha256": "f01b54a93724133dda9a67864367019aff8d84031e348bfc28a291b6eb096d93",
       "source": "knowledge_graph/INDEX.md"
     },
     "knowledge_graph/README.md": {
-      "sha256": "ec6459ea4ec215e5c299065a5fd5a18672b6f21419af91572546473c0ef359dd",
+      "sha256": "e527560cde467b642b0ef6714c4e4838f5a3ce57d7e1818a98368a4dad29f293",
       "source": "knowledge_graph/README.md"
     },
     "knowledge_graph/SCHEMA.md": {
@@ -740,6 +740,14 @@
       "sha256": "26db1de1adf635d8a987e21b8089359c089beff7033e675e571883a5a7654066",
       "source": "knowledge_graph/methodology/analysis-patterns/_template.md"
     },
+    "knowledge_graph/methodology/analysis-patterns/causal-analysis-workflow.md": {
+      "sha256": "7601503b688ea0895f45ad122944f223e8b6aa3fff620b89b60a31a08529beee",
+      "source": "knowledge_graph/methodology/analysis-patterns/causal-analysis-workflow.md"
+    },
+    "knowledge_graph/methodology/analysis-patterns/causal-method-selector.md": {
+      "sha256": "d7de8695febf1f39059e74bcc933afbeb4d2b394a2c9c919c02718e28341a934",
+      "source": "knowledge_graph/methodology/analysis-patterns/causal-method-selector.md"
+    },
     "knowledge_graph/methodology/analysis-patterns/monthly-business-review.md": {
       "sha256": "7514c8a16045d16f976a92b8d78e252c432e3676504c191667e2b18e4398c444",
       "source": "knowledge_graph/methodology/analysis-patterns/monthly-business-review.md"
@@ -767,6 +775,10 @@
     "knowledge_graph/methodology/analytical/_template.md": {
       "sha256": "3220004dc035af6dbfe18f1d5aa2c229d3c0bd54c01758b4fde252d0497e1ccf",
       "source": "knowledge_graph/methodology/analytical/_template.md"
+    },
+    "knowledge_graph/methodology/analytical/causal-dag.md": {
+      "sha256": "db6e6043b8594464c88916f53b79a537965790a3dc037c8d0003e5c1a52fcc52",
+      "source": "knowledge_graph/methodology/analytical/causal-dag.md"
     },
     "knowledge_graph/methodology/analytical/data-freshness-policy.md": {
       "sha256": "f2bb5e3b0ad68ac5649c2bc553c34441628930644bcceb2e647ac059ac60e63e",
@@ -801,7 +813,7 @@
       "source": "knowledge_graph/methodology/analytical/simpsons-paradox-guard.md"
     },
     "knowledge_graph/methodology/analytical/tiering.md": {
-      "sha256": "33e1080ea1a8ecb0982a8948171ec1eaa0bff7ae1eb1d28eab4986f73e7fbc9f",
+      "sha256": "aaa44e06848986714f6cd8dcdb7954d22c0705eb2d001161e2f952d565bac3c6",
       "source": "knowledge_graph/methodology/analytical/tiering.md"
     },
     "knowledge_graph/reference/_template.md": {
@@ -953,7 +965,7 @@
       "source": "src/spa/kg/loader.py"
     },
     "lib/spa/kg/resolve.py": {
-      "sha256": "e10ba56ffff5157b9a301d256e175c096c3fcab18dfdd3b168d540073a1e87a0",
+      "sha256": "334c5caac9a6b6abab3b7081db5b5ddf9c17faa65d4086d8c80155b3c1b72250",
       "source": "src/spa/kg/resolve.py"
     },
     "lib/spa/kg/review.py": {
@@ -1117,11 +1129,11 @@
       "source": "skills/business-review/SKILL.md"
     },
     "skills/causal/SKILL.md": {
-      "sha256": "1ea0d501be4dc0bb9877a2309ba9b509163842fc0816e5c6eb451f5f7f16fa34",
+      "sha256": "6d7b8d93742fc21b761d7bcb4617f34d2b706a74a5af9aba17eda96d63f63b95",
       "source": "skills/causal/SKILL.md"
     },
     "skills/contribute/SKILL.md": {
-      "sha256": "3f9f55224a24c4b12b5508f1f4da31a943a62066ca4493a7471a0cf215de49b2",
+      "sha256": "7c2d88907032c412ad3bc796631a5871b2ac68a75916e95a66d6f8482dd57d51",
       "source": "skills/contribute/SKILL.md"
     },
     "skills/daily-brief/SKILL.md": {
@@ -1145,7 +1157,7 @@
       "source": "skills/judge/SKILL.md"
     },
     "skills/kg-resolver/SKILL.md": {
-      "sha256": "cb7861f9661c8dd456063231e91807a128bf83be32e23875c3eff36fbcad4987",
+      "sha256": "4a351c12abdab88a8197b1c59b1bc83699ef5cd0be5d9f85096ceb1a396537e7",
       "source": "skills/kg-resolver/SKILL.md"
     },
     "skills/metrics/SKILL.md": {
@@ -1185,7 +1197,7 @@
       "source": "skills/sql/SKILL.md"
     },
     "skills/stats/SKILL.md": {
-      "sha256": "2a1eb96f6e796c71bd52cdec0cf5c6e586d9e24dd834bf3621dd4b1b7484599f",
+      "sha256": "b3468979e848b110fed72c34a78f00d30598dd7093f98cf3b76c38360c5eb44d",
       "source": "skills/stats/SKILL.md"
     },
     "skills/viz/SKILL.md": {

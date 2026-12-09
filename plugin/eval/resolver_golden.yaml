@@ -199,6 +199,22 @@ questions:
       start: "2025-11-01"
       end: "2025-11-30"
 
+  - id: tier4_significant_fcr
+    question: Is the FCR change in August 2025 statistically significant?
+    expect:
+      tier: 4
+      metrics: [fcr_rate]
+      start: "2025-08-01"
+      end: "2025-08-31"
+
+  - id: tier4_causal_staffing
+    question: What was the causal effect of the partner_b chat staffing change on FCR in August 2025?
+    expect:
+      tier: 4
+      metrics: [fcr_rate]
+      start: "2025-08-01"
+      end: "2025-08-31"
+
 rca:
   - id: rca_vendor_fcr_drop
     metric: fcr_rate

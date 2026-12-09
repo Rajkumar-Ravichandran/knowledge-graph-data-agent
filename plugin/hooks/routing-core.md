@@ -66,6 +66,11 @@ unit of analysis, the comparison or treatment, the method and why, assumptions a
 will be checked, and what result would change the conclusion. Show it to the user and wait
 for confirmation. No confirmation, no model.
 
+**Causal DAG (Tier 4).** Read `methodology/analytical/causal-dag.md` when the resolver lists
+it under **Methodology (Tier 4)**. Use it for confounder sets and mediator warnings; follow
+`causal-analysis-workflow` and `causal-method-selector`. Append estimation results only to the
+DAG **Evidence Log** (via staged contribution); do not restructure edges without review.
+
 When unsure between two tiers, pick the higher one.
 
 ## Skills

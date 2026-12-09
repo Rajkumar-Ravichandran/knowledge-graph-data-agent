@@ -32,8 +32,8 @@ starting with `_` and README files are not nodes).
 | Business context | `context/business-context/` | 6 | How the organisation works and why the data looks as it does |
 | Vendors | `context/vendors/` | 3 | The in-house team and the two outsourcing partners |
 | Domains | `domains/*/` | 14 | Team- or program-specific knowledge, each with a README routing doc |
-| Analytical policies | `methodology/analytical/` | 9 | Rules every analysis follows |
-| Analysis patterns | `methodology/analysis-patterns/` | 6 | Step-by-step playbooks for recurring analyses |
+| Analytical policies | `methodology/analytical/` | 10 | Rules every analysis follows |
+| Analysis patterns | `methodology/analysis-patterns/` | 8 | Step-by-step playbooks for recurring analyses |
 | Findings | `log/findings/` | 5 | What past analyses concluded, attached to future questions |
 | Data incidents | `log/data-incidents/` | 2 | Known data problems with dates and workarounds |
 | Reference | `reference/` | 3 | Contact driver taxonomy and friction points |

@@ -3,7 +3,13 @@ id: tiering
 title: Request tiers and what each one requires
 type: analytical
 last_verified: 2026-11-24
-related: [significance-before-narrative, output-format-spec, rca-rate-mix, program-impact-evaluation]
+related:
+  - significance-before-narrative
+  - output-format-spec
+  - rca-rate-mix
+  - program-impact-evaluation
+  - causal-dag
+  - causal-analysis-workflow
 ---
 
 ## Rule

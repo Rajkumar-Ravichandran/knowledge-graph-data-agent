@@ -14,6 +14,7 @@ only knowledge graph write the agent makes on its own.
 - An analysis hits an undocumented quirk (unexpected literal, gap in the data, a join that
   fans out).
 - A finding is worth keeping for future questions.
+- A Tier 4 run produced a new **Evidence Log** row for `causal-dag` (append-only section).
 
 ## Steps
 
@@ -52,6 +53,13 @@ only knowledge graph write the agent makes on its own.
 - Put evidence in the `staging.evidence` line and the body (the query, the dates, the
   observed values).
 - Link related nodes in `related:` so the resolver can find the new node.
+
+## Causal DAG evidence log
+
+For `methodology/analytical/causal-dag.md` only: you may stage a draft that **appends** rows
+below the Evidence Log anchor (`<!-- evidence-log-anchor -->`). Never delete or rewrite prior
+log rows. Promoting an edge from `candidate` to `supported` is a **structural** change — stage
+a full node update, not a log-only edit.
 
 ## Don't
 
