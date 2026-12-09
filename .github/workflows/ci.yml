@@ -25,7 +25,7 @@ jobs:
       - name: Point SPA_HOME outside the checkout
         run: echo "SPA_HOME=$RUNNER_TEMP/spa" >> "$GITHUB_ENV"
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
