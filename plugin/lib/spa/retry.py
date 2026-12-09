@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import functools
+import math
 import random
 import time
 from collections.abc import Callable
@@ -26,8 +27,15 @@ def with_retry(
     """Decorator. Retries only `retry_on` exceptions, with full-jitter exponential backoff."""
     if not isinstance(attempts, int) or isinstance(attempts, bool) or attempts < 1:
         raise ValueError("attempts must be a positive integer")
-    if base_delay_s < 0 or max_delay_s < 0:
-        raise ValueError("retry delays must be non-negative")
+    delays = (base_delay_s, max_delay_s)
+    if any(
+        not isinstance(delay, (int, float))
+        or isinstance(delay, bool)
+        or not math.isfinite(delay)
+        or delay < 0
+        for delay in delays
+    ):
+        raise ValueError("retry delays must be finite and non-negative numbers")
     if not isinstance(retry_on, tuple) or not all(
         isinstance(exc, type) and issubclass(exc, BaseException) for exc in retry_on
     ):

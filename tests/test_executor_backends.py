@@ -140,9 +140,20 @@ def test_retry_rejects_invalid_attempt_count(attempts):
         with_retry(attempts=attempts)
 
 
-@pytest.mark.parametrize("delays", [(-0.1, 1), (0.1, -1)])
-def test_retry_rejects_negative_delays(delays):
-    with pytest.raises(ValueError, match="retry delays must be non-negative"):
+@pytest.mark.parametrize(
+    "delays",
+    [
+        (-0.1, 1),
+        (0.1, -1),
+        (float("nan"), 1),
+        (0.1, float("inf")),
+        (0.1, float("-inf")),
+        ("0.1", 1),
+        (True, 1),
+    ],
+)
+def test_retry_rejects_invalid_delays(delays):
+    with pytest.raises(ValueError, match="retry delays must be finite and non-negative numbers"):
         with_retry(base_delay_s=delays[0], max_delay_s=delays[1])
 
 
