@@ -24,6 +24,14 @@ def with_retry(
     sleep: Callable[[float], None] = time.sleep,
 ) -> Callable[[Callable[..., T]], Callable[..., T]]:
     """Decorator. Retries only `retry_on` exceptions, with full-jitter exponential backoff."""
+    if not isinstance(attempts, int) or isinstance(attempts, bool) or attempts < 1:
+        raise ValueError("attempts must be a positive integer")
+    if base_delay_s < 0 or max_delay_s < 0:
+        raise ValueError("retry delays must be non-negative")
+    if not isinstance(retry_on, tuple) or not all(
+        isinstance(exc, type) and issubclass(exc, BaseException) for exc in retry_on
+    ):
+        raise TypeError("retry_on must be a tuple of exception classes")
 
     def decorate(fn: Callable[..., T]) -> Callable[..., T]:
         @functools.wraps(fn)

@@ -128,6 +128,18 @@ def test_retry_retries_transient_errors_only():
     assert calls["n"] == 1
 
 
+@pytest.mark.parametrize("attempts", [0, -1, True])
+def test_retry_rejects_invalid_attempt_count(attempts):
+    with pytest.raises(ValueError, match="attempts must be a positive integer"):
+        with_retry(attempts=attempts)
+
+
+@pytest.mark.parametrize("delays", [(-0.1, 1), (0.1, -1)])
+def test_retry_rejects_negative_delays(delays):
+    with pytest.raises(ValueError, match="retry delays must be non-negative"):
+        with_retry(base_delay_s=delays[0], max_delay_s=delays[1])
+
+
 def test_tracing_writes_spans_only_when_enabled(graph, spa_env, monkeypatch, tmp_path):
     traces = spa_env / "traces"
     before = sum(1 for p in traces.glob("*.jsonl") for _ in p.open()) if traces.exists() else 0
