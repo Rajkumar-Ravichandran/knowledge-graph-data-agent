@@ -45,6 +45,7 @@ On a laptop this takes about a minute. Then ask it something:
 
 ```bash
 .venv/bin/spa kg resolve "Why did first-contact resolution drop between 2025-08-04 and 2025-08-17?"
+.venv/bin/spa kg resolve "What was FCR week to date?"
 .venv/bin/spa metric fcr_rate --start 2025-08-04 --end 2025-08-17 --by vendor
 .venv/bin/spa rca fcr_rate --baseline 2025-07-21:2025-08-03 --current 2025-08-04:2025-08-17 \
     --out ~/.spa/output/fcr.md
@@ -54,6 +55,10 @@ On a laptop this takes about a minute. Then ask it something:
 The last two commands find that `vendor x channel = partner_b | chat` explains 85% of the
 drop, and the judge returns `L1 verdict: PASS`. New to the project? Start with
 [docs/ONBOARDING.md](docs/ONBOARDING.md).
+
+The resolver accepts relative periods against the current date: `yesterday`, `last month`
+(the previous calendar month), and `week to date` (Sunday through today). It writes the resolved
+ISO date window into the artifact so downstream analysis uses explicit dates.
 
 ## What happens when it answers a question
 

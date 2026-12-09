@@ -202,10 +202,13 @@ def _month_end(y: int, mon: int) -> dt.date:
     return dt.date(y + (mon == 12), mon % 12 + 1, 1) - dt.timedelta(days=1)
 
 
-def _windows(text: str) -> tuple[list[tuple[int, str, str]], list[str]]:
+def _windows(
+    text: str, as_of: dt.date | None = None
+) -> tuple[list[tuple[int, str, str]], list[str]]:
     """Every period named in the text, in order: (position, start, end); plus problems."""
     found: list[tuple[int, str, str]] = []
     problems: list[str] = []
+    reference = as_of or dt.date.today()
     isos = []
     for m in _ISO.finditer(text):
         try:
@@ -235,6 +238,16 @@ def _windows(text: str) -> tuple[list[tuple[int, str, str]], list[str]]:
     for m in _ISO_MONTH.finditer(text):
         y, mon = int(m.group(1)), int(m.group(2))
         found.append((m.start(), dt.date(y, mon, 1).isoformat(), _month_end(y, mon).isoformat()))
+    for m in re.finditer(r"\byesterday\b", text, re.I):
+        day = reference - dt.timedelta(days=1)
+        found.append((m.start(), day.isoformat(), day.isoformat()))
+    for m in re.finditer(r"\blast\s+month\b", text, re.I):
+        end = reference.replace(day=1) - dt.timedelta(days=1)
+        start = end.replace(day=1)
+        found.append((m.start(), start.isoformat(), end.isoformat()))
+    for m in re.finditer(r"\bweek[\s-]+to[\s-]+date\b", text, re.I):
+        start = periods.week_start(reference)
+        found.append((m.start(), start.isoformat(), reference.isoformat()))
     if not found and not problems:  # "in 2025-13-01" is a bad date, not the whole of 2025
         for m in _YEAR.finditer(text):
             y = int(m.group(1))
@@ -244,6 +257,7 @@ def _windows(text: str) -> tuple[list[tuple[int, str, str]], list[str]]:
 
 def _periods(
     text: str,
+    as_of: dt.date | None = None,
 ) -> tuple[tuple[str | None, str | None], tuple[str | None, str | None], list[str]]:
     """Primary window, comparison window and problems. Two periods joined by "vs" are a
     comparison; otherwise several periods ("from March 2025 to May 2025") form one range."""
@@ -253,25 +267,25 @@ def _periods(
 
     cmp = _COMPARE.search(text)
     if cmp:
-        left, lp = _windows(text[: cmp.start()])
-        right, rp = _windows(text[cmp.end() :])
+        left, lp = _windows(text[: cmp.start()], as_of)
+        right, rp = _windows(text[cmp.end() :], as_of)
         if left and right:
             return span(left), span(right), lp + rp
-    found, problems = _windows(text)
+    found, problems = _windows(text, as_of)
     if not found:
         return (None, None), (None, None), problems
     return span(found), (None, None), problems
 
 
-def _dates(text: str) -> tuple[str | None, str | None]:
-    return _periods(text)[0]
+def _dates(text: str, as_of: dt.date | None = None) -> tuple[str | None, str | None]:
+    return _periods(text, as_of)[0]
 
 
 def _active(graph: Graph, node_type: str) -> list[Node]:
     return [n for n in graph.of_type(node_type) if not n.deprecated]
 
 
-def resolve(question: str, graph: Graph) -> Resolution:
+def resolve(question: str, graph: Graph, as_of: dt.date | None = None) -> Resolution:
     text = question.lower()
     found: dict[str, list[tuple[int, str]]] = {"metric": [], "segment": [], "dimension": []}
     unavailable: list[str] = []
@@ -341,7 +355,7 @@ def resolve(question: str, graph: Graph) -> Resolution:
     metrics, segments, dims = (
         [i for _, i in sorted(found[k])] for k in ("metric", "segment", "dimension")
     )
-    (start, end), (cmp_start, cmp_end), date_problems = _periods(question)
+    (start, end), (cmp_start, cmp_end), date_problems = _periods(question, as_of)
     clarify += date_problems
     grain = next((g for pattern, g in _GRAIN if pattern.search(question)), None)
 

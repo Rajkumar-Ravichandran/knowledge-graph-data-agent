@@ -17,6 +17,7 @@ All notable changes to this project are recorded here. The format follows
 - `.claude/settings.json` so Claude Code loads repo hooks without the plugin bundle.
 - `docs/MAINTAINER_SCOPE.md` for optional planned-work references in parity checks.
 - Weekly scheduled KG freshness validation with a manual GitHub Actions trigger.
+- Resolver support for `yesterday`, `last month`, and Sunday-based `week to date` periods.
 
 ### Changed
 

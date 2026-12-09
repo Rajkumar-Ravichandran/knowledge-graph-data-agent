@@ -1,3 +1,5 @@
+import datetime as dt
+
 import pytest
 
 from spa.kg.resolve import _dates, resolve
@@ -23,6 +25,19 @@ from spa.kg.resolve import _dates, resolve
 )
 def test_date_parsing(text, window):
     assert _dates(text) == window
+
+
+@pytest.mark.parametrize(
+    ("text", "window"),
+    [
+        ("yesterday", ("2025-12-31", "2025-12-31")),
+        ("last month", ("2025-12-01", "2025-12-31")),
+        ("week to date", ("2025-12-28", "2026-01-01")),
+        ("week-to-date", ("2025-12-28", "2026-01-01")),
+    ],
+)
+def test_relative_periods_resolve_against_reference_date(text, window):
+    assert _dates(text, as_of=dt.date(2026, 1, 1)) == window
 
 
 def test_definition_question_is_tier_1(graph):
@@ -116,6 +131,20 @@ def test_ranges_comparisons_and_invalid_dates(graph):
     assert r.tier == 3 and "Compared with" in r.to_markdown()
     r = resolve("FCR on 2025-02-30", graph)
     assert any("not a valid date" in q for q in r.needs_clarification)
+
+
+def test_relative_periods_resolve_and_compare_with_injected_reference_date(graph):
+    as_of = dt.date(2026, 1, 1)
+    r = resolve("FCR week to date vs last month", graph, as_of=as_of)
+
+    assert (r.start, r.end, r.compare_start, r.compare_end) == (
+        "2025-12-28",
+        "2026-01-01",
+        "2025-12-01",
+        "2025-12-31",
+    )
+    assert r.tier == 3
+    assert not any("Which period?" in item for item in r.needs_clarification)
 
 
 def test_tier4_lists_causal_methodology_nodes(graph):

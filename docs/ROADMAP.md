@@ -23,8 +23,6 @@ plugin bundle, all running offline on a synthetic DuckDB warehouse.
 - Validate SQL patterns in the configured backend's dialect, not only DuckDB's.
 
 **Resolver**
-- Relative periods ("last month", "yesterday", "week to date") resolved against a reference
-  date. Today they produce the clarifying question "Which period? No date range was given."
 - Year-over-year comparisons ("2025 vs 2024") filled into the comparison window.
 
 **Quality gates**
