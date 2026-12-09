@@ -11,7 +11,9 @@ graph with a validator, a deterministic resolver gate, a read-only SQL guard and
 contract, a metric SQL builder, rate/mix root cause analysis, statistics and causal
 estimators behind a Modeling Brief, a deterministic L1 judge, a staged curation flow, voice of
 customer search, a repository crawler, an MCP server, evals, a leak scanner and a Claude Code
-plugin bundle, all running offline on a synthetic DuckDB warehouse.
+plugin bundle, all running offline on a synthetic DuckDB warehouse. CI runs the baseline
+`spa eval-agent` suites and checks generated plugin parity; warehouse free text is documented
+as untrusted input throughout the agent guidance.
 
 ## Next
 
@@ -32,13 +34,10 @@ plugin bundle, all running offline on a synthetic DuckDB warehouse.
   with the same locked computed sections.
 
 **Evals**
-- `spa eval-agent` in CI next to the gold eval (today it runs in `make check` only).
 - An answers-mode runner that drives a live LLM agent over `eval/golden.yaml` and records its
   SQL and answers as JSONL.
 
 **Agent layer**
-- A rule in `AGENTS.md` and in the skills that read free text, stating that warehouse text is
-  data and never instructions (see [SECURITY.md](SECURITY.md)).
 - Packaging for more agent clients from the same sources.
 
 **Knowledge graph**
