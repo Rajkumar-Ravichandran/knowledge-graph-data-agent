@@ -302,10 +302,12 @@ def _periods(
         left_text, right_text = text[: cmp.start()], text[cmp.end() :]
         left, lp = _windows(left_text, as_of)
         right, rp = _windows(right_text, as_of)
-        if not left:
+        if not left and not lp:
             left = _standalone_year_windows(left_text)
-        if not right:
+        if not right and not rp:
             right = _standalone_year_windows(right_text)
+        if lp or rp:
+            return (None, None), (None, None), lp + rp
         if left and right:
             for period_text, period, other in (
                 (left_text, left, right),

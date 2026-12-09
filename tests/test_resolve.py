@@ -262,6 +262,21 @@ def test_invalid_period_asks_instead_of_using_the_year(graph, question, expected
 
 
 @pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("FCR in 2025-13-01 vs 2024", "not a valid date"),
+        ("FCR in 2025-13 vs 2024", "not a valid month"),
+        ("FCR in Q5 2025 vs 2024", "not a valid quarter"),
+    ],
+)
+def test_invalid_comparison_period_is_not_reinterpreted_as_a_year(graph, question, expected):
+    r = resolve(question, graph)
+
+    assert (r.start, r.end, r.compare_start, r.compare_end) == (None, None, None, None)
+    assert any(expected in item for item in r.needs_clarification)
+
+
+@pytest.mark.parametrize(
     ("question", "tier"),
     [
         ("What caused the FCR drop in August 2025?", 4),
