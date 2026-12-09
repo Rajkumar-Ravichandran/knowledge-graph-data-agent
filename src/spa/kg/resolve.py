@@ -79,6 +79,13 @@ _MONTH_YEAR = re.compile(
 )
 _YEAR = re.compile(r"\b(?:in|for|during|of)\s+(20\d{2})\b(?!-\d)", re.I)
 
+_TIER4_METHODOLOGY = (
+    "causal-dag",
+    "causal-analysis-workflow",
+    "causal-method-selector",
+    "significance-policy",
+)
+
 
 @dataclass
 class Resolution:
@@ -102,6 +109,7 @@ class Resolution:
     joins: list[str] = field(default_factory=list)
     segment_filters: dict[str, str] = field(default_factory=dict)
     metric_definitions: dict[str, str] = field(default_factory=dict)
+    methodology_refs: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -136,6 +144,15 @@ class Resolution:
             line("Grain", self.grain or ""),
             line("Tables", self.tables),
         ]
+        if self.methodology_refs:
+            parts += [
+                "",
+                "## Methodology (Tier 4)",
+                "",
+                "Read these nodes before the Modeling Brief:",
+                "",
+                *[f"- `{node_id}`" for node_id in self.methodology_refs],
+            ]
         if self.metric_definitions:
             parts += ["", "## Metric definitions", ""]
             parts += [f"- `{m}`: `{expr}`" for m, expr in self.metric_definitions.items()]
@@ -384,6 +401,7 @@ def resolve(question: str, graph: Graph) -> Resolution:
         segment_filters={s: str(graph.get(s).get("filter")) for s in segments},
         metric_definitions={m: _definition(graph.get(m)) for m in metrics},
         breakdown_values=breakdown_values,
+        methodology_refs=list(_TIER4_METHODOLOGY) if tier >= 4 else [],
     )
     _attach_context(res, graph)
     for dim_id, values in breakdown_values.items():

@@ -118,6 +118,19 @@ def test_ranges_comparisons_and_invalid_dates(graph):
     assert any("not a valid date" in q for q in r.needs_clarification)
 
 
+def test_tier4_lists_causal_methodology_nodes(graph):
+    r = resolve("Is the August 2025 FCR change statistically significant?", graph)
+    assert r.tier == 4
+    assert r.methodology_refs == [
+        "causal-dag",
+        "causal-analysis-workflow",
+        "causal-method-selector",
+        "significance-policy",
+    ]
+    md = r.to_markdown()
+    assert "Methodology (Tier 4)" in md and "causal-dag" in md
+
+
 def test_comparison_split_on_vs_with_single_dates_and_weeks(graph):
     r = resolve("contact volume on 2025-08-04 vs 2025-08-11", graph)
     assert (r.start, r.end, r.compare_start, r.compare_end) == (

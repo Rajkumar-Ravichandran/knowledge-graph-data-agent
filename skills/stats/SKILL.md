@@ -17,6 +17,8 @@ Not for: "did X cause Y" (use `causal`), or a plain rate/mix breakdown of a move
 ## Gates
 
 1. **Resolver.** `$SPA_SCRATCH/kg_resolution.md` exists for this question (`kg-resolver`).
+   For tier 4, read the **Methodology (Tier 4)** section and open `causal-dag` before picking
+   confounders.
 2. **Modeling Brief, confirmed.** This is Tier 4 work. Before running any test that goes
    beyond a single two-proportion check inside an RCA, write `$SPA_SCRATCH/modeling_brief.md`
    (hypothesis, outcome metric, unit of analysis, comparison, method and why, assumptions and
@@ -26,6 +28,15 @@ Not for: "did X cause Y" (use `causal`), or a plain rate/mix breakdown of a move
    Below it, report "insufficient volume" and stop.
 4. **Policy.** Follow `knowledge_graph/methodology/analytical/significance-policy.md` for
    alpha, multiple-comparison handling and wording.
+
+## Causal DAG (before the brief)
+
+1. Open `knowledge_graph/methodology/analytical/causal-dag.md` (or `spa kg show causal-dag`).
+2. Copy the **Standard confounder set** for your outcome (FCR, CSAT/NPS, volume).
+3. List each confounder in the brief with **include/exclude** and a one-line DAG reason
+   (see `causal-analysis-workflow` step 1).
+4. Follow **Mediator warnings** — never control for a mediator when the estimand is total
+   effect unless the brief says so.
 
 ## Steps
 
@@ -57,6 +68,10 @@ Not for: "did X cause Y" (use `causal`), or a plain rate/mix breakdown of a move
    the significance policy says and state the adjustment.
 5. Hand the result to the `specialist` subagent's output section or the deliverable, and run
    `spa judge` on the deliverable.
+
+**DAG write-back (causal or quasi-causal Tier 4 only):** append one row to the **Evidence Log**
+in `causal-dag` via a staged update (`contribute` skill). Do not edit Known/Supported tables
+without human review.
 
 ## Output
 

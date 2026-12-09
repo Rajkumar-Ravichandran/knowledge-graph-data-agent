@@ -8,6 +8,10 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- Acme **causal DAG** starter: `causal-dag` (tables, mermaid, evidence log),
+  `causal-analysis-workflow`, and `causal-method-selector`; resolver Tier 4 methodology refs;
+  golden eval cases `tier4_significant_fcr` and `tier4_causal_staffing`.
+- `AGENT_QUICKSTART.md` and `docs/TEMPLATE_PARITY.md` (public vs internal workflow map).
 - `docs/PUBLISH.md`, `scripts/verify_publish_ready.py`, and `make publish-check` for the
   pre-push gate.
 - `.claude/settings.json` so Claude Code loads repo hooks without the plugin bundle.

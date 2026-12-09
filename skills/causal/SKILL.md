@@ -25,6 +25,8 @@ need "is this difference real", use `stats`.
    proceeding.
 4. **Sensitivity is mandatory.** No effect is reported without the sensitivity check named
    in the brief.
+5. **Causal DAG.** Read `causal-dag`, then `causal-method-selector`, before locking the brief.
+   Confounders must cite a DAG path; mediators must follow the warning block in the DAG node.
 
 ## Choosing a method
 
@@ -40,6 +42,9 @@ need "is this difference real", use `stats`.
 Sensitivity: for DiD and event studies, show how large a violation of parallel trends would
 overturn the result; for selection-on-observables designs, report how strong an unobserved
 confounder would have to be to explain the effect away.
+
+See `knowledge_graph/methodology/analysis-patterns/causal-analysis-workflow.md` for the full
+step table (model → pull → design check → estimate → sensitivity → judge → evidence log).
 
 ## Steps
 
@@ -68,6 +73,9 @@ confounder would have to be to explain the effect away.
    `e_value_from_smd` for selection-on-observables designs, the event-study leads for
    pre-trends). Report where the conclusion flips.
 5. Write the section and run `spa judge` on the deliverable.
+6. **Evidence log:** append a row under `causal-dag` → Evidence Log with effect, diagnostics
+   (RV / E-value / pre-trend), and confidence update. Structural DAG changes go through
+   `contribute`, not direct edits.
 
 ## Output
 
