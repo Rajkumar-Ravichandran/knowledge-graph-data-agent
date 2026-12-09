@@ -400,12 +400,12 @@ class ChangeResult:
 
 
 def _verdict(diff: float, significant: bool, direction: Direction) -> Verdict:
+    if direction not in ("higher_better", "lower_better", "neutral"):
+        raise ValueError(f"unknown direction {direction!r}")
     if not significant or diff == 0:
         return "no_significant_change"
     if direction == "neutral":
         return "increased" if diff > 0 else "decreased"
-    if direction not in ("higher_better", "lower_better"):
-        raise ValueError(f"unknown direction {direction!r}")
     good = diff > 0 if direction == "higher_better" else diff < 0
     return "improved" if good else "worsened"
 
@@ -432,6 +432,8 @@ def proportion_change(
         alpha: Significance level.
         min_n: Below this many trials in either period the verdict is ``insufficient_data``.
     """
+    if direction not in ("higher_better", "lower_better", "neutral"):
+        raise ValueError(f"unknown direction {direction!r}")
     p0 = k_prior / n_prior if n_prior else float("nan")
     p1 = k_current / n_current if n_current else float("nan")
     diff = p1 - p0
@@ -457,6 +459,8 @@ def mean_change(
     min_n: int = 30,
 ) -> ChangeResult:
     """Direction-aware Welch test for a change in a mean metric (for example handle time)."""
+    if direction not in ("higher_better", "lower_better", "neutral"):
+        raise ValueError(f"unknown direction {direction!r}")
     diff = mean_current - mean_prior
     rel = diff / abs(mean_prior) if mean_prior else float("nan")
     if n_prior < min_n or n_current < min_n:
@@ -490,6 +494,8 @@ def wow_change(
     ``weekly`` holds one row per week (or several rows per week, which are summed) with
     count columns ``numerator`` and ``denominator``.
     """
+    if direction not in ("higher_better", "lower_better", "neutral"):
+        raise ValueError(f"unknown direction {direction!r}")
     agg = weekly.groupby(week_col)[[numerator, denominator]].sum().sort_index()
     if len(agg) < 2:
         return ChangeResult(

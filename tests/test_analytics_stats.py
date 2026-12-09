@@ -90,6 +90,16 @@ def test_change_noise_and_insufficient_data():
     assert m.verdict == "improved"
 
 
+def test_change_helpers_reject_unknown_direction_even_without_enough_data():
+    with pytest.raises(ValueError, match="unknown direction"):
+        st.proportion_change(1, 10, 2, 10, direction="sideways")
+    with pytest.raises(ValueError, match="unknown direction"):
+        st.mean_change(1, 1, 10, 2, 1, 10, direction="sideways")
+    weekly = pd.DataFrame({"week": ["2025-01-05"], "k": [1], "n": [10]})
+    with pytest.raises(ValueError, match="unknown direction"):
+        st.wow_change(weekly, "k", "n", direction="sideways")
+
+
 def test_wow_change_uses_last_two_weeks():
     weekly = pd.DataFrame(
         {
