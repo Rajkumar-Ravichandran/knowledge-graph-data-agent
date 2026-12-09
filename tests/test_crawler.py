@@ -141,6 +141,8 @@ def test_wanted_filters_dirs_subpath_and_types():
     assert wanted("a.SQL", include=["sql"]) and not wanted("a.md", include=[".sql"])
     assert not wanted(".env", include=[".env"])
     assert not wanted("config/.env.local", include=[".env"])
+    assert not wanted(".ENV", include=[".env"])
+    assert not wanted("config/.Env.production", include=[".env"])
 
 
 def test_fetch_local_skips_env_files_before_reading(tmp_path, monkeypatch):
