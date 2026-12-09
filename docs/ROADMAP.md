@@ -44,9 +44,11 @@ plugin bundle, all running offline on a synthetic DuckDB warehouse.
 - Packaging for more agent clients from the same sources.
 
 **Knowledge graph**
-- A scheduled freshness job example (`spa kg validate --fail-stale`,
-  `scripts/check_freshness.py`) for CI.
 - More domain examples under `knowledge_graph/domains/`.
+
+The weekly freshness workflow is implemented in
+[`.github/workflows/freshness.yml`](../.github/workflows/freshness.yml) and can also be run
+manually from GitHub Actions.
 
 ## Not planned
 
