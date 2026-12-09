@@ -17,6 +17,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
+from urllib.parse import quote
 
 GITHUB_API = "https://api.github.com"
 GITHUB_RAW = "https://raw.githubusercontent.com"
@@ -190,13 +191,16 @@ class GitHubClient:
         return self._get(f"{GITHUB_API}/repos/{owner}/{repo}")["default_branch"]
 
     def tree(self, owner: str, repo: str, ref: str) -> list[dict]:
-        data = self._get(f"{GITHUB_API}/repos/{owner}/{repo}/git/trees/{ref}?recursive=1")
+        encoded_ref = quote(ref, safe="")
+        data = self._get(f"{GITHUB_API}/repos/{owner}/{repo}/git/trees/{encoded_ref}?recursive=1")
         if data.get("truncated"):
             raise FetchError("tree listing truncated by GitHub; crawl a --path subfolder instead")
         return [t for t in data.get("tree", []) if t.get("type") == "blob"]
 
     def raw(self, owner: str, repo: str, ref: str, path: str) -> bytes:
-        return self._get(f"{GITHUB_RAW}/{owner}/{repo}/{ref}/{path}", raw=True)
+        encoded_ref = quote(ref, safe="")
+        encoded_path = quote(path, safe="/")
+        return self._get(f"{GITHUB_RAW}/{owner}/{repo}/{encoded_ref}/{encoded_path}", raw=True)
 
 
 def fetch_github(

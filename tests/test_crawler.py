@@ -250,6 +250,20 @@ def test_github_client_reports_exhausted_connection_failures():
     assert client.calls == 2
 
 
+def test_github_client_encodes_branch_refs_and_raw_paths():
+    routes = {
+        "/git/trees/feature%2Fretry": FakeResponse(200, {"tree": []}),
+        "/feature%2Fretry/docs/metric%20notes.md": FakeResponse(200, content=b"notes"),
+    }
+    session = FakeSession(routes)
+    client = GitHubClient(session=session, token="", sleep=lambda _: None)
+
+    assert client.tree("acme", "pipes", "feature/retry") == []
+    assert client.raw("acme", "pipes", "feature/retry", "docs/metric notes.md") == b"notes"
+    assert "/git/trees/feature%2Fretry?recursive=1" in session.seen[0][0]
+    assert "/feature%2Fretry/docs/metric%20notes.md" in session.seen[1][0]
+
+
 def test_truncated_tree_is_an_error():
     routes = {"/git/trees/": FakeResponse(200, {"truncated": True, "tree": []})}
     with pytest.raises(FetchError, match="truncated"):
