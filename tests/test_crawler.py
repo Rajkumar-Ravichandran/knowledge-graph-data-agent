@@ -154,6 +154,22 @@ def test_fetch_local_skips_binary_and_unchanged(tmp_path):
     assert second.skipped_unchanged == 1 and second.files[0].content is None
 
 
+@pytest.mark.parametrize("max_files", [0, 1])
+def test_fetch_local_respects_zero_and_positive_file_limits(tmp_path, max_files):
+    (tmp_path / "a.sql").write_text("SELECT 1 FROM a")
+    (tmp_path / "b.sql").write_text("SELECT 1 FROM b")
+
+    result = fetch(str(tmp_path), max_files=max_files)
+
+    assert len(result.files) == max_files
+
+
+@pytest.mark.parametrize("max_files", [-1, True, 1.5, "2"])
+def test_fetch_rejects_invalid_file_limits(tmp_path, max_files):
+    with pytest.raises(ValueError, match="max_files must be a non-negative integer"):
+        fetch(str(tmp_path), max_files=max_files)
+
+
 class FakeResponse:
     def __init__(self, status, payload=None, content=b"", text=""):
         self.status_code, self._payload, self.content, self.text = status, payload, content, text
@@ -199,6 +215,15 @@ def test_fetch_github_uses_tree_shas_for_incremental():
     assert [f.path for f in fetched] == ["sql/b.sql"]
     assert not any("a.sql" in url and "raw" in url for url, _ in session.seen)
     assert session.seen[0][1]["Authorization"] == "Bearer t0k"
+
+
+def test_fetch_github_zero_file_limit_does_not_download_blobs():
+    session = FakeSession(_github_routes())
+
+    result = fetch("acme/pipes", ref="main", max_files=0, client=GitHubClient(session=session))
+
+    assert result.files == []
+    assert len(session.seen) == 1  # tree listing only; no raw file request
 
 
 @pytest.mark.parametrize("retries", [0, -1, True, 1.5])

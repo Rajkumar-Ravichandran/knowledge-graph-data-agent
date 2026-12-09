@@ -17,6 +17,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
+from urllib.parse import quote
 
 GITHUB_API = "https://api.github.com"
 GITHUB_RAW = "https://raw.githubusercontent.com"
@@ -94,6 +95,13 @@ def _decode(data: bytes) -> str | None:
         return data.decode("latin-1")
 
 
+def _validate_max_files(max_files: int | None) -> None:
+    if max_files is not None and (
+        not isinstance(max_files, int) or isinstance(max_files, bool) or max_files < 0
+    ):
+        raise ValueError("max_files must be a non-negative integer or None")
+
+
 def fetch_local(
     root: Path,
     known: dict[str, str] | None = None,
@@ -101,12 +109,16 @@ def fetch_local(
     subpath: str = "",
     max_files: int | None = None,
 ) -> FetchResult:
+    _validate_max_files(max_files)
     root = Path(root).expanduser().resolve()
     if not root.is_dir():
         raise FetchError(f"{root} is not a directory")
     known = known or {}
     result = FetchResult(source=str(root), ref="local")
+    fetched_count = 0
     for path in sorted(root.rglob("*")):
+        if max_files is not None and fetched_count >= max_files:
+            break
         if not path.is_file() or path.is_symlink():
             continue
         rel = path.relative_to(root).as_posix()
@@ -124,8 +136,7 @@ def fetch_local(
             result.skipped_filtered += 1
             continue
         result.files.append(SourceFile(rel, sha, len(data), text))
-        if max_files and sum(f.content is not None for f in result.files) >= max_files:
-            break
+        fetched_count += 1
     return result
 
 
@@ -145,6 +156,8 @@ class GitHubClient:
             except ImportError as e:
                 raise FetchError("crawling GitHub needs `pip install requests`") from e
             session = requests.Session()
+        if not isinstance(retries, int) or isinstance(retries, bool) or retries < 1:
+            raise ValueError("retries must be a positive integer")
         self.session = session
         self.retries = retries
         self.sleep = sleep
@@ -158,7 +171,20 @@ class GitHubClient:
         last = None
         for attempt in range(self.retries):
             self.calls += 1
-            resp = self.session.get(url, headers=self.headers, timeout=30)
+            try:
+                resp = self.session.get(url, headers=self.headers, timeout=30)
+            except Exception as e:
+                request_error = type(e).__module__.split(".", 1)[0] == "requests"
+                if (
+                    not isinstance(e, (ConnectionError, TimeoutError, OSError))
+                    and not request_error
+                ):
+                    raise
+                last = f"network error ({type(e).__name__})"
+                if attempt + 1 == self.retries:
+                    break
+                self.sleep(2**attempt)
+                continue
             if resp.status_code == 200:
                 return resp.content if raw else resp.json()
             if resp.status_code in (403, 429) and "rate limit" in resp.text.lower():
@@ -175,13 +201,16 @@ class GitHubClient:
         return self._get(f"{GITHUB_API}/repos/{owner}/{repo}")["default_branch"]
 
     def tree(self, owner: str, repo: str, ref: str) -> list[dict]:
-        data = self._get(f"{GITHUB_API}/repos/{owner}/{repo}/git/trees/{ref}?recursive=1")
+        encoded_ref = quote(ref, safe="")
+        data = self._get(f"{GITHUB_API}/repos/{owner}/{repo}/git/trees/{encoded_ref}?recursive=1")
         if data.get("truncated"):
             raise FetchError("tree listing truncated by GitHub; crawl a --path subfolder instead")
         return [t for t in data.get("tree", []) if t.get("type") == "blob"]
 
     def raw(self, owner: str, repo: str, ref: str, path: str) -> bytes:
-        return self._get(f"{GITHUB_RAW}/{owner}/{repo}/{ref}/{path}", raw=True)
+        encoded_ref = quote(ref, safe="")
+        encoded_path = quote(path, safe="/")
+        return self._get(f"{GITHUB_RAW}/{owner}/{repo}/{encoded_ref}/{encoded_path}", raw=True)
 
 
 def fetch_github(
@@ -194,10 +223,12 @@ def fetch_github(
     max_files: int | None = None,
     client: GitHubClient | None = None,
 ) -> FetchResult:
+    _validate_max_files(max_files)
     client = client or GitHubClient()
     ref = ref or client.default_branch(owner, repo)
     known = known or {}
     result = FetchResult(source=f"github:{owner}/{repo}", ref=ref)
+    fetched_count = 0
     for blob in sorted(client.tree(owner, repo, ref), key=lambda b: b["path"]):
         path, sha, size = blob["path"], blob["sha"], int(blob.get("size") or 0)
         if not wanted(path, include, subpath) or size > MAX_FILE_BYTES:
@@ -207,13 +238,14 @@ def fetch_github(
             result.skipped_unchanged += 1
             result.files.append(SourceFile(path, sha, size))
             continue
-        if max_files and sum(f.content is not None for f in result.files) >= max_files:
+        if max_files is not None and fetched_count >= max_files:
             break
         text = _decode(client.raw(owner, repo, ref, path))
         if text is None:
             result.skipped_filtered += 1
             continue
         result.files.append(SourceFile(path, sha, size, text))
+        fetched_count += 1
     result.api_calls = client.calls
     return result
 

@@ -889,7 +889,7 @@
       "source": "src/spa/crawler/extract.py"
     },
     "lib/spa/crawler/fetcher.py": {
-      "sha256": "ce180392dc4dbf41bdc512604628ee729991806a83d75a8ba09f4e257976710e",
+      "sha256": "dd2d6ac23c6214d3f51553fea69351e93547a7b5dc5078b80c1ccee4c9f49a0d",
       "source": "src/spa/crawler/fetcher.py"
     },
     "lib/spa/crawler/generator.py": {
@@ -965,7 +965,7 @@
       "source": "src/spa/kg/loader.py"
     },
     "lib/spa/kg/resolve.py": {
-      "sha256": "a8e5ac68075858ae4dd8b4ab8eb596cdd1d56ab183ccb46cb3f9f9370043f1f8",
+      "sha256": "a7c24adac4444646c34e7952379ca45d9b531acb0c8923a5ca7f3a4bdb41d524",
       "source": "src/spa/kg/resolve.py"
     },
     "lib/spa/kg/review.py": {

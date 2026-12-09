@@ -95,6 +95,13 @@ def _decode(data: bytes) -> str | None:
         return data.decode("latin-1")
 
 
+def _validate_max_files(max_files: int | None) -> None:
+    if max_files is not None and (
+        not isinstance(max_files, int) or isinstance(max_files, bool) or max_files < 0
+    ):
+        raise ValueError("max_files must be a non-negative integer or None")
+
+
 def fetch_local(
     root: Path,
     known: dict[str, str] | None = None,
@@ -102,12 +109,16 @@ def fetch_local(
     subpath: str = "",
     max_files: int | None = None,
 ) -> FetchResult:
+    _validate_max_files(max_files)
     root = Path(root).expanduser().resolve()
     if not root.is_dir():
         raise FetchError(f"{root} is not a directory")
     known = known or {}
     result = FetchResult(source=str(root), ref="local")
+    fetched_count = 0
     for path in sorted(root.rglob("*")):
+        if max_files is not None and fetched_count >= max_files:
+            break
         if not path.is_file() or path.is_symlink():
             continue
         rel = path.relative_to(root).as_posix()
@@ -125,8 +136,7 @@ def fetch_local(
             result.skipped_filtered += 1
             continue
         result.files.append(SourceFile(rel, sha, len(data), text))
-        if max_files and sum(f.content is not None for f in result.files) >= max_files:
-            break
+        fetched_count += 1
     return result
 
 
@@ -213,10 +223,12 @@ def fetch_github(
     max_files: int | None = None,
     client: GitHubClient | None = None,
 ) -> FetchResult:
+    _validate_max_files(max_files)
     client = client or GitHubClient()
     ref = ref or client.default_branch(owner, repo)
     known = known or {}
     result = FetchResult(source=f"github:{owner}/{repo}", ref=ref)
+    fetched_count = 0
     for blob in sorted(client.tree(owner, repo, ref), key=lambda b: b["path"]):
         path, sha, size = blob["path"], blob["sha"], int(blob.get("size") or 0)
         if not wanted(path, include, subpath) or size > MAX_FILE_BYTES:
@@ -226,13 +238,14 @@ def fetch_github(
             result.skipped_unchanged += 1
             result.files.append(SourceFile(path, sha, size))
             continue
-        if max_files and sum(f.content is not None for f in result.files) >= max_files:
+        if max_files is not None and fetched_count >= max_files:
             break
         text = _decode(client.raw(owner, repo, ref, path))
         if text is None:
             result.skipped_filtered += 1
             continue
         result.files.append(SourceFile(path, sha, size, text))
+        fetched_count += 1
     result.api_calls = client.calls
     return result
 
