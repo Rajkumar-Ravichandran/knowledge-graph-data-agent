@@ -55,6 +55,21 @@ def test_undecodable_entry_is_a_miss(tmp_path):
     assert cache.get("q", "duckdb") is None
 
 
+def test_entry_removed_during_stat_is_a_miss(monkeypatch, tmp_path):
+    cache = QueryCache(root=tmp_path)
+
+    class RemovedEntry:
+        def exists(self):
+            return True
+
+        def stat(self):
+            raise FileNotFoundError("cache entry removed during lookup")
+
+    monkeypatch.setattr(cache, "_path", lambda _sql, _backend: RemovedEntry())
+
+    assert cache.get("q", "duckdb") is None
+
+
 def test_integer_widths_are_restored(tmp_path):
     import numpy as np
 
