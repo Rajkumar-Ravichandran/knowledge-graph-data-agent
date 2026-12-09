@@ -93,8 +93,12 @@ class QueryCache:
             )
         except Exception:  # cannot be represented faithfully: do not cache it
             return
-        self.root.mkdir(parents=True, exist_ok=True)
-        self._path(sql, backend).write_text(json.dumps(payload))
+        try:
+            self.root.mkdir(parents=True, exist_ok=True)
+            self._path(sql, backend).write_text(json.dumps(payload))
+        except OSError:
+            # Caching is an optimization; an unavailable cache must not fail a successful query.
+            return
 
     def clear(self) -> int:
         if not self.root.exists():

@@ -55,6 +55,19 @@ def test_undecodable_entry_is_a_miss(tmp_path):
     assert cache.get("q", "duckdb") is None
 
 
+def test_cache_write_failure_is_a_miss(monkeypatch, tmp_path):
+    cache = QueryCache(root=tmp_path)
+
+    def fail_write(*args, **kwargs):
+        raise OSError("cache volume is read-only")
+
+    monkeypatch.setattr(type(tmp_path), "write_text", fail_write)
+
+    cache.put("q", "duckdb", pd.DataFrame({"n": [1]}))
+
+    assert cache.get("q", "duckdb") is None
+
+
 def test_entry_removed_during_stat_is_a_miss(monkeypatch, tmp_path):
     cache = QueryCache(root=tmp_path)
 
