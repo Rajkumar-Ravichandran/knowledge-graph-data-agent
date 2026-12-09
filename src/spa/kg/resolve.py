@@ -249,6 +249,15 @@ def _windows(
         end = periods.week_start(reference) - dt.timedelta(days=1)
         start = end - dt.timedelta(days=6)
         found.append((m.start(), start.isoformat(), end.isoformat()))
+    for m in re.finditer(r"\b(last|past|previous)\s+(\d+)\s+days?\b", text, re.I):
+        count = int(m.group(2))
+        if not 1 <= count <= 366:
+            problems.append("Rolling date windows must be between 1 and 366 days.")
+            continue
+        offset = 1 if m.group(1).lower() == "previous" else 0
+        end = reference - dt.timedelta(days=offset)
+        start = end - dt.timedelta(days=count - 1)
+        found.append((m.start(), start.isoformat(), end.isoformat()))
     for m in re.finditer(r"\bweek[\s-]+to[\s-]+date\b", text, re.I):
         start = periods.week_start(reference)
         found.append((m.start(), start.isoformat(), reference.isoformat()))
@@ -291,6 +300,17 @@ def _periods(
         if not right:
             right = _standalone_year_windows(right_text)
         if left and right:
+            for period_text, period, other in (
+                (left_text, left, right),
+                (right_text, right, left),
+            ):
+                previous = re.search(r"\bprevious\s+(\d+)\s+days?\b", period_text, re.I)
+                if previous:
+                    count = int(previous.group(1))
+                    if 1 <= count <= 366:
+                        end = dt.date.fromisoformat(min(w[1] for w in other)) - dt.timedelta(days=1)
+                        start = end - dt.timedelta(days=count - 1)
+                        period[:] = [(previous.start(), start.isoformat(), end.isoformat())]
             return span(left), span(right), lp + rp
     found, problems = _windows(text, as_of)
     if not found:

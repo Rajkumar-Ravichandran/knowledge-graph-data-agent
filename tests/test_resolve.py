@@ -2,7 +2,7 @@ import datetime as dt
 
 import pytest
 
-from spa.kg.resolve import _dates, resolve
+from spa.kg.resolve import _dates, _periods, resolve
 
 
 @pytest.mark.parametrize(
@@ -35,6 +35,9 @@ def test_date_parsing(text, window):
         ("week to date", ("2025-12-28", "2026-01-01")),
         ("week-to-date", ("2025-12-28", "2026-01-01")),
         ("last week", ("2025-12-21", "2025-12-27")),
+        ("last 7 days", ("2025-12-26", "2026-01-01")),
+        ("past 30 days", ("2025-12-03", "2026-01-01")),
+        ("previous 1 day", ("2025-12-31", "2025-12-31")),
         ("month to date", ("2026-01-01", "2026-01-01")),
         ("quarter-to-date", ("2026-01-01", "2026-01-01")),
         ("year to date", ("2026-01-01", "2026-01-01")),
@@ -161,6 +164,26 @@ def test_relative_periods_handle_calendar_boundaries_and_comparisons():
         "2026-01-01",
         "2026-01-04",
     )
+    assert _dates("last 7 days", as_of) == ("2025-12-29", "2026-01-04")
+
+
+def test_rolling_windows_compare_as_independent_periods(graph):
+    r = resolve("FCR for the last 7 days vs previous 7 days", graph, as_of=dt.date(2026, 1, 4))
+
+    assert (r.start, r.end, r.compare_start, r.compare_end) == (
+        "2025-12-29",
+        "2026-01-04",
+        "2025-12-22",
+        "2025-12-28",
+    )
+    assert not any("Which period?" in item for item in r.needs_clarification)
+
+
+@pytest.mark.parametrize("text", ["last 0 days", "past 367 days"])
+def test_rolling_window_size_outside_supported_bounds_is_explicit(text):
+    _, _, problems = _periods(text, as_of=dt.date(2026, 1, 4))
+
+    assert problems == ["Rolling date windows must be between 1 and 366 days."]
 
 
 @pytest.mark.parametrize(
