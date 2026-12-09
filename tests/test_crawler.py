@@ -201,6 +201,12 @@ def test_fetch_github_uses_tree_shas_for_incremental():
     assert session.seen[0][1]["Authorization"] == "Bearer t0k"
 
 
+@pytest.mark.parametrize("retries", [0, -1, True, 1.5])
+def test_github_client_rejects_invalid_retry_count(retries):
+    with pytest.raises(ValueError, match="retries must be a positive integer"):
+        GitHubClient(session=FakeSession({}), retries=retries)
+
+
 def test_github_client_retries_5xx_and_reports_rate_limit():
     routes = {"/repos/acme/x": [FakeResponse(502), FakeResponse(200, {"default_branch": "dev"})]}
     client = GitHubClient(session=FakeSession(routes), token="", sleep=lambda s: None)

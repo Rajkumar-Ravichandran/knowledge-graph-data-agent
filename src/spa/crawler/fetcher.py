@@ -145,6 +145,8 @@ class GitHubClient:
             except ImportError as e:
                 raise FetchError("crawling GitHub needs `pip install requests`") from e
             session = requests.Session()
+        if not isinstance(retries, int) or isinstance(retries, bool) or retries < 1:
+            raise ValueError("retries must be a positive integer")
         self.session = session
         self.retries = retries
         self.sleep = sleep
