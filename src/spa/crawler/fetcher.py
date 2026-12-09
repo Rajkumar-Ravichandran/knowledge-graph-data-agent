@@ -75,6 +75,8 @@ def parse_github(source: str) -> tuple[str, str] | None:
 
 def wanted(path: str, include: Iterable[str] | None = None, subpath: str = "") -> bool:
     p = PurePosixPath(path)
+    if any(part == ".env" or part.startswith(".env.") for part in p.parts):
+        return False
     if any(part in SKIP_DIRS for part in p.parts[:-1]):
         return False
     if subpath and not (path == subpath or path.startswith(subpath.rstrip("/") + "/")):

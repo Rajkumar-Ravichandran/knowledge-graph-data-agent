@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
+from pathlib import Path
 
 import pytest
 import yaml
@@ -138,6 +139,29 @@ def test_wanted_filters_dirs_subpath_and_types():
     assert wanted("sql/a.sql", subpath="sql")
     assert not wanted("other/a.sql", subpath="sql")
     assert wanted("a.SQL", include=["sql"]) and not wanted("a.md", include=[".sql"])
+    assert not wanted(".env", include=[".env"])
+    assert not wanted("config/.env.local", include=[".env"])
+
+
+def test_fetch_local_skips_env_files_before_reading(tmp_path, monkeypatch):
+    root_env = tmp_path / ".env"
+    nested_env = tmp_path / "config" / ".env.local"
+    nested_env.parent.mkdir()
+    root_env.write_text("SECRET=fixture")
+    nested_env.write_text("SECRET=fixture")
+    original_read_bytes = Path.read_bytes
+
+    def guarded_read_bytes(path):
+        if path in {root_env, nested_env}:
+            raise AssertionError("environment files must not be read")
+        return original_read_bytes(path)
+
+    monkeypatch.setattr(Path, "read_bytes", guarded_read_bytes)
+
+    result = fetch(str(tmp_path))
+
+    assert result.files == []
+    assert result.skipped_filtered == 2
 
 
 def test_fetch_local_skips_binary_and_unchanged(tmp_path):
@@ -236,6 +260,21 @@ def test_fetch_github_zero_file_limit_does_not_download_blobs():
 
     assert result.files == []
     assert len(session.seen) == 1  # tree listing only; no raw file request
+
+
+def test_fetch_github_filters_env_files_before_downloading():
+    routes = _github_routes()
+    routes["/repos/acme/pipes/git/trees/main"]._payload["tree"].append(
+        {"path": ".env", "type": "blob", "sha": "secret", "size": 20}
+    )
+    session = FakeSession(routes)
+
+    result = fetch("acme/pipes", ref="main", client=GitHubClient(session=session))
+
+    assert {file.path for file in result.files} == {"sql/a.sql", "sql/b.sql"}
+    assert result.skipped_filtered == 1
+    assert len(session.seen) == 3
+    assert not any("/.env" in url for url, _ in session.seen)
 
 
 @pytest.mark.parametrize("retries", [0, -1, True, 1.5])
