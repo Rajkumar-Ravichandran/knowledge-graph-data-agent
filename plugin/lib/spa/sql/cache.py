@@ -47,6 +47,8 @@ def _key(sql: str, backend: str) -> str:
 
 class QueryCache:
     def __init__(self, root: Path | None = None, ttl_s: float = 6 * 3600):
+        if ttl_s < 0:
+            raise ValueError("ttl_s must be non-negative")
         self.root = Path(root or cache_dir() / "queries")
         self.ttl_s = ttl_s
 

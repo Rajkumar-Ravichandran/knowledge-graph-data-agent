@@ -1,6 +1,13 @@
 import pandas as pd
+import pytest
 
 from spa.sql.cache import QueryCache, _key
+
+
+@pytest.mark.parametrize("ttl_s", [-1])
+def test_cache_rejects_non_positive_ttl(ttl_s):
+    with pytest.raises(ValueError, match="ttl_s must be non-negative"):
+        QueryCache(ttl_s=ttl_s)
 
 
 def test_key_ignores_whitespace_outside_literals():
