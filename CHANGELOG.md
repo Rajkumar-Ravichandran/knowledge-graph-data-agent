@@ -18,6 +18,7 @@ All notable changes to this project are recorded here. The format follows
 - `docs/MAINTAINER_SCOPE.md` for optional planned-work references in parity checks.
 - Weekly scheduled KG freshness validation with a manual GitHub Actions trigger.
 - Resolver support for `yesterday`, `last month`, and Sunday-based `week to date` periods.
+- Resolver support for year-over-year comparisons expressed with bare years.
 
 ### Changed
 

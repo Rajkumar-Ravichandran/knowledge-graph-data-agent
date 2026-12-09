@@ -255,6 +255,14 @@ def _windows(
     return sorted(found), problems
 
 
+def _standalone_year_windows(text: str) -> list[tuple[int, str, str]]:
+    """Bare years are periods only inside a comparison, avoiding claims elsewhere in prose."""
+    return [
+        (m.start(), f"{m.group(1)}-01-01", f"{m.group(1)}-12-31")
+        for m in re.finditer(r"\b(20\d{2})\b", text)
+    ]
+
+
 def _periods(
     text: str,
     as_of: dt.date | None = None,
@@ -267,8 +275,13 @@ def _periods(
 
     cmp = _COMPARE.search(text)
     if cmp:
-        left, lp = _windows(text[: cmp.start()], as_of)
-        right, rp = _windows(text[cmp.end() :], as_of)
+        left_text, right_text = text[: cmp.start()], text[cmp.end() :]
+        left, lp = _windows(left_text, as_of)
+        right, rp = _windows(right_text, as_of)
+        if not left:
+            left = _standalone_year_windows(left_text)
+        if not right:
+            right = _standalone_year_windows(right_text)
         if left and right:
             return span(left), span(right), lp + rp
     found, problems = _windows(text, as_of)

@@ -147,6 +147,23 @@ def test_relative_periods_resolve_and_compare_with_injected_reference_date(graph
     assert not any("Which period?" in item for item in r.needs_clarification)
 
 
+@pytest.mark.parametrize(
+    "question",
+    ["FCR 2025 vs 2024", "FCR in 2025 vs 2024", "FCR 2025 vs in 2024"],
+)
+def test_bare_years_fill_year_over_year_comparison_windows(graph, question):
+    r = resolve(question, graph)
+
+    assert (r.start, r.end, r.compare_start, r.compare_end) == (
+        "2025-01-01",
+        "2025-12-31",
+        "2024-01-01",
+        "2024-12-31",
+    )
+    assert r.tier == 3
+    assert "Compared with" in r.to_markdown()
+
+
 def test_tier4_lists_causal_methodology_nodes(graph):
     r = resolve("Is the August 2025 FCR change statistically significant?", graph)
     assert r.tier == 4

@@ -23,7 +23,6 @@ plugin bundle, all running offline on a synthetic DuckDB warehouse.
 - Validate SQL patterns in the configured backend's dialect, not only DuckDB's.
 
 **Resolver**
-- Year-over-year comparisons ("2025 vs 2024") filled into the comparison window.
 
 **Quality gates**
 - A scripted L2 review step (rubric in the `judge` skill) that records its verdict next to
