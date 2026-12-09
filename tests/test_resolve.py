@@ -34,6 +34,10 @@ def test_date_parsing(text, window):
         ("last month", ("2025-12-01", "2025-12-31")),
         ("week to date", ("2025-12-28", "2026-01-01")),
         ("week-to-date", ("2025-12-28", "2026-01-01")),
+        ("last week", ("2025-12-21", "2025-12-27")),
+        ("month to date", ("2026-01-01", "2026-01-01")),
+        ("quarter-to-date", ("2026-01-01", "2026-01-01")),
+        ("year to date", ("2026-01-01", "2026-01-01")),
     ],
 )
 def test_relative_periods_resolve_against_reference_date(text, window):
@@ -145,6 +149,18 @@ def test_relative_periods_resolve_and_compare_with_injected_reference_date(graph
     )
     assert r.tier == 3
     assert not any("Which period?" in item for item in r.needs_clarification)
+
+
+def test_relative_periods_handle_calendar_boundaries_and_comparisons():
+    as_of = dt.date(2026, 1, 4)  # Sunday, first day of the reporting week
+    assert _dates("last week", as_of) == ("2025-12-28", "2026-01-03")
+    assert _dates("month to date", as_of) == ("2026-01-01", "2026-01-04")
+    assert _dates("quarter to date", as_of) == ("2026-01-01", "2026-01-04")
+    assert _dates("year to date", as_of) == ("2026-01-01", "2026-01-04")
+    assert _dates("month to date vs last month", as_of) == (
+        "2026-01-01",
+        "2026-01-04",
+    )
 
 
 @pytest.mark.parametrize(

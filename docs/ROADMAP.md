@@ -23,6 +23,7 @@ plugin bundle, all running offline on a synthetic DuckDB warehouse.
 - Validate SQL patterns in the configured backend's dialect, not only DuckDB's.
 
 **Resolver**
+- Relative windows beyond the current set, guided by resolver eval misses.
 
 **Quality gates**
 - A scripted L2 review step (rubric in the `judge` skill) that records its verdict next to

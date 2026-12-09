@@ -245,9 +245,17 @@ def _windows(
         end = reference.replace(day=1) - dt.timedelta(days=1)
         start = end.replace(day=1)
         found.append((m.start(), start.isoformat(), end.isoformat()))
+    for m in re.finditer(r"\blast\s+week\b", text, re.I):
+        end = periods.week_start(reference) - dt.timedelta(days=1)
+        start = end - dt.timedelta(days=6)
+        found.append((m.start(), start.isoformat(), end.isoformat()))
     for m in re.finditer(r"\bweek[\s-]+to[\s-]+date\b", text, re.I):
         start = periods.week_start(reference)
         found.append((m.start(), start.isoformat(), reference.isoformat()))
+    for grain in ("month", "quarter", "year"):
+        for m in re.finditer(rf"\b{grain}[\s-]+to[\s-]+date\b", text, re.I):
+            start = periods.period_start(reference, grain)
+            found.append((m.start(), start.isoformat(), reference.isoformat()))
     if not found and not problems:  # "in 2025-13-01" is a bad date, not the whole of 2025
         for m in _YEAR.finditer(text):
             y = int(m.group(1))

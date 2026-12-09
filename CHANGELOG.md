@@ -19,6 +19,7 @@ All notable changes to this project are recorded here. The format follows
 - Weekly scheduled KG freshness validation with a manual GitHub Actions trigger.
 - Resolver support for `yesterday`, `last month`, and Sunday-based `week to date` periods.
 - Resolver support for year-over-year comparisons expressed with bare years.
+- Resolver support for `last week` and week, month, quarter, and year-to-date windows.
 
 ### Changed
 

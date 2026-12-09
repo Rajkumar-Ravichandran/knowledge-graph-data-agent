@@ -57,8 +57,9 @@ The last two commands find that `vendor x channel = partner_b | chat` explains 8
 drop, and the judge returns `L1 verdict: PASS`. New to the project? Start with
 [docs/ONBOARDING.md](docs/ONBOARDING.md).
 
-The resolver accepts relative periods against the current date: `yesterday`, `last month`
-(the previous calendar month), and `week to date` (Sunday through today). It writes the resolved
+The resolver accepts relative periods against the current date: `yesterday`, `last week`, `last month`
+(the previous Sunday-based reporting week or calendar month), and week, month, quarter, or year
+to date. It writes the resolved
 ISO date window into the artifact so downstream analysis uses explicit dates.
 Year-over-year questions such as `FCR 2025 vs 2024` also resolve to separate full-year windows.
 
