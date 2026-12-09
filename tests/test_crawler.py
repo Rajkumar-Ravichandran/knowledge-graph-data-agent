@@ -164,6 +164,18 @@ def test_fetch_local_respects_zero_and_positive_file_limits(tmp_path, max_files)
     assert len(result.files) == max_files
 
 
+def test_fetch_local_file_limit_preserves_unchanged_files(tmp_path):
+    first = tmp_path / "a.sql"
+    first.write_text("SELECT 1 FROM a")
+    known = fetch(str(tmp_path)).files[0].sha
+    (tmp_path / "b.sql").write_text("SELECT 1 FROM b")
+
+    result = fetch(str(tmp_path), known={"a.sql": known}, max_files=0)
+
+    assert [(file.path, file.content) for file in result.files] == [("a.sql", None)]
+    assert result.skipped_unchanged == 1
+
+
 @pytest.mark.parametrize("max_files", [-1, True, 1.5, "2"])
 def test_fetch_rejects_invalid_file_limits(tmp_path, max_files):
     with pytest.raises(ValueError, match="max_files must be a non-negative integer"):

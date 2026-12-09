@@ -117,8 +117,6 @@ def fetch_local(
     result = FetchResult(source=str(root), ref="local")
     fetched_count = 0
     for path in sorted(root.rglob("*")):
-        if max_files is not None and fetched_count >= max_files:
-            break
         if not path.is_file() or path.is_symlink():
             continue
         rel = path.relative_to(root).as_posix()
@@ -131,6 +129,8 @@ def fetch_local(
             result.skipped_unchanged += 1
             result.files.append(SourceFile(rel, sha, len(data)))
             continue
+        if max_files is not None and fetched_count >= max_files:
+            break
         text = _decode(data)
         if text is None:
             result.skipped_filtered += 1
