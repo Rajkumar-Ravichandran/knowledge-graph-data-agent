@@ -4,9 +4,9 @@ import pytest
 from spa.sql.cache import QueryCache, _key
 
 
-@pytest.mark.parametrize("ttl_s", [-1])
-def test_cache_rejects_non_positive_ttl(ttl_s):
-    with pytest.raises(ValueError, match="ttl_s must be non-negative"):
+@pytest.mark.parametrize("ttl_s", [-1, float("nan"), float("inf"), float("-inf")])
+def test_cache_rejects_invalid_ttl(ttl_s):
+    with pytest.raises(ValueError, match="ttl_s must be finite and non-negative"):
         QueryCache(ttl_s=ttl_s)
 
 

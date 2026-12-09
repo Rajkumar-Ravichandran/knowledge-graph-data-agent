@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import math
 import re
 import time
 from pathlib import Path
@@ -47,8 +48,8 @@ def _key(sql: str, backend: str) -> str:
 
 class QueryCache:
     def __init__(self, root: Path | None = None, ttl_s: float = 6 * 3600):
-        if ttl_s < 0:
-            raise ValueError("ttl_s must be non-negative")
+        if not math.isfinite(ttl_s) or ttl_s < 0:
+            raise ValueError("ttl_s must be finite and non-negative")
         self.root = Path(root or cache_dir() / "queries")
         self.ttl_s = ttl_s
 
