@@ -248,11 +248,11 @@ def _windows(
     for m in re.finditer(r"\byesterday\b", text, re.I):
         day = reference - dt.timedelta(days=1)
         found.append((m.start(), day.isoformat(), day.isoformat()))
-    for m in re.finditer(r"\blast\s+month\b", text, re.I):
+    for m in re.finditer(r"\b(?:last|previous)\s+month\b", text, re.I):
         end = reference.replace(day=1) - dt.timedelta(days=1)
         start = end.replace(day=1)
         found.append((m.start(), start.isoformat(), end.isoformat()))
-    for m in re.finditer(r"\blast\s+week\b", text, re.I):
+    for m in re.finditer(r"\b(?:last|previous)\s+week\b", text, re.I):
         end = periods.week_start(reference) - dt.timedelta(days=1)
         start = end - dt.timedelta(days=6)
         found.append((m.start(), start.isoformat(), end.isoformat()))
