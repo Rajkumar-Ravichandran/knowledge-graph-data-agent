@@ -263,6 +263,29 @@ def test_fetch_local_skips_credential_files_before_reading(tmp_path, monkeypatch
     assert result.skipped_filtered == 7
 
 
+def test_fetch_local_does_not_read_symlinked_files(tmp_path, monkeypatch):
+    source = tmp_path / "project"
+    source.mkdir()
+    secret = tmp_path / "outside" / "id_ed25519"
+    secret.parent.mkdir()
+    secret.write_text("private key fixture")
+    linked_file = source / "docs" / "overview.md"
+    linked_file.parent.mkdir()
+    linked_file.symlink_to(secret)
+    original_read_bytes = Path.read_bytes
+
+    def guarded_read_bytes(path):
+        if path in {secret, linked_file}:
+            raise AssertionError("symlink targets must not be read")
+        return original_read_bytes(path)
+
+    monkeypatch.setattr(Path, "read_bytes", guarded_read_bytes)
+
+    result = fetch(str(source))
+
+    assert result.files == []
+
+
 def test_fetch_local_skips_binary_and_unchanged(tmp_path):
     (tmp_path / "a.sql").write_text("SELECT 1 FROM t")
     (tmp_path / "b.bin").write_bytes(b"\x00\x01binary")
