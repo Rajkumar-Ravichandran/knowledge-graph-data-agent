@@ -113,6 +113,13 @@ def test_extract_config_rules_and_table_refs():
     assert extract_config("a: [unclosed", "bad.yaml").error
 
 
+def test_extract_config_error_does_not_echo_source_values():
+    secret = "synthetic-private-value"
+    facts = extract_config(f'password: "{secret}\n', "bad.yaml")
+    assert facts.error.endswith(": invalid yaml syntax")
+    assert secret not in facts.error
+
+
 def test_extract_doc_headings_refs_and_sql_blocks():
     text = "# Orders\n\nBuilds `mart.daily_orders` from `ops.orders`.\n\n## SQL\n\n```sql\nSELECT 1 AS x FROM ops.orders\n```\n"
     facts, blocks = extract_doc(text)
@@ -616,6 +623,29 @@ def test_run_crawl_stages_drafts_and_records_manifest(tmp_path, repo):
         "etl/conf.yaml",
         "README.md",
     }
+
+
+def test_crawl_extraction_error_does_not_echo_source_values(tmp_path, repo, monkeypatch):
+    from importlib import import_module
+
+    crawl_module = import_module("spa.crawler.crawl")
+    secret = "synthetic-private-value"
+
+    def fail_extract(*_args, **_kwargs):
+        raise RuntimeError(f"parser rejected token={secret}")
+
+    monkeypatch.setattr(crawl_module, "extract", fail_extract)
+    report = run_crawl(
+        str(repo),
+        kg_root=make_kg(tmp_path / "kg"),
+        manifest_path=tmp_path / "manifest.json",
+        dry_run=True,
+        today=DAY,
+    )
+
+    assert report.record.errors
+    assert all(secret not in error for error in report.record.errors)
+    assert all("extraction failed (RuntimeError)" in error for error in report.record.errors)
 
 
 def test_staged_drafts_pass_core_review_checks(tmp_path, repo):

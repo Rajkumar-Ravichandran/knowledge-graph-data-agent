@@ -317,7 +317,8 @@ def extract_config(text: str, path: str) -> ConfigFacts:
     try:
         data = _load_config(text, fmt)
     except Exception as e:  # malformed config is reported, never fatal
-        facts.error = f"{type(e).__name__}: {str(e).splitlines()[0][:120] if str(e) else ''}"
+        # Parser exceptions can echo source lines containing credentials or private values.
+        facts.error = f"{type(e).__name__}: invalid {fmt} syntax"
         return facts
     for key, value in _flatten(data):
         facts.keys.append(key)

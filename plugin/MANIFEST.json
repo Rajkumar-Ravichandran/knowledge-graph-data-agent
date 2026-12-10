@@ -881,11 +881,11 @@
       "source": "src/spa/crawler/classify.py"
     },
     "lib/spa/crawler/crawl.py": {
-      "sha256": "016cb3bae9b779d2c9123f6cce3413b320c4164175a105733d6c0845aece83a0",
+      "sha256": "3f2c72dc9cb7e172d0bc4c2bc2e1dfa5b3f60d5f2e645250e30f9430f201c60d",
       "source": "src/spa/crawler/crawl.py"
     },
     "lib/spa/crawler/extract.py": {
-      "sha256": "5370a0e7ebcc9cb577af47b3524b0bfec4ef11b827c86e151bc9fb23d93a2955",
+      "sha256": "ce8dc7d9d823f42ae0dbe241ebc466456ca88bfdfbe13cfa2be8c479402afe7e",
       "source": "src/spa/crawler/extract.py"
     },
     "lib/spa/crawler/fetcher.py": {
