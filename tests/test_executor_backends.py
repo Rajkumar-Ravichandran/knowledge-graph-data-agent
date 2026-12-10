@@ -105,6 +105,17 @@ def test_schema_cache_and_drift(graph, tmp_path):
         cache.columns("contacts; DROP TABLE x")
 
 
+def test_schema_drift_redacts_warehouse_exception_details(graph):
+    class BrokenCache:
+        def columns(self, table, refresh=False):
+            raise RuntimeError("connection password=synthetic-private-value")
+
+    issues = schema_drift(graph, BrokenCache())
+    message = issues["contacts"][0]
+    assert message == "cannot read from warehouse (RuntimeError)"
+    assert "synthetic-private-value" not in message
+
+
 @pytest.mark.parametrize("ttl_s", [-1, float("nan"), float("inf"), float("-inf")])
 def test_schema_cache_rejects_invalid_ttl(ttl_s):
     with pytest.raises(ValueError, match="ttl_s must be finite and non-negative"):

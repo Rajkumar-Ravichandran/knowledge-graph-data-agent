@@ -60,7 +60,8 @@ def schema_drift(
         try:
             live = {c.lower() for c in cache.columns(str(node.get("full_name")), refresh)}
         except Exception as e:  # a missing table is drift too
-            out[node.id] = [f"cannot read from warehouse: {type(e).__name__}: {e}"]
+            # Driver messages may include a DSN, access token, or other connection detail.
+            out[node.id] = [f"cannot read from warehouse ({type(e).__name__})"]
             continue
         issues = [f"documented column `{c}` not in warehouse" for c in sorted(documented - live)]
         issues += [f"warehouse column `{c}` not documented" for c in sorted(live - documented)]
