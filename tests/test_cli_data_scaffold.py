@@ -4,6 +4,7 @@ import re
 import duckdb
 import pytest
 
+import spa.cli as cli
 from spa.cli import main
 from spa.data.generate import GROUND_TRUTH, Config, build_tables, write_warehouse
 from spa.evals.baseline import answer
@@ -93,6 +94,34 @@ def test_cli_commands_end_to_end(spa_env, capsys, tmp_path):
     assert main(["kg", "review", "--approve", "ghost"]) == 1
     with pytest.raises(SystemExit):
         main(["rca", "fcr_rate", "--baseline", "nonsense", "--current", "2025-01-01:2025-01-02"])
+
+
+def test_cli_redacts_connection_error_details(capsys, monkeypatch):
+    from spa.sql import executor
+
+    secret = "synthetic-private-password"
+
+    def fail_query(*_args, **_kwargs):
+        raise ConnectionError(f"warehouse connection password={secret}")
+
+    monkeypatch.setattr(executor, "run_sql", fail_query)
+    assert main(["sql", "SELECT 1"]) == 1
+    message = capsys.readouterr().err
+    assert "ConnectionError (details redacted)" in message
+    assert secret not in message
+
+
+def test_passthrough_cli_redacts_os_error_details(capsys, monkeypatch):
+    secret = "synthetic-private-dsn"
+
+    def fail_doctor(_args):
+        raise OSError(f"connection failed dsn={secret}")
+
+    monkeypatch.setitem(cli.PASS_THROUGH, "doctor", fail_doctor)
+    assert main(["doctor"]) == 1
+    message = capsys.readouterr().err
+    assert "OSError (details redacted)" in message
+    assert secret not in message
 
 
 def test_new_domain_and_table_draft(tmp_path, spa_env):

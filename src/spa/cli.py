@@ -510,6 +510,14 @@ def build_parser() -> argparse.ArgumentParser:
 PASS_THROUGH = {"eval": cmd_eval, "scan": cmd_scan, "doctor": cmd_doctor}
 
 
+def _format_cli_error(error: Exception) -> str:
+    """Keep connection and driver messages, which can contain credentials, out of CLI output."""
+    module = type(error).__module__.split(".")[0]
+    if isinstance(error, OSError) or module in {"duckdb", "_duckdb", "sqlglot"}:
+        return f"{type(error).__name__} (details redacted)"
+    return str(error)
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv and argv[0] in PASS_THROUGH:
@@ -517,17 +525,17 @@ def main(argv: list[str] | None = None) -> int:
         try:
             return int(PASS_THROUGH[argv[0]](argparse.Namespace(rest=argv[1:])) or 0)
         except (SpaError, OSError) as e:
-            print(f"error: {e}", file=sys.stderr)
+            print(f"error: {_format_cli_error(e)}", file=sys.stderr)
             return 1
     args = build_parser().parse_args(argv)
     try:
         return int(args.fn(args) or 0)
     except (SpaError, KeyError, ValueError, OSError) as e:
-        print(f"error: {e}", file=sys.stderr)
+        print(f"error: {_format_cli_error(e)}", file=sys.stderr)
         return 1
     except Exception as e:  # warehouse errors (bad column, type mismatch): one line, no traceback
         if type(e).__module__.split(".")[0] in {"duckdb", "_duckdb", "sqlglot"}:
-            print(f"error: {type(e).__name__}: {str(e).splitlines()[0]}", file=sys.stderr)
+            print(f"error: {_format_cli_error(e)}", file=sys.stderr)
             return 1
         raise
 
