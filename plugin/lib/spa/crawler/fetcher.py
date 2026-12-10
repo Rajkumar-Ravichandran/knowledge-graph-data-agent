@@ -181,9 +181,7 @@ class GitHubClient:
             self.calls += 1
             try:
                 request_options = {"stream": True} if raw else {}
-                resp = self.session.get(
-                    url, headers=self.headers, timeout=30, **request_options
-                )
+                resp = self.session.get(url, headers=self.headers, timeout=30, **request_options)
             except Exception as e:
                 request_error = type(e).__module__.split(".", 1)[0] == "requests"
                 if (
