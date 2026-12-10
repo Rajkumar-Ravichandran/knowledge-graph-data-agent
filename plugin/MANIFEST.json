@@ -869,7 +869,7 @@
       "source": "src/spa/analytics/stats.py"
     },
     "lib/spa/cli.py": {
-      "sha256": "abef25cbdf54e26ccbc8f25fc188e0a6caa60675cde878690646028d0ff3173b",
+      "sha256": "a504d21ab8e3905a3102d8d1b205ea2be6bf0072440331429ae266d6f26f7fa1",
       "source": "src/spa/cli.py"
     },
     "lib/spa/crawler/__init__.py": {
@@ -1025,7 +1025,7 @@
       "source": "src/spa/sql/cache.py"
     },
     "lib/spa/sql/contract.py": {
-      "sha256": "85472d7b2382e1ae28d84adadf2cfdb2fec16fbf88f96efc36a05949350c821e",
+      "sha256": "eaae5914f762b6cefbbc921b1c65a4db723d08240bceaa08353e2a5294937aea",
       "source": "src/spa/sql/contract.py"
     },
     "lib/spa/sql/duckdb_safe.py": {
@@ -1033,7 +1033,7 @@
       "source": "src/spa/sql/duckdb_safe.py"
     },
     "lib/spa/sql/executor.py": {
-      "sha256": "2365948d57e7e2f27d8d1c992769355b96f61e797e2837cf921e5422502a85dc",
+      "sha256": "050ee9cda34b09f7c135700007d2208b013830008d25ef2ca7f1b796e8ec1c73",
       "source": "src/spa/sql/executor.py"
     },
     "lib/spa/sql/guard.py": {

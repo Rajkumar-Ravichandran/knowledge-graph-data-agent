@@ -66,6 +66,33 @@ def test_cli_commands_end_to_end(spa_env, capsys, tmp_path):
     assert "Only SELECT" in capsys.readouterr().err
     assert main(["sql", "--sql", "SELECT 1 AS x", "--format", "csv"]) == 0
     assert capsys.readouterr().out.strip() == "x\n1"
+    assert (
+        main(
+            [
+                "sql",
+                "--sql",
+                "SELECT COUNT(*) AS n FROM contacts c WHERE c.is_test = FALSE",
+                "--case-sensitive-quoted-identifiers",
+                "--no-cache",
+                "--format",
+                "json",
+            ]
+        )
+        == 0
+    )
+    assert json.loads(capsys.readouterr().out)[0]["n"] > 0
+    assert (
+        main(
+            [
+                "sql",
+                "--sql",
+                'SELECT "C"."IS_TEST" FROM "CONTACTS" AS "C" WHERE "C"."IS_TEST" = FALSE',
+                "--case-sensitive-quoted-identifiers",
+            ]
+        )
+        == 1
+    )
+    assert "Table CONTACTS is not documented" in capsys.readouterr().err
     assert main(["sql"]) == 1
     out = tmp_path / "rca.md"
     assert (
