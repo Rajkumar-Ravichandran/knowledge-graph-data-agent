@@ -166,6 +166,36 @@ def test_wanted_filters_dirs_subpath_and_types():
         assert not wanted(path)
 
 
+@pytest.mark.parametrize(
+    "relative_path",
+    [
+        ".git-credentials",
+        "terraform.tfstate",
+        "terraform.tfstate.backup",
+        ".terraform.d/credentials.tfrc.json",
+        ".terraform/plugins/provider.bin",
+    ],
+)
+def test_fetch_local_skips_vcs_and_terraform_secrets_before_reading(
+    tmp_path, monkeypatch, relative_path
+):
+    secret_file = tmp_path / relative_path
+    secret_file.parent.mkdir(parents=True, exist_ok=True)
+    secret_file.write_text("sensitive fixture data")
+    original_read_bytes = Path.read_bytes
+
+    def guarded_read_bytes(path):
+        if path == secret_file:
+            raise AssertionError("credential or state file must not be read")
+        return original_read_bytes(path)
+
+    monkeypatch.setattr(Path, "read_bytes", guarded_read_bytes)
+    result = fetch(str(tmp_path))
+
+    assert all(file.path != relative_path for file in result.files)
+    assert result.skipped_filtered == 1
+
+
 def test_fetch_local_skips_env_files_before_reading(tmp_path, monkeypatch):
     root_env = tmp_path / ".env"
     nested_env = tmp_path / "config" / ".env.local"
@@ -362,6 +392,21 @@ def test_fetch_github_filters_credential_files_before_downloading():
             {"path": ".azure/accessTokens.json", "type": "blob", "sha": "private", "size": 20},
             {"path": ".docker/config.json", "type": "blob", "sha": "private", "size": 20},
             {"path": ".config/gh/hosts.yml", "type": "blob", "sha": "private", "size": 20},
+            {"path": ".git-credentials", "type": "blob", "sha": "private", "size": 20},
+            {"path": "terraform.tfstate", "type": "blob", "sha": "private", "size": 20},
+            {"path": "terraform.tfstate.backup", "type": "blob", "sha": "private", "size": 20},
+            {
+                "path": ".terraform.d/credentials.tfrc.json",
+                "type": "blob",
+                "sha": "private",
+                "size": 20,
+            },
+            {
+                "path": ".terraform/plugins/provider.bin",
+                "type": "blob",
+                "sha": "private",
+                "size": 20,
+            },
         ]
     )
     session = FakeSession(routes)
@@ -369,7 +414,7 @@ def test_fetch_github_filters_credential_files_before_downloading():
     result = fetch("acme/pipes", ref="main", client=GitHubClient(session=session))
 
     assert {file.path for file in result.files} == {"sql/a.sql", "sql/b.sql"}
-    assert result.skipped_filtered == 8
+    assert result.skipped_filtered == 13
     assert len(session.seen) == 3
     assert not any(
         "/.netrc" in url
@@ -380,6 +425,10 @@ def test_fetch_github_filters_credential_files_before_downloading():
         or "/.azure/accessTokens.json" in url
         or "/.docker/config.json" in url
         or "/.config/gh/hosts.yml" in url
+        or "/.git-credentials" in url
+        or "terraform.tfstate" in url
+        or "credentials.tfrc.json" in url
+        or "/.terraform/" in url
         for url, _ in session.seen
     )
 

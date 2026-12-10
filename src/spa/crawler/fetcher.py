@@ -37,12 +37,14 @@ SKIP_DIRS = {
     ".pytest_cache",
     ".ruff_cache",
     ".idea",
+    ".terraform",
     ".vscode",
     "target",
 }
-SKIP_SENSITIVE_DIRS = {".aws", ".azure", ".docker", ".ssh", ".kube"}
+SKIP_SENSITIVE_DIRS = {".aws", ".azure", ".docker", ".ssh", ".kube", ".terraform.d"}
 SENSITIVE_NAMES = {
     ".dockerconfigjson",
+    ".git-credentials",
     ".netrc",
     ".npmrc",
     ".pypirc",
@@ -53,6 +55,7 @@ SENSITIVE_NAMES = {
     "credentials",
     "credentials.json",
     "credentials.db",
+    "credentials.tfrc.json",
     "token.json",
     "msal_token_cache.bin",
     "msal_token_cache.json",
@@ -107,6 +110,7 @@ def wanted(path: str, include: Iterable[str] | None = None, subpath: str = "") -
         or filename in SENSITIVE_NAMES
         or tuple(part.lower() for part in p.parts[-3:]) == (".config", "gh", "hosts.yml")
         or p.suffix.lower() in SENSITIVE_SUFFIXES
+        or filename.endswith((".tfstate", ".tfstate.backup"))
         or filename.startswith("service-account-")
         or filename.endswith("-service-account.json")
     ):
