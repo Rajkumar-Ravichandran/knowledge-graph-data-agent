@@ -393,6 +393,24 @@ def test_github_client_bounds_streamed_raw_downloads():
     assert response.yielded <= MAX_FILE_BYTES + 64 * 1024
 
 
+def test_github_client_retries_transient_stream_read_failures():
+    class FlakyResponse(FakeResponse):
+        failed = False
+
+        def iter_content(self, chunk_size):
+            if not self.failed:
+                self.failed = True
+                raise TimeoutError("temporary body read timeout")
+            yield self.content
+
+    response = FlakyResponse(200, content=b"SELECT 1 FROM ops.events")
+    session = FakeSession({"raw.githubusercontent.com": [response, response]})
+    client = GitHubClient(session=session, token="", sleep=lambda _: None)
+
+    assert client.raw("acme", "pipes", "main", "query.sql") == response.content
+    assert client.calls == 2
+
+
 def test_truncated_tree_is_an_error():
     routes = {"/git/trees/": FakeResponse(200, {"truncated": True, "tree": []})}
     with pytest.raises(FetchError, match="truncated"):

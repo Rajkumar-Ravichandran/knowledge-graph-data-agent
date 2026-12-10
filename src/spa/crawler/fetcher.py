@@ -212,6 +212,18 @@ class GitHubClient:
                             )
                         chunks.append(chunk)
                     return b"".join(chunks)
+                except Exception as e:
+                    request_error = type(e).__module__.split(".", 1)[0] == "requests"
+                    if (
+                        not isinstance(e, (ConnectionError, TimeoutError, OSError))
+                        and not request_error
+                    ):
+                        raise
+                    last = f"network error ({type(e).__name__})"
+                    if attempt + 1 == self.retries:
+                        break
+                    self.sleep(2**attempt)
+                    continue
                 finally:
                     close = getattr(resp, "close", None)
                     if close is not None:
