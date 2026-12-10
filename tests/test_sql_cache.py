@@ -51,6 +51,21 @@ def test_cache_data_is_owner_only_even_when_cache_directory_preexists(tmp_path):
     assert stat.S_IMODE(entry.stat().st_mode) == 0o600
 
 
+@pytest.mark.skipif(os.name == "nt", reason="POSIX permission bits are required")
+def test_read_restricts_permissions_on_legacy_cache_entry(tmp_path):
+    cache = QueryCache(root=tmp_path)
+    frame = pd.DataFrame({"n": [1]})
+    cache.put("q", "duckdb", frame)
+    entry = next(tmp_path.glob("*.json"))
+    tmp_path.chmod(0o755)
+    entry.chmod(0o644)
+
+    pd.testing.assert_frame_equal(cache.get("q", "duckdb"), frame)
+
+    assert stat.S_IMODE(tmp_path.stat().st_mode) == 0o700
+    assert stat.S_IMODE(entry.stat().st_mode) == 0o600
+
+
 def test_interval_column_is_not_cached_and_never_crashes(tmp_path):
     import duckdb
 

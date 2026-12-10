@@ -79,8 +79,14 @@ class QueryCache:
     def get(self, sql: str, backend: str) -> pd.DataFrame | None:
         path = self._path(sql, backend)
         try:
+            if not self.root.exists():
+                return None
+            if os.name != "nt":
+                self.root.chmod(0o700)
             if not path.exists() or time.time() - path.stat().st_mtime > self.ttl_s:
                 return None
+            if os.name != "nt":
+                path.chmod(0o600)
             payload = json.loads(path.read_text())
             if payload.get("format") != FORMAT:
                 return None
