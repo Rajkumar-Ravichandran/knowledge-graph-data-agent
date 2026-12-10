@@ -1033,7 +1033,7 @@
       "source": "src/spa/sql/duckdb_safe.py"
     },
     "lib/spa/sql/executor.py": {
-      "sha256": "2365948d57e7e2f27d8d1c992769355b96f61e797e2837cf921e5422502a85dc",
+      "sha256": "4c3c670fb2dbf221df7a3729db1cee450ecb873dddb262bbb2948a74aae85847",
       "source": "src/spa/sql/executor.py"
     },
     "lib/spa/sql/guard.py": {
@@ -1049,7 +1049,7 @@
       "source": "src/spa/sql_executor.py"
     },
     "lib/spa/tracing.py": {
-      "sha256": "3b195f740b54045454fa1818d7bf11cc4ff49ae209e542a735c4b7c58c632a98",
+      "sha256": "a7e64fa86e2fb4b2a0b4be38d9906bab204d6273c9441b57623f25cefa9f26d1",
       "source": "src/spa/tracing.py"
     },
     "lib/spa/voc/__init__.py": {

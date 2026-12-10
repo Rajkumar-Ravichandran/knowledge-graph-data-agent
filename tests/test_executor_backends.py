@@ -1,3 +1,4 @@
+import hashlib
 import json
 
 import pandas as pd
@@ -194,6 +195,28 @@ def test_tracing_writes_spans_only_when_enabled(graph, spa_env, monkeypatch, tmp
     assert len(lines) == before + 1
     assert lines[-1]["name"] == "run_sql" and lines[-1]["status"] == "ok"
     assert "rows" in lines[-1] and "df" not in lines[-1]
+
+
+def test_tracing_records_sql_fingerprint_without_query_literals(
+    graph, spa_env, monkeypatch, tmp_path
+):
+    monkeypatch.setenv("SPA_TRACE", "1")
+    sql = "SELECT 'private-marker' AS marker, COUNT(*) AS n FROM contacts c WHERE c.is_test = FALSE"
+    run_sql(sql, graph, cache=QueryCache(tmp_path))
+
+    traces = spa_env / "traces"
+    records = [
+        json.loads(line)
+        for path in traces.glob("*.jsonl")
+        for line in path.read_text().splitlines()
+    ]
+    record = next(
+        item
+        for item in records
+        if item.get("sql_sha256") == hashlib.sha256(sql.encode()).hexdigest()
+    )
+    assert "sql" not in record
+    assert "private-marker" not in json.dumps(record)
 
 
 def test_cached_result_matches_a_fresh_query(graph, tmp_path):

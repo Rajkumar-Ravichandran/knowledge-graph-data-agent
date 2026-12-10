@@ -2,7 +2,8 @@
 
 By default spans are appended as JSON lines to `$SPA_HOME/traces/<date>.jsonl` when
 `$SPA_TRACE=1`, and are free otherwise. If OpenTelemetry is installed and `$SPA_TRACE=otel`,
-spans go to the configured OTel exporter instead. SQL text is recorded; result rows never are.
+spans go to the configured OTel exporter instead. SQL fingerprints are recorded; query text and
+result rows never are.
 """
 
 from __future__ import annotations

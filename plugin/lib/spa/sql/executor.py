@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import time
 from dataclasses import dataclass, field
 
@@ -41,7 +42,8 @@ def run_sql(
     """
     graph = graph or load_graph()
     backend = backend or get_backend()
-    with span("run_sql", backend=backend.name, sql=sql[:2000]) as rec:
+    sql_fingerprint = hashlib.sha256(sql.encode("utf-8")).hexdigest()
+    with span("run_sql", backend=backend.name, sql_sha256=sql_fingerprint) as rec:
         contract = check_contract(sql, graph, backend.dialect, allow_unknown_tables)
         rec["contract_errors"] = len(contract.errors)
         if not contract.ok:
