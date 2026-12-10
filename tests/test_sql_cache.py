@@ -140,6 +140,22 @@ def test_cache_write_failure_is_a_miss(monkeypatch, tmp_path):
     assert cache.get("q", "duckdb") is None
 
 
+def test_failed_cache_replacement_preserves_previous_entry(monkeypatch, tmp_path):
+    cache = QueryCache(root=tmp_path)
+    previous = pd.DataFrame({"n": [1]})
+    cache.put("q", "duckdb", previous)
+
+    def fail_after_partial_write(payload, stream):
+        stream.write('{"partial":')
+        raise OSError("simulated interrupted cache write")
+
+    monkeypatch.setattr(cache_module.json, "dump", fail_after_partial_write)
+    cache.put("q", "duckdb", pd.DataFrame({"n": [2]}))
+
+    pd.testing.assert_frame_equal(cache.get("q", "duckdb"), previous)
+    assert list(tmp_path.glob("*.tmp")) == []
+
+
 def test_entry_removed_during_stat_is_a_miss(monkeypatch, tmp_path):
     cache = QueryCache(root=tmp_path)
 
