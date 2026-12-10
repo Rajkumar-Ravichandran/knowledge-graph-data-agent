@@ -66,6 +66,45 @@ def test_read_restricts_permissions_on_legacy_cache_entry(tmp_path):
     assert stat.S_IMODE(entry.stat().st_mode) == 0o600
 
 
+@pytest.mark.skipif(
+    not hasattr(os, "O_NOFOLLOW"),
+    reason="opening entries without following symlinks requires POSIX",
+)
+def test_symlinked_cache_entry_is_not_read_or_chmodded(tmp_path):
+    source = QueryCache(root=tmp_path / "source")
+    frame = pd.DataFrame({"private_value": [42]})
+    source.put("q", "duckdb", frame)
+    source_entry = next(source.root.glob("*.json"))
+    source_entry.chmod(0o644)
+    original = source_entry.read_text()
+
+    cache = QueryCache(root=tmp_path / "queries")
+    cache.root.mkdir()
+    entry = cache._path("q", "duckdb")
+    entry.symlink_to(source_entry)
+
+    assert cache.get("q", "duckdb") is None
+    assert stat.S_IMODE(source_entry.stat().st_mode) == 0o644
+    assert source_entry.read_text() == original
+
+
+def test_symlinked_cache_root_is_not_read_written_or_cleared(tmp_path):
+    target = tmp_path / "outside"
+    target.mkdir()
+    keep = target / "keep.json"
+    keep.write_text("preserve")
+    link = tmp_path / "queries"
+    link.symlink_to(target, target_is_directory=True)
+    cache = QueryCache(root=link)
+
+    assert cache.get("q", "duckdb") is None
+    cache.put("q", "duckdb", pd.DataFrame({"n": [1]}))
+
+    assert cache.clear() == 0
+    assert keep.read_text() == "preserve"
+    assert list(target.glob("*.json")) == [keep]
+
+
 def test_interval_column_is_not_cached_and_never_crashes(tmp_path):
     import duckdb
 
