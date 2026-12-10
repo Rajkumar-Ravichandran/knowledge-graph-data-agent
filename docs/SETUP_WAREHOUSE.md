@@ -72,7 +72,7 @@ A backend is any object with:
 | `name` | `str` | Cache namespace, traces, `spa doctor` |
 | `dialect` | `str` | The sqlglot dialect the guard and the contract parse with (`"snowflake"`, `"bigquery"`, `"postgres"`, `"databricks"`, `"duckdb"`, ...) |
 | `query(sql: str) -> pandas.DataFrame` | method | Execute one already-checked statement |
-| `cache_token() -> str` | optional method | Stable identity of the data source and snapshot; enables caching and separates results |
+| `cache_token() -> str` | optional method | Stable identity of the data source and snapshot; enables isolated query and schema caching |
 
 The factory you register is called with the expanded settings mapping: `factory(settings:
 dict) -> backend`. A class whose `__init__` takes `settings` works.

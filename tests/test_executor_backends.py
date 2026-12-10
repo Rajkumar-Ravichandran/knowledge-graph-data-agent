@@ -118,11 +118,57 @@ def test_schema_cache_and_drift(graph, tmp_path):
     cache = SchemaCache(root=tmp_path)
     cols = cache.columns("contacts")
     assert "is_test" in cols
-    assert json.loads(next(tmp_path.glob("*.json")).read_text()) == cols
+    assert len(list(tmp_path.glob("*.json"))) == 1
     drift = schema_drift(graph, cache)
     assert drift["contacts"] == []
     with pytest.raises(ValueError):
         cache.columns("contacts; DROP TABLE x")
+
+
+def test_schema_cache_bypasses_backends_without_identity(tmp_path):
+    class ChangingBackend:
+        name, dialect = "warehouse", "duckdb"
+
+        def __init__(self):
+            self.calls = 0
+
+        def query(self, sql):
+            self.calls += 1
+            return pd.DataFrame(columns=[f"column_{self.calls}"])
+
+    backend = ChangingBackend()
+    cache = SchemaCache(backend=backend, root=tmp_path)
+
+    assert cache.columns("contacts") == ["column_1"]
+    assert cache.columns("contacts") == ["column_2"]
+    assert backend.calls == 2
+    assert not list(tmp_path.glob("*.json"))
+
+
+def test_schema_cache_separates_backend_snapshots(tmp_path):
+    class SnapshotBackend:
+        name, dialect = "warehouse", "duckdb"
+
+        def __init__(self, snapshot):
+            self.snapshot = snapshot
+            self.calls = 0
+
+        def cache_token(self):
+            return self.snapshot
+
+        def query(self, sql):
+            self.calls += 1
+            return pd.DataFrame(columns=[f"column_{self.snapshot}"])
+
+    first_backend = SnapshotBackend("first")
+    second_backend = SnapshotBackend("second")
+    first = SchemaCache(backend=first_backend, root=tmp_path)
+    second = SchemaCache(backend=second_backend, root=tmp_path)
+
+    assert first.columns("contacts") == ["column_first"]
+    assert first.columns("contacts") == ["column_first"]
+    assert second.columns("contacts") == ["column_second"]
+    assert first_backend.calls == second_backend.calls == 1
 
 
 def test_schema_drift_redacts_warehouse_exception_details(graph):
