@@ -17,7 +17,14 @@ def test_agent_exception_text_is_not_written_to_eval_results(monkeypatch, graph)
 
     result = runner.run_sql_suite(
         graph,
-        [{"id": "credential-error", "question": "q", "gold_sql": "SELECT 1", "expect": {"metrics": ["metric"]}}],
+        [
+            {
+                "id": "credential-error",
+                "question": "q",
+                "gold_sql": "SELECT 1",
+                "expect": {"metrics": ["metric"]},
+            }
+        ],
         failing_agent,
     )
 
@@ -41,7 +48,5 @@ def test_rca_exception_text_is_not_written_to_eval_results(monkeypatch):
         [{"id": "credential-error", "metric": "m", "baseline": [1], "current": [2]}],
     )
 
-    assert result.items == [
-        {"id": "credential-error", "pass": False, "error": "RuntimeError"}
-    ]
+    assert result.items == [{"id": "credential-error", "pass": False, "error": "RuntimeError"}]
     assert "synthetic-eval-secret" not in repr(result.items)
