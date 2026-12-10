@@ -149,6 +149,7 @@ def test_wanted_filters_dirs_subpath_and_types():
         ".ssh/id_ed25519",
         ".aws/credentials",
         "keys/service-account-prod.json",
+        "keys/service-account.json",
         "keys/prod-service-account.json",
     ):
         assert not wanted(path)
@@ -316,6 +317,7 @@ def test_fetch_github_filters_credential_files_before_downloading():
         [
             {"path": ".netrc", "type": "blob", "sha": "private", "size": 20},
             {"path": ".ssh/id_rsa", "type": "blob", "sha": "private", "size": 20},
+            {"path": "keys/service-account.json", "type": "blob", "sha": "private", "size": 20},
         ]
     )
     session = FakeSession(routes)
@@ -323,9 +325,12 @@ def test_fetch_github_filters_credential_files_before_downloading():
     result = fetch("acme/pipes", ref="main", client=GitHubClient(session=session))
 
     assert {file.path for file in result.files} == {"sql/a.sql", "sql/b.sql"}
-    assert result.skipped_filtered == 2
+    assert result.skipped_filtered == 3
     assert len(session.seen) == 3
-    assert not any("/.netrc" in url or "/.ssh/id_rsa" in url for url, _ in session.seen)
+    assert not any(
+        "/.netrc" in url or "/.ssh/id_rsa" in url or "service-account.json" in url
+        for url, _ in session.seen
+    )
 
 
 @pytest.mark.parametrize("retries", [0, -1, True, 1.5])

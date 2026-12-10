@@ -51,6 +51,7 @@ SENSITIVE_NAMES = {
     "id_ecdsa",
     "id_ed25519",
     "id_rsa",
+    "service-account.json",
 }
 MAX_FILE_BYTES = 512 * 1024
 GITHUB_RE = re.compile(r"^(?:https?://github\.com/)?([\w.-]+)/([\w.-]+?)(?:\.git)?/?$")
