@@ -29,6 +29,8 @@ BLOCKED = [
     ("SELECT http_put('https://example.test', 'payload')", "http_put"),
     ("SELECT http_patch('https://example.test', 'payload')", "http_patch"),
     ("SELECT http_delete('https://example.test')", "http_delete"),
+    ("SELECT http_post_form('https://example.test', 'form-data')", "http_post_form"),
+    ("SELECT http_post_multipart('https://example.test', 'payload')", "http_post_multipart"),
     ("ATTACH 'x.db' AS x", "SELECT"),
     ("COPY t TO 'out.csv'", "SELECT"),
     ("PRAGMA database_list", "SELECT"),

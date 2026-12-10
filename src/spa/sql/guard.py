@@ -89,6 +89,8 @@ _DENIED_FUNCTIONS = {
     "http_put",
     "http_patch",
     "http_delete",
+    "http_post_form",
+    "http_post_multipart",
 }
 # Whole families of DuckDB functions that read files, catalogs, secrets or settings.
 _DENIED_PREFIXES = ("read_", "duckdb_", "pragma_", "sqlite_", "postgres_", "mysql_", "iceberg_")
