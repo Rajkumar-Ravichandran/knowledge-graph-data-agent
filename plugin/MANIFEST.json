@@ -1037,7 +1037,7 @@
       "source": "src/spa/sql/executor.py"
     },
     "lib/spa/sql/guard.py": {
-      "sha256": "81fb7dc055d13f45ded35d172d9f5c6d833984bb2c2709c533b855072e7a5a72",
+      "sha256": "3c6a5fbf5bc90d693271d3172e5c92d66b922ffbfb9e078cc0c68e41b106e883",
       "source": "src/spa/sql/guard.py"
     },
     "lib/spa/sql/schema_cache.py": {
