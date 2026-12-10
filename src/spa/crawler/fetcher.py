@@ -180,7 +180,10 @@ class GitHubClient:
         for attempt in range(self.retries):
             self.calls += 1
             try:
-                resp = self.session.get(url, headers=self.headers, timeout=30)
+                request_options = {"stream": True} if raw else {}
+                resp = self.session.get(
+                    url, headers=self.headers, timeout=30, **request_options
+                )
             except Exception as e:
                 request_error = type(e).__module__.split(".", 1)[0] == "requests"
                 if (
@@ -194,7 +197,25 @@ class GitHubClient:
                 self.sleep(2**attempt)
                 continue
             if resp.status_code == 200:
-                return resp.content if raw else resp.json()
+                if not raw:
+                    return resp.json()
+                chunks = []
+                size = 0
+                try:
+                    for chunk in resp.iter_content(chunk_size=64 * 1024):
+                        if not chunk:
+                            continue
+                        size += len(chunk)
+                        if size > MAX_FILE_BYTES:
+                            raise FetchError(
+                                f"GitHub file exceeds maximum size of {MAX_FILE_BYTES} bytes"
+                            )
+                        chunks.append(chunk)
+                    return b"".join(chunks)
+                finally:
+                    close = getattr(resp, "close", None)
+                    if close is not None:
+                        close()
             if resp.status_code in (403, 429) and "rate limit" in resp.text.lower():
                 raise FetchError("GitHub rate limit hit; set GITHUB_TOKEN or try later")
             if resp.status_code == 404:

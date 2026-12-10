@@ -20,7 +20,15 @@ from spa.crawler.extract import (
     extract_sql,
     sql_strings_in_code,
 )
-from spa.crawler.fetcher import FetchError, GitHubClient, fetch, parse_github, source_key, wanted
+from spa.crawler.fetcher import (
+    MAX_FILE_BYTES,
+    FetchError,
+    GitHubClient,
+    fetch,
+    parse_github,
+    source_key,
+    wanted,
+)
 from spa.kg.loader import parse_markdown
 
 DAY = dt.date(2026, 1, 10)
@@ -215,12 +223,16 @@ class FakeResponse:
     def json(self):
         return self._payload
 
+    def iter_content(self, chunk_size):
+        for offset in range(0, len(self.content), chunk_size):
+            yield self.content[offset : offset + chunk_size]
+
 
 class FakeSession:
     def __init__(self, routes):
         self.routes, self.seen = routes, []
 
-    def get(self, url, headers=None, timeout=None):
+    def get(self, url, headers=None, timeout=None, stream=False):
         self.seen.append((url, headers))
         for key, resp in self.routes.items():
             if key in url:
@@ -322,11 +334,11 @@ def test_github_client_retries_transient_connection_failures():
             super().__init__({"/repos/acme/x": FakeResponse(200, {"default_branch": "main"})})
             self.fail_once = True
 
-        def get(self, url, headers=None, timeout=None):
+        def get(self, url, headers=None, timeout=None, stream=False):
             if self.fail_once:
                 self.fail_once = False
                 raise ConnectionError("temporary connection reset")
-            return super().get(url, headers=headers, timeout=timeout)
+            return super().get(url, headers=headers, timeout=timeout, stream=stream)
 
     client = GitHubClient(session=FlakySession(), token="", sleep=lambda _: None)
     assert client.default_branch("acme", "x") == "main"
@@ -335,7 +347,7 @@ def test_github_client_retries_transient_connection_failures():
 
 def test_github_client_reports_exhausted_connection_failures():
     class OfflineSession(FakeSession):
-        def get(self, url, headers=None, timeout=None):
+        def get(self, url, headers=None, timeout=None, stream=False):
             raise TimeoutError("network unavailable")
 
     client = GitHubClient(session=OfflineSession({}), retries=2, token="", sleep=lambda _: None)
@@ -356,6 +368,29 @@ def test_github_client_encodes_branch_refs_and_raw_paths():
     assert client.raw("acme", "pipes", "feature/retry", "docs/metric notes.md") == b"notes"
     assert "/git/trees/feature%2Fretry?recursive=1" in session.seen[0][0]
     assert "/feature%2Fretry/docs/metric%20notes.md" in session.seen[1][0]
+
+
+def test_github_client_bounds_streamed_raw_downloads():
+    class LargeResponse(FakeResponse):
+        yielded = 0
+
+        def iter_content(self, chunk_size):
+            while self.yielded <= MAX_FILE_BYTES:
+                chunk = b"x" * chunk_size
+                self.yielded += len(chunk)
+                yield chunk
+
+    response = LargeResponse(200)
+    client = GitHubClient(
+        session=FakeSession({"raw.githubusercontent.com": response}),
+        token="",
+        sleep=lambda _: None,
+    )
+
+    with pytest.raises(FetchError, match="exceeds maximum size"):
+        client.raw("acme", "pipes", "main", "large.sql")
+
+    assert response.yielded <= MAX_FILE_BYTES + 64 * 1024
 
 
 def test_truncated_tree_is_an_error():
