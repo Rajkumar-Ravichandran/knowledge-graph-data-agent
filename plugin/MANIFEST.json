@@ -1109,7 +1109,7 @@
       "source": "generated"
     },
     "scripts/voc_query.py": {
-      "sha256": "1eb4c44354c41aba55ec57fc669ffb51f020ed6cc5f9e661c8059ca5a95f8d23",
+      "sha256": "497c8f5031b97634e96f98fd5eb8d614047f951175cd2c8ec3fcf5c21cfa8ab9",
       "source": "scripts/voc_query.py"
     },
     "scripts/voc_setup.sh": {
