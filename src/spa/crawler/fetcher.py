@@ -271,7 +271,9 @@ def fetch_github(
     fetched_count = 0
     for blob in sorted(client.tree(owner, repo, ref), key=lambda b: b["path"]):
         path, sha, size = blob["path"], blob["sha"], int(blob.get("size") or 0)
-        if not wanted(path, include, subpath) or size > MAX_FILE_BYTES:
+        # Git trees encode symlinks as blobs with mode 120000. Never fetch their raw
+        # paths: a link with an innocuous name can resolve to credentials or local state.
+        if blob.get("mode") == "120000" or not wanted(path, include, subpath) or size > MAX_FILE_BYTES:
             result.skipped_filtered += 1
             continue
         if known.get(path) == sha:

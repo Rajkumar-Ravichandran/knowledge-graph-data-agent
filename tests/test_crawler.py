@@ -399,6 +399,27 @@ def test_fetch_github_filters_env_files_before_downloading():
     assert not any("/.env" in url for url, _ in session.seen)
 
 
+def test_fetch_github_skips_symlink_blobs_before_downloading():
+    routes = _github_routes()
+    routes["/repos/acme/pipes/git/trees/main"]._payload["tree"].append(
+        {
+            "path": "docs/harmless-name.md",
+            "type": "blob",
+            "mode": "120000",
+            "sha": "symlink-target",
+            "size": 24,
+        }
+    )
+    session = FakeSession(routes)
+
+    result = fetch("acme/pipes", ref="main", client=GitHubClient(session=session))
+
+    assert {file.path for file in result.files} == {"sql/a.sql", "sql/b.sql"}
+    assert result.skipped_filtered == 1
+    assert len(session.seen) == 3
+    assert not any("harmless-name.md" in url for url, _ in session.seen)
+
+
 def test_fetch_github_filters_credential_files_before_downloading():
     routes = _github_routes()
     tree = routes["/repos/acme/pipes/git/trees/main"]._payload["tree"]
