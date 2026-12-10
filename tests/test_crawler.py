@@ -154,6 +154,8 @@ def test_wanted_filters_dirs_subpath_and_types():
         "certs/client.PEM",
         "secrets/signing-key.p8",
         "secrets/identity.p12",
+        ".config/gcloud/application_default_credentials.json",
+        "config/token.json",
     ):
         assert not wanted(path)
 
@@ -183,15 +185,18 @@ def test_fetch_local_skips_credential_files_before_reading(tmp_path, monkeypatch
     netrc = tmp_path / ".netrc"
     ssh_key = tmp_path / ".ssh" / "id_ed25519"
     private_key = tmp_path / "secrets" / "signing-key.pem"
+    gcloud_token = tmp_path / ".config" / "gcloud" / "application_default_credentials.json"
     ssh_key.parent.mkdir()
     private_key.parent.mkdir()
+    gcloud_token.parent.mkdir(parents=True)
     netrc.write_text("machine example login fixture password secret")
     ssh_key.write_text("private key fixture")
     private_key.write_text("private key fixture")
+    gcloud_token.write_text("credential fixture")
     original_read_bytes = Path.read_bytes
 
     def guarded_read_bytes(path):
-        if path in {netrc, ssh_key, private_key}:
+        if path in {netrc, ssh_key, private_key, gcloud_token}:
             raise AssertionError("credential files must not be read")
         return original_read_bytes(path)
 
@@ -200,7 +205,7 @@ def test_fetch_local_skips_credential_files_before_reading(tmp_path, monkeypatch
     result = fetch(str(tmp_path))
 
     assert result.files == []
-    assert result.skipped_filtered == 3
+    assert result.skipped_filtered == 4
 
 
 def test_fetch_local_skips_binary_and_unchanged(tmp_path):
@@ -325,6 +330,12 @@ def test_fetch_github_filters_credential_files_before_downloading():
             {"path": ".ssh/id_rsa", "type": "blob", "sha": "private", "size": 20},
             {"path": "keys/service-account.json", "type": "blob", "sha": "private", "size": 20},
             {"path": "secrets/signing-key.pem", "type": "blob", "sha": "private", "size": 20},
+            {
+                "path": ".config/gcloud/application_default_credentials.json",
+                "type": "blob",
+                "sha": "private",
+                "size": 20,
+            },
         ]
     )
     session = FakeSession(routes)
@@ -332,13 +343,14 @@ def test_fetch_github_filters_credential_files_before_downloading():
     result = fetch("acme/pipes", ref="main", client=GitHubClient(session=session))
 
     assert {file.path for file in result.files} == {"sql/a.sql", "sql/b.sql"}
-    assert result.skipped_filtered == 4
+    assert result.skipped_filtered == 5
     assert len(session.seen) == 3
     assert not any(
         "/.netrc" in url
         or "/.ssh/id_rsa" in url
         or "service-account.json" in url
         or "signing-key.pem" in url
+        or "application_default_credentials.json" in url
         for url, _ in session.seen
     )
 
