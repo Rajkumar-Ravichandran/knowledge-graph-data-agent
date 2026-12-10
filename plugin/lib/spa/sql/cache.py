@@ -15,6 +15,7 @@ import hashlib
 import io
 import json
 import math
+import os
 import re
 import time
 from pathlib import Path
@@ -44,6 +45,17 @@ def _normalize(sql: str) -> str:
 
 def _key(sql: str, backend: str) -> str:
     return hashlib.sha256(f"{backend}\n{_normalize(sql)}".encode()).hexdigest()[:32]
+
+
+def _write_private_json(path: Path, payload: dict) -> None:
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    fd = os.open(path, flags, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as stream:
+        if hasattr(os, "fchmod"):
+            os.fchmod(stream.fileno(), 0o600)
+        json.dump(payload, stream)
 
 
 class QueryCache:
@@ -94,8 +106,10 @@ class QueryCache:
         except Exception:  # cannot be represented faithfully: do not cache it
             return
         try:
-            self.root.mkdir(parents=True, exist_ok=True)
-            self._path(sql, backend).write_text(json.dumps(payload))
+            self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
+            if os.name != "nt":
+                self.root.chmod(0o700)
+            _write_private_json(self._path(sql, backend), payload)
         except OSError:
             # Caching is an optimization; an unavailable cache must not fail a successful query.
             return

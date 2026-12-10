@@ -1,6 +1,10 @@
+import os
+import stat
+
 import pandas as pd
 import pytest
 
+from spa.sql import cache as cache_module
 from spa.sql.cache import QueryCache, _key
 
 
@@ -33,6 +37,20 @@ def test_round_trip_and_clear(tmp_path):
     assert cache.clear() == 1
 
 
+@pytest.mark.skipif(os.name == "nt", reason="POSIX permission bits are required")
+def test_cache_data_is_owner_only_even_when_cache_directory_preexists(tmp_path):
+    root = tmp_path / "queries"
+    root.mkdir(mode=0o755)
+    root.chmod(0o755)
+    cache = QueryCache(root=root)
+
+    cache.put("SELECT private_value FROM contacts", "duckdb", pd.DataFrame({"n": [1]}))
+
+    entry = next(root.glob("*.json"))
+    assert stat.S_IMODE(root.stat().st_mode) == 0o700
+    assert stat.S_IMODE(entry.stat().st_mode) == 0o600
+
+
 def test_interval_column_is_not_cached_and_never_crashes(tmp_path):
     import duckdb
 
@@ -61,7 +79,7 @@ def test_cache_write_failure_is_a_miss(monkeypatch, tmp_path):
     def fail_write(*args, **kwargs):
         raise OSError("cache volume is read-only")
 
-    monkeypatch.setattr(type(tmp_path), "write_text", fail_write)
+    monkeypatch.setattr(cache_module, "_write_private_json", fail_write)
 
     cache.put("q", "duckdb", pd.DataFrame({"n": [1]}))
 

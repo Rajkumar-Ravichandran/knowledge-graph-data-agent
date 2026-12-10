@@ -1021,7 +1021,7 @@
       "source": "src/spa/sql/builder.py"
     },
     "lib/spa/sql/cache.py": {
-      "sha256": "5b248928e478c5f0035da148e856c90d0671e94052b84716585ff2e3b60d0fce",
+      "sha256": "caf98fe4073ded9630686f9a4f3240a96bd8ebbb6ffef27f90ea93d07fb0a8eb",
       "source": "src/spa/sql/cache.py"
     },
     "lib/spa/sql/contract.py": {
