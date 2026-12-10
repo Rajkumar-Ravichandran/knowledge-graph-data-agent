@@ -143,6 +143,15 @@ def test_wanted_filters_dirs_subpath_and_types():
     assert not wanted("config/.env.local", include=[".env"])
     assert not wanted(".ENV", include=[".env"])
     assert not wanted("config/.Env.production", include=[".env"])
+    for path in (
+        ".netrc",
+        "config/.NPMRC",
+        ".ssh/id_ed25519",
+        ".aws/credentials",
+        "keys/service-account-prod.json",
+        "keys/prod-service-account.json",
+    ):
+        assert not wanted(path)
 
 
 def test_fetch_local_skips_env_files_before_reading(tmp_path, monkeypatch):
@@ -156,6 +165,27 @@ def test_fetch_local_skips_env_files_before_reading(tmp_path, monkeypatch):
     def guarded_read_bytes(path):
         if path in {root_env, nested_env}:
             raise AssertionError("environment files must not be read")
+        return original_read_bytes(path)
+
+    monkeypatch.setattr(Path, "read_bytes", guarded_read_bytes)
+
+    result = fetch(str(tmp_path))
+
+    assert result.files == []
+    assert result.skipped_filtered == 2
+
+
+def test_fetch_local_skips_credential_files_before_reading(tmp_path, monkeypatch):
+    netrc = tmp_path / ".netrc"
+    ssh_key = tmp_path / ".ssh" / "id_ed25519"
+    ssh_key.parent.mkdir()
+    netrc.write_text("machine example login fixture password secret")
+    ssh_key.write_text("private key fixture")
+    original_read_bytes = Path.read_bytes
+
+    def guarded_read_bytes(path):
+        if path in {netrc, ssh_key}:
+            raise AssertionError("credential files must not be read")
         return original_read_bytes(path)
 
     monkeypatch.setattr(Path, "read_bytes", guarded_read_bytes)
@@ -277,6 +307,25 @@ def test_fetch_github_filters_env_files_before_downloading():
     assert result.skipped_filtered == 1
     assert len(session.seen) == 3
     assert not any("/.env" in url for url, _ in session.seen)
+
+
+def test_fetch_github_filters_credential_files_before_downloading():
+    routes = _github_routes()
+    tree = routes["/repos/acme/pipes/git/trees/main"]._payload["tree"]
+    tree.extend(
+        [
+            {"path": ".netrc", "type": "blob", "sha": "private", "size": 20},
+            {"path": ".ssh/id_rsa", "type": "blob", "sha": "private", "size": 20},
+        ]
+    )
+    session = FakeSession(routes)
+
+    result = fetch("acme/pipes", ref="main", client=GitHubClient(session=session))
+
+    assert {file.path for file in result.files} == {"sql/a.sql", "sql/b.sql"}
+    assert result.skipped_filtered == 2
+    assert len(session.seen) == 3
+    assert not any("/.netrc" in url or "/.ssh/id_rsa" in url for url, _ in session.seen)
 
 
 @pytest.mark.parametrize("retries", [0, -1, True, 1.5])

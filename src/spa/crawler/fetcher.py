@@ -39,6 +39,19 @@ SKIP_DIRS = {
     ".vscode",
     "target",
 }
+SKIP_SENSITIVE_DIRS = {".aws", ".ssh", ".kube"}
+SENSITIVE_NAMES = {
+    ".dockerconfigjson",
+    ".netrc",
+    ".npmrc",
+    ".pypirc",
+    "credentials",
+    "credentials.json",
+    "id_dsa",
+    "id_ecdsa",
+    "id_ed25519",
+    "id_rsa",
+}
 MAX_FILE_BYTES = 512 * 1024
 GITHUB_RE = re.compile(r"^(?:https?://github\.com/)?([\w.-]+)/([\w.-]+?)(?:\.git)?/?$")
 
@@ -75,7 +88,15 @@ def parse_github(source: str) -> tuple[str, str] | None:
 
 def wanted(path: str, include: Iterable[str] | None = None, subpath: str = "") -> bool:
     p = PurePosixPath(path)
-    if any(part.lower() == ".env" or part.lower().startswith(".env.") for part in p.parts):
+    lowered_parts = {part.lower() for part in p.parts}
+    filename = p.name.lower()
+    if (
+        any(part == ".env" or part.startswith(".env.") for part in lowered_parts)
+        or lowered_parts.intersection(SKIP_SENSITIVE_DIRS)
+        or filename in SENSITIVE_NAMES
+        or filename.startswith("service-account-")
+        or filename.endswith("-service-account.json")
+    ):
         return False
     if any(part in SKIP_DIRS for part in p.parts[:-1]):
         return False
