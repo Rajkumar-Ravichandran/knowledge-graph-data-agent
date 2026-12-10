@@ -937,7 +937,7 @@
       "source": "src/spa/integrations/__init__.py"
     },
     "lib/spa/integrations/archive.py": {
-      "sha256": "8791defe429c1915baace799b9c273ed6b4b65b041070648fee2b3929cfa5865",
+      "sha256": "54844d6fd8065c0921460a1b37eb2dd8034007e48128df209bd09d35b9c4ab26",
       "source": "src/spa/integrations/archive.py"
     },
     "lib/spa/integrations/google.py": {

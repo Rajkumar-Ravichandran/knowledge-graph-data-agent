@@ -88,6 +88,32 @@ def test_s3_needs_bucket_and_surfaces_auth_errors(report, monkeypatch):
         archive.archive_output(report, "rca", backend=backend)
 
 
+def test_s3_upload_and_verification_errors_do_not_echo_exception_contents(report):
+    secret = "synthetic-aws-private-value"
+
+    class LeakingUpload(FakeS3):
+        def put_object(self, **kw):
+            raise RuntimeError(f"request failed with credential={secret}")
+
+    upload = archive.S3Backend(bucket="b", client=LeakingUpload())
+    with pytest.raises(archive.ArchiveError) as upload_error:
+        archive.archive_output(report, "rca", backend=upload, today=DAY)
+    assert secret not in str(upload_error.value)
+    assert "RuntimeError" in str(upload_error.value)
+    assert upload_error.value.__suppress_context__
+
+    class LeakingVerification(FakeS3):
+        def head_object(self, **kw):
+            raise RuntimeError(f"request failed with credential={secret}")
+
+    verification = archive.S3Backend(bucket="b", client=LeakingVerification())
+    with pytest.raises(archive.ArchiveError) as verification_error:
+        archive.archive_output(report, "rca", backend=verification, today=DAY)
+    assert secret not in str(verification_error.value)
+    assert "RuntimeError" in str(verification_error.value)
+    assert verification_error.value.__suppress_context__
+
+
 def test_archive_cli(report, tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("SPA_ARCHIVE_DIR", str(tmp_path / "arch"))
     assert archive.main([str(report), "--kind", "adhoc"]) == 0
