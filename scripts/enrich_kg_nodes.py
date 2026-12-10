@@ -49,7 +49,10 @@ def literal_drift(graph: Graph, query, limit: int = 50) -> dict[str, dict[str, l
             try:
                 seen = {str(r[0]) for r in query(f"{sql} LIMIT {limit}") if r[0] is not None}
             except Exception as e:
-                print(f"warning: {node.id}.{column}: {e}", file=sys.stderr)
+                print(
+                    f"warning: {node.id}.{column}: warehouse query failed ({type(e).__name__})",
+                    file=sys.stderr,
+                )
                 continue
             extra = sorted(seen - {str(v) for v in documented or []})
             if extra:

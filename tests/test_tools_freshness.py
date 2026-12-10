@@ -178,6 +178,19 @@ def test_enrich_reports_drift_and_stages(kg, db, capsys):
     assert "priority:" in draft and "change_type: update" in draft
 
 
+def test_enrich_redacts_warehouse_error_text(kg, capsys):
+    script = load_script("enrich_kg_nodes")
+
+    def broken_query(sql):
+        raise RuntimeError("connection password=synthetic-private-value")
+
+    drift = script.literal_drift(load_graph(kg), broken_query)
+    assert drift == {}
+    error = capsys.readouterr().err
+    assert "warehouse query failed (RuntimeError)" in error
+    assert "synthetic-private-value" not in error
+
+
 def test_enrich_writes_sources_block_idempotently(kg, db):
     script = load_script("enrich_kg_nodes")
     sources = kg / "SOURCES.md"
