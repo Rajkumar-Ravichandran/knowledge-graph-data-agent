@@ -209,19 +209,29 @@ def test_fetch_rejects_invalid_file_limits(tmp_path, max_files):
 
 
 class FakeResponse:
-    def __init__(self, status, payload=None, content=b"", text=""):
+    def __init__(self, status, payload=None, content=b"", text="", headers=None):
         self.status_code, self._payload, self.content, self.text = status, payload, content, text
+        self.headers = headers or {}
+        self.closed = False
 
     def json(self):
         return self._payload
 
+    def iter_content(self, chunk_size=1):
+        for start in range(0, len(self.content), chunk_size):
+            yield self.content[start : start + chunk_size]
+
+    def close(self):
+        self.closed = True
+
 
 class FakeSession:
     def __init__(self, routes):
-        self.routes, self.seen = routes, []
+        self.routes, self.seen, self.stream_flags = routes, [], []
 
-    def get(self, url, headers=None, timeout=None):
+    def get(self, url, headers=None, timeout=None, stream=False):
         self.seen.append((url, headers))
+        self.stream_flags.append(stream)
         for key, resp in self.routes.items():
             if key in url:
                 return resp.pop(0) if isinstance(resp, list) else resp
@@ -340,6 +350,44 @@ def test_github_client_encodes_branch_refs_and_raw_paths():
     assert client.raw("acme", "pipes", "feature/retry", "docs/metric notes.md") == b"notes"
     assert "/git/trees/feature%2Fretry?recursive=1" in session.seen[0][0]
     assert "/feature%2Fretry/docs/metric%20notes.md" in session.seen[1][0]
+
+
+def test_github_raw_download_enforces_streamed_byte_limit():
+    routes = {
+        "/within-limit": FakeResponse(200, content=b"1234"),
+        "/over-limit": FakeResponse(200, content=b"12345"),
+        "/declared-too-large": FakeResponse(
+            200, content=b"", headers={"Content-Length": "5"}
+        ),
+        "/not-found": FakeResponse(404),
+    }
+    session = FakeSession(routes)
+    client = GitHubClient(session=session, token="", sleep=lambda _: None)
+
+    assert client.raw("acme", "pipes", "main", "within-limit", max_bytes=4) == b"1234"
+    with pytest.raises(FetchError, match="4-byte download limit"):
+        client.raw("acme", "pipes", "main", "over-limit", max_bytes=4)
+    with pytest.raises(FetchError, match="4-byte download limit"):
+        client.raw("acme", "pipes", "main", "declared-too-large", max_bytes=4)
+    with pytest.raises(FetchError, match="not found"):
+        client.raw("acme", "pipes", "main", "not-found", max_bytes=4)
+    assert all(session.stream_flags)
+    assert all(response.closed for response in routes.values())
+
+
+def test_fetch_github_caps_blob_when_remote_size_changes(monkeypatch):
+    monkeypatch.setattr("spa.crawler.fetcher.MAX_FILE_BYTES", 4)
+    routes = _github_routes()
+    routes["/repos/acme/pipes/git/trees/main"]._payload["tree"] = [
+        {"path": "sql/a.sql", "type": "blob", "sha": "s1", "size": 4}
+    ]
+    routes["/main/sql/a.sql"] = FakeResponse(200, content=b"12345")
+    session = FakeSession(routes)
+
+    with pytest.raises(FetchError, match="4-byte download limit"):
+        fetch("acme/pipes", ref="main", client=GitHubClient(session=session, token=""))
+    assert session.stream_flags[-1]
+    assert routes["/main/sql/a.sql"].closed
 
 
 def test_truncated_tree_is_an_error():
