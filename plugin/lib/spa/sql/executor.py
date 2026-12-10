@@ -51,7 +51,7 @@ def run_sql(
         cache = cache or QueryCache()
         token = getattr(backend, "cache_token", None)
         cache_ns = None
-        if callable(token):
+        if use_cache and callable(token):
             try:
                 identity = token()
                 if isinstance(identity, str) and identity.strip():

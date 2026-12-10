@@ -42,6 +42,28 @@ def test_backend_without_cache_identity_cannot_reuse_another_source_result(graph
     assert second.df["n"].tolist() == [2]
 
 
+def test_disabling_cache_skips_backend_cache_identity(graph, tmp_path):
+    class Backend:
+        name, dialect = "warehouse", "duckdb"
+
+        def cache_token(self):
+            raise AssertionError("cache identity should not be requested")
+
+        def query(self, sql):
+            return pd.DataFrame({"n": [1]})
+
+    result = run_sql(
+        OK_SQL,
+        graph,
+        backend=Backend(),
+        cache=QueryCache(tmp_path / "q"),
+        use_cache=False,
+    )
+
+    assert not result.cached
+    assert result.df["n"].tolist() == [1]
+
+
 def test_cache_key_ignores_whitespace_but_not_literal_case(tmp_path):
     sql = "select n from t where c = 'chat'"
     QueryCache(tmp_path, ttl_s=0).put(sql, "duckdb", pd.DataFrame({"a": [1]}))

@@ -1033,7 +1033,7 @@
       "source": "src/spa/sql/duckdb_safe.py"
     },
     "lib/spa/sql/executor.py": {
-      "sha256": "dc190b6b55a51b715566c4567f9d9a87930430c932fbf4143bad818acd3b436d",
+      "sha256": "2a1fe069be30be91dd9ee22f56238891b6318bc85b1bdff37b40763f9aea840a",
       "source": "src/spa/sql/executor.py"
     },
     "lib/spa/sql/guard.py": {
