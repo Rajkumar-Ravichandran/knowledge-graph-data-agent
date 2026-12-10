@@ -58,10 +58,11 @@ drop, and the judge returns `L1 verdict: PASS`. New to the project? Start with
 [docs/ONBOARDING.md](docs/ONBOARDING.md).
 
 The resolver accepts relative periods against the current date: `yesterday`, `last week`, `last month`
-(the previous Sunday-based reporting week or calendar month), rolling windows such as `last 7 days`
-or `past 30 days` (1–366 inclusive days ending today; standalone `previous N days` ends yesterday,
-and in a comparison it immediately precedes the other window), and week, month, quarter, or year to date. Rolling windows can be compared, for example
-`last 7 days vs previous 7 days`. It writes the resolved
+(the previous Sunday-based reporting week or calendar month), rolling windows such as `last 7 days`,
+`past 30 days`, or `last 2 weeks` (1–366 inclusive days ending today; `N weeks` means `7 × N` days;
+standalone `previous N days/weeks` ends yesterday, and in a comparison it immediately precedes the
+other window), and week, month, quarter, or year to date. Rolling windows can be compared, for example
+`last 7 days vs previous 7 days` or `last 2 weeks vs previous 2 weeks`. It writes the resolved
 ISO date window into the artifact so downstream analysis uses explicit dates.
 Year-over-year questions such as `FCR 2025 vs 2024` also resolve to separate full-year windows.
 

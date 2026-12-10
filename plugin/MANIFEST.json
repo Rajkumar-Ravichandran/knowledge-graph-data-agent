@@ -965,7 +965,7 @@
       "source": "src/spa/kg/loader.py"
     },
     "lib/spa/kg/resolve.py": {
-      "sha256": "a7c24adac4444646c34e7952379ca45d9b531acb0c8923a5ca7f3a4bdb41d524",
+      "sha256": "d6b46ad641544c53b14d9c1bba94f438f79eddff5054c568da6a4271d52a8191",
       "source": "src/spa/kg/resolve.py"
     },
     "lib/spa/kg/review.py": {
