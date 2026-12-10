@@ -92,7 +92,9 @@ python -m mcp_server --backend neo4j
 
 ### Read-only `kg_cypher`
 
-`kg_cypher` returns at most 500 rows and is refused unless three checks agree: a static pass
+`kg_cypher` rejects results over 500 rows; refine larger queries with `LIMIT` so partial
+results cannot be mistaken for complete results. It is refused unless three checks agree: a
+static pass
 (no write or admin clause, no `IN TRANSACTIONS`, no procedure outside a short `db.labels`-style
 allowlist, nothing from `apoc.*`, `dbms.*` or `gds.*`, after removing comments, strings and
 backticks), Neo4j's own `EXPLAIN` plan reporting query type `r`, and a read transaction

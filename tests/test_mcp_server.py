@@ -585,8 +585,7 @@ def test_cypher_stops_consuming_rows_at_the_result_limit():
             return StreamingSession(self)
 
     driver = StreamingDriver()
-    result = Neo4jStore(driver=driver).cypher("MATCH (n) RETURN n")
+    with pytest.raises(ValueError, match=f"exceeds the {MAX_CYPHER_ROWS}-row limit"):
+        Neo4jStore(driver=driver).cypher("MATCH (n) RETURN n")
 
-    assert len(result) == MAX_CYPHER_ROWS
-    assert result[-1] == {"index": MAX_CYPHER_ROWS - 1}
-    assert driver.rows_yielded == MAX_CYPHER_ROWS
+    assert driver.rows_yielded == MAX_CYPHER_ROWS + 1

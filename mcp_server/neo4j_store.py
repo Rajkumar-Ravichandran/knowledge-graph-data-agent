@@ -204,7 +204,13 @@ class Neo4jStore(BaseStore):
                     f"kg_cypher is read-only: Neo4j plans this query as type {kind!r}, not 'r'"
                 )
             rows = tx.run(query, **(params or {}))
-            return [dict(row) for row in islice(rows, MAX_CYPHER_ROWS)]
+            bounded_rows = list(islice(rows, MAX_CYPHER_ROWS + 1))
+            if len(bounded_rows) > MAX_CYPHER_ROWS:
+                raise ValueError(
+                    f"kg_cypher result exceeds the {MAX_CYPHER_ROWS}-row limit; "
+                    "refine the query with LIMIT"
+                )
+            return [dict(row) for row in bounded_rows]
 
         with self.driver.session(database=self.database) as session:
             return session.execute_read(work)
