@@ -170,6 +170,8 @@ def test_wanted_filters_dirs_subpath_and_types():
     "relative_path",
     [
         ".git-credentials",
+        ".GIT/config",
+        ".TERRAFORM/plugins/provider.bin",
         "terraform.tfstate",
         "terraform.tfstate.backup",
         ".terraform.d/credentials.tfrc.json",

@@ -115,7 +115,7 @@ def wanted(path: str, include: Iterable[str] | None = None, subpath: str = "") -
         or filename.endswith("-service-account.json")
     ):
         return False
-    if any(part in SKIP_DIRS for part in p.parts[:-1]):
+    if any(part.lower() in SKIP_DIRS for part in p.parts[:-1]):
         return False
     if subpath and not (path == subpath or path.startswith(subpath.rstrip("/") + "/")):
         return False
