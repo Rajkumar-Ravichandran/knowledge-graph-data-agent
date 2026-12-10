@@ -179,7 +179,9 @@ def check_read_only(sql: str, dialect: str = "duckdb") -> exp.Expression:
     try:
         statements = [s for s in sqlglot.parse(sql, read=dialect) if s is not None]
     except sqlglot.errors.SqlglotError as e:  # parse and tokenizer errors alike
-        raise UnsafeSQLError(f"Could not parse SQL: {e}") from e
+        # Parser exceptions may include snippets from the submitted SQL, which can
+        # contain credentials or private literals. Keep diagnostics content-free.
+        raise UnsafeSQLError(f"Could not parse SQL ({type(e).__name__}).") from None
     except RecursionError as e:
         raise UnsafeSQLError("SQL is nested too deeply to analyse.") from e
     if len(statements) != 1:

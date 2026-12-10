@@ -11,6 +11,25 @@ def test_missing_mandatory_filter_is_an_error(graph):
     assert "c.is_test = FALSE" in res.errors[0]
 
 
+def test_query_analysis_error_does_not_echo_exception_contents(graph, monkeypatch):
+    import spa.sql.contract as contract
+
+    secret = "sk-proj-" + "TESTKEYTESTKEYTESTKEY"
+    monkeypatch.setattr(
+        contract,
+        "traverse_scope",
+        lambda _tree: (_ for _ in ()).throw(ValueError(secret)),
+    )
+
+    result = contract.check_contract(
+        "SELECT COUNT(*) FROM contacts c WHERE c.is_test = FALSE", graph
+    )
+
+    assert not result.ok
+    assert secret not in " ".join(result.errors)
+    assert "ValueError" in result.errors[0]
+
+
 def test_filter_in_join_condition_counts(graph):
     sql = (
         "SELECT COUNT(*) FROM agents a JOIN contacts c "

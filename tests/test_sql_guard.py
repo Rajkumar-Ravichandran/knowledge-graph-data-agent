@@ -49,8 +49,15 @@ def test_writes_files_and_multi_statements_are_blocked(sql, why):
 
 
 def test_unparseable_sql_is_reported_not_raised_raw():
+    secret = "sk-proj-" + "TESTKEYTESTKEYTESTKEY"
     with pytest.raises(UnsafeSQLError, match="parse|one"):
-        check_read_only("SELEC FROM WHERE (")
+        check_read_only(f"SELECT '{secret}' FROM WHERE (")
+
+    with pytest.raises(UnsafeSQLError) as error:
+        check_read_only(f"SELECT '{secret}' FROM WHERE (")
+    assert secret not in str(error.value)
+    assert "ParseError" in str(error.value)
+    assert error.value.__suppress_context__
 
 
 @pytest.mark.parametrize(

@@ -274,7 +274,7 @@ def check_contract(
     try:
         scopes = traverse_scope(tree)
     except Exception as e:  # sqlglot cannot scope some exotic syntax; refuse rather than guess
-        result.errors.append(f"Could not analyse the query structure: {type(e).__name__}: {e}")
+        result.errors.append(f"Could not analyse the query structure ({type(e).__name__}).")
         return result
 
     for cte in tree.find_all(exp.CTE):
