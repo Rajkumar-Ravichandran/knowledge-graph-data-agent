@@ -793,7 +793,7 @@
       "source": "knowledge_graph/methodology/analytical/itt-method.md"
     },
     "knowledge_graph/methodology/analytical/output-format-spec.md": {
-      "sha256": "64fdfc035ac1c431fff8c81cb888df4303935648dfbecd0a440cfc00691bda81",
+      "sha256": "bc87de977bb2c913cf57d7f77cfaca9ce4e8803a096ed848aa9b0ad64d68b9c6",
       "source": "knowledge_graph/methodology/analytical/output-format-spec.md"
     },
     "knowledge_graph/methodology/analytical/rate-mix-method.md": {
@@ -869,7 +869,7 @@
       "source": "src/spa/analytics/stats.py"
     },
     "lib/spa/cli.py": {
-      "sha256": "abef25cbdf54e26ccbc8f25fc188e0a6caa60675cde878690646028d0ff3173b",
+      "sha256": "a1622a4c1c502ccb13578aa14d0fe50deb0e742ba9241721a46e043b05101c4c",
       "source": "src/spa/cli.py"
     },
     "lib/spa/crawler/__init__.py": {
@@ -945,7 +945,7 @@
       "source": "src/spa/integrations/google.py"
     },
     "lib/spa/judge.py": {
-      "sha256": "fbd89556e45c88a33ccf5fc24e5553fc85b4fd68f4ec9ae10a12256be8bc5dc5",
+      "sha256": "fbc147e97cde66aefcec81cbc0ddfb9a25b053920987f62085dcdd778f7427da",
       "source": "src/spa/judge.py"
     },
     "lib/spa/kg/__init__.py": {
@@ -1153,7 +1153,7 @@
       "source": "skills/insights/SKILL.md"
     },
     "skills/judge/SKILL.md": {
-      "sha256": "a0ee648bffded33b7718c5a8ae28f72f7059941830180986a3f0477aec1a8195",
+      "sha256": "acd9003835a683d0535dfd29bf0399c7e1b4764bd7b8540287c49f06fa0b3a48",
       "source": "skills/judge/SKILL.md"
     },
     "skills/kg-resolver/SKILL.md": {

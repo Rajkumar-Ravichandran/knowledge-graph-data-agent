@@ -264,7 +264,7 @@ def cmd_judge(a: argparse.Namespace) -> int:
     from spa.kg import load_graph
 
     text = Path(a.report).read_text(encoding="utf-8")
-    evidence, facts = None, None
+    evidence, facts, locked_sections = None, None, None
     ev_path = Path(a.evidence) if a.evidence else Path(a.report).with_suffix(".evidence.json")
     if ev_path.exists():
         try:
@@ -274,6 +274,7 @@ def cmd_judge(a: argparse.Namespace) -> int:
         if not isinstance(payload, dict):
             raise SpaError("Evidence file must be a JSON object with a `numbers` list.")
         evidence, facts = payload.get("numbers"), payload.get("facts")
+        locked_sections = payload.get("locked_sections")
         if isinstance(facts, dict) and isinstance(payload.get("canonical"), dict):
             facts = {**facts, "canonical": payload["canonical"]}
         if not isinstance(evidence, list) or not all(
@@ -282,11 +283,20 @@ def cmd_judge(a: argparse.Namespace) -> int:
             raise SpaError("Evidence `numbers` must be a list of numbers.")
         if facts is not None and not isinstance(facts, dict):
             raise SpaError("Evidence `facts` must be an object.")
+        if locked_sections is not None:
+            required = {"Answer", "Evidence", "Method", "Caveats", "SIGNALS"}
+            if not isinstance(locked_sections, dict) or set(locked_sections) != required:
+                raise SpaError(
+                    "Evidence `locked_sections` must contain Answer, Evidence, Method, "
+                    "Caveats and SIGNALS."
+                )
+            if not all(isinstance(value, str) for value in locked_sections.values()):
+                raise SpaError("Evidence `locked_sections` values must be strings.")
     elif a.evidence:
         raise SpaError(f"Evidence file not found: {ev_path}")
     if a.require_evidence and evidence is None:
         raise SpaError("--require-evidence: no evidence file, so numbers cannot be checked.")
-    verdict = judge_report(text, load_graph(), evidence, facts)
+    verdict = judge_report(text, load_graph(), evidence, facts, locked_sections)
     if a.json:
         print(
             json.dumps(

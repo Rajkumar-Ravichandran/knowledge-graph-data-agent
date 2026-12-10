@@ -148,8 +148,7 @@ class Verdict:
             lines.append("  [--] numbers NOT checked against evidence (no evidence given)")
         if self.unverified_notes:
             lines.append(
-                "  [--] ## Notes is narrative: grounded and contradiction-checked only; "
-                "needs L2 review"
+                "  [--] ## Notes is narrative: only supported claims are checked; needs L2 review"
             )
         return "\n".join(lines)
 
@@ -291,6 +290,7 @@ def judge_report(
     graph: Graph,
     evidence: list[float] | None = None,
     facts: dict[str, Any] | None = None,
+    locked_sections: dict[str, str] | None = None,
 ) -> Verdict:
     text = normalize_text(text)
     v = Verdict(grounding_checked=evidence is not None)
@@ -374,6 +374,42 @@ def judge_report(
             not ungrounded,
             ", ".join(f"{x:g}" for x in ungrounded[:8]),
         )
+
+    if locked_sections is not None:
+        headings = {
+            "Answer": "Answer",
+            "Evidence": "Evidence",
+            "Method": "Method",
+            "Caveats": "Caveats",
+            "SIGNALS": "SIGNALS",
+        }
+
+        def norm_section(value: str) -> str:
+            return re.sub(r"\s+", " ", normalize_text(value or "")).strip()
+
+        if preamble.strip():
+            v.add("nothing before ## Answer", False, "put narrative in ## Notes")
+        for key, heading in headings.items():
+            ok = norm_section(_section(text, heading)) == norm_section(locked_sections[key])
+            v.add(
+                f"{heading} unchanged from the analysis",
+                ok,
+                "" if ok else "computed sections are locked; write narrative in ## Notes",
+            )
+        notes = _section(text, "Notes")
+        if notes.strip():
+            v.unverified_notes = True
+            if evidence is not None:
+                ungrounded_notes = [
+                    value
+                    for value, decimals, signed, pct in _numbers(notes)
+                    if not _grounded(value, decimals, signed, evidence, pct)
+                ]
+                v.add(
+                    "Notes numbers grounded in evidence",
+                    not ungrounded_notes,
+                    ", ".join(f"{value:g}" for value in ungrounded_notes[:8]),
+                )
 
     fact_metric = (facts or {}).get("metric")
     fact_segment = (facts or {}).get("segment") or "all"
