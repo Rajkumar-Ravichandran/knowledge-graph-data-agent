@@ -102,10 +102,24 @@ def test_probe_tables_with_duckdb(kg, db):
 
 def test_probe_reports_errors_per_table(kg):
     def broken(sql):
-        raise RuntimeError("no such table\nextra")
+        raise RuntimeError("connection password=synthetic-private-value")
 
     probes = fr.probe_tables(load_graph(kg), broken, tables=["tickets"])
-    assert probes[0].status == "error" and probes[0].error == "no such table"
+    assert probes[0].status == "error"
+    assert probes[0].error == "warehouse query failed (RuntimeError)"
+    assert "synthetic-private-value" not in probes[0].error
+
+
+def test_probe_redacts_column_listing_errors(kg):
+    def query(sql):
+        return [(2, "2026-01-09")]
+
+    def broken_columns(table):
+        raise RuntimeError("connection password=synthetic-private-value")
+
+    probes = fr.probe_tables(load_graph(kg), query, broken_columns, TODAY, tables=["tickets"])
+    assert probes[0].error == "column listing failed (RuntimeError)"
+    assert "synthetic-private-value" not in probes[0].error
 
 
 def test_check_freshness_script(kg, db, capsys):

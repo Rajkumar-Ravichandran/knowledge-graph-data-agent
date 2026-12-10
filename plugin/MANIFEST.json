@@ -953,7 +953,7 @@
       "source": "src/spa/kg/__init__.py"
     },
     "lib/spa/kg/freshness.py": {
-      "sha256": "30cdb549dada63b0453f3a293aff6e7848fb6e09439634b81c520a616e704fd5",
+      "sha256": "287f611f25828cf39e990c6b53aeaf25fd83b32bd57816cc7a539b8f2d3771c4",
       "source": "src/spa/kg/freshness.py"
     },
     "lib/spa/kg/index.py": {
