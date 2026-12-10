@@ -97,6 +97,12 @@ def _decode(data: bytes) -> str | None:
         return data.decode("latin-1")
 
 
+def _git_blob_sha(data: bytes) -> str:
+    """Return Git's SHA-1 for a blob payload, including its object header."""
+    header = f"blob {len(data)}\0".encode("ascii")
+    return hashlib.sha1(header + data).hexdigest()
+
+
 def _validate_max_files(max_files: int | None) -> None:
     if max_files is not None and (
         not isinstance(max_files, int) or isinstance(max_files, bool) or max_files < 0
@@ -242,7 +248,10 @@ def fetch_github(
             continue
         if max_files is not None and fetched_count >= max_files:
             break
-        text = _decode(client.raw(owner, repo, ref, path))
+        data = client.raw(owner, repo, ref, path)
+        if _git_blob_sha(data) != sha:
+            raise FetchError(f"GitHub blob changed while fetching {path}; retry the crawl")
+        text = _decode(data)
         if text is None:
             result.skipped_filtered += 1
             continue
