@@ -356,9 +356,7 @@ def test_github_raw_download_enforces_streamed_byte_limit():
     routes = {
         "/within-limit": FakeResponse(200, content=b"1234"),
         "/over-limit": FakeResponse(200, content=b"12345"),
-        "/declared-too-large": FakeResponse(
-            200, content=b"", headers={"Content-Length": "5"}
-        ),
+        "/declared-too-large": FakeResponse(200, content=b"", headers={"Content-Length": "5"}),
         "/not-found": FakeResponse(404),
     }
     session = FakeSession(routes)
