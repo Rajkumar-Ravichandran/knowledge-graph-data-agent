@@ -3,8 +3,9 @@
 A source is either a filesystem path or a GitHub reference (`owner/repo` or
 `https://github.com/owner/repo`). For GitHub, the recursive tree API lists every blob with
 its git SHA in one call, so files whose SHA is already in the crawl manifest are skipped
-without downloading. `GITHUB_TOKEN` is used when set (higher rate limits); no token is
-needed for public repositories. The HTTP session is injectable for tests.
+without downloading. Credential directories, key files, and environment files are filtered
+before local reads or remote downloads. `GITHUB_TOKEN` is used when set (higher rate limits);
+no token is needed for public repositories. The HTTP session is injectable for tests.
 """
 
 from __future__ import annotations
@@ -53,6 +54,7 @@ SENSITIVE_NAMES = {
     "id_rsa",
     "service-account.json",
 }
+SENSITIVE_SUFFIXES = {".jks", ".key", ".keystore", ".p12", ".p8", ".pem", ".pfx"}
 MAX_FILE_BYTES = 512 * 1024
 GITHUB_RE = re.compile(r"^(?:https?://github\.com/)?([\w.-]+)/([\w.-]+?)(?:\.git)?/?$")
 
@@ -95,6 +97,7 @@ def wanted(path: str, include: Iterable[str] | None = None, subpath: str = "") -
         any(part == ".env" or part.startswith(".env.") for part in lowered_parts)
         or lowered_parts.intersection(SKIP_SENSITIVE_DIRS)
         or filename in SENSITIVE_NAMES
+        or p.suffix.lower() in SENSITIVE_SUFFIXES
         or filename.startswith("service-account-")
         or filename.endswith("-service-account.json")
     ):
