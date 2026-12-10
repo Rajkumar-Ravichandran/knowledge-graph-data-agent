@@ -145,6 +145,23 @@ def test_retry_retries_transient_errors_only():
     assert calls["n"] == 1
 
 
+def test_retry_logs_exception_type_without_sensitive_error_text(monkeypatch):
+    logged = []
+    monkeypatch.setattr("spa.retry.log.warning", lambda *args: logged.append(args))
+    secret = "synthetic-private-password"
+
+    @with_retry(attempts=2, sleep=lambda _: None)
+    def failing_backend():
+        raise ConnectionError(f"warehouse connection failed password={secret}")
+
+    with pytest.raises(ConnectionError):
+        failing_backend()
+
+    log_entry = " ".join(map(str, logged[0]))
+    assert "ConnectionError" in log_entry
+    assert secret not in log_entry
+
+
 @pytest.mark.parametrize("attempts", [0, -1, True])
 def test_retry_rejects_invalid_attempt_count(attempts):
     with pytest.raises(ValueError, match="attempts must be a positive integer"):

@@ -56,7 +56,7 @@ def with_retry(
                     log.warning(
                         "%s failed (%s); retry %d/%d in %.2fs",
                         fn.__name__,
-                        e,
+                        type(e).__name__,
                         attempt,
                         attempts - 1,
                         delay,

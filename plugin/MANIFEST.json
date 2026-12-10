@@ -1001,7 +1001,7 @@
       "source": "src/spa/registry.py"
     },
     "lib/spa/retry.py": {
-      "sha256": "7142169335529f89635254601abdf0efbea8c1b682419e7db6dd6de962cb09b1",
+      "sha256": "e540e35e552cc5c4e0e8d5ca122ce7d051f90c8c979f879b21e5ec3f6991a59f",
       "source": "src/spa/retry.py"
     },
     "lib/spa/scaffold.py": {
