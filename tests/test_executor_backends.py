@@ -23,6 +23,25 @@ def test_run_sql_returns_frame_and_uses_cache(graph, tmp_path):
     assert int(first.df["n"][0]) == int(second.df["n"][0]) > 70000
 
 
+def test_backend_without_cache_identity_cannot_reuse_another_source_result(graph, tmp_path):
+    class TenantBackend:
+        name, dialect = "warehouse", "duckdb"
+
+        def __init__(self, count):
+            self.count = count
+
+        def query(self, sql):
+            return pd.DataFrame({"n": [self.count]})
+
+    cache = QueryCache(tmp_path / "q")
+    first = run_sql(OK_SQL, graph, backend=TenantBackend(1), cache=cache)
+    second = run_sql(OK_SQL, graph, backend=TenantBackend(2), cache=cache)
+
+    assert not first.cached and not second.cached
+    assert first.df["n"].tolist() == [1]
+    assert second.df["n"].tolist() == [2]
+
+
 def test_cache_key_ignores_whitespace_but_not_literal_case(tmp_path):
     sql = "select n from t where c = 'chat'"
     QueryCache(tmp_path, ttl_s=0).put(sql, "duckdb", pd.DataFrame({"a": [1]}))

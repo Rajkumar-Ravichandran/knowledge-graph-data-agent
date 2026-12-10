@@ -72,7 +72,7 @@ A backend is any object with:
 | `name` | `str` | Cache namespace, traces, `spa doctor` |
 | `dialect` | `str` | The sqlglot dialect the guard and the contract parse with (`"snowflake"`, `"bigquery"`, `"postgres"`, `"databricks"`, `"duckdb"`, ...) |
 | `query(sql: str) -> pandas.DataFrame` | method | Execute one already-checked statement |
-| `cache_token() -> str` | optional method | Identity of the data behind the backend; changing it invalidates cached results |
+| `cache_token() -> str` | optional method | Stable identity of the data source and snapshot; enables caching and separates results |
 
 The factory you register is called with the expanded settings mapping: `factory(settings:
 dict) -> backend`. A class whose `__init__` takes `settings` works.
@@ -201,9 +201,9 @@ always re-reads the live schema and stores it under `$SPA_HOME/cache/schemas/`;
 - **Tests and evals.** `tests/conftest.py` pins the DuckDB demo and clears `SPA_*` variables,
   so `make check` passes whatever backend you configure. The golden prompts check values
   from the demo data; add your own (see [EXTENDING.md](EXTENDING.md)).
-- **Cache.** Without `cache_token`, cached results are keyed by SQL and backend name only, so
-  a reloaded table can be served stale until `spa cache clear`. Return something that changes
-  when the data does (a load timestamp, a snapshot id) if you can.
+- **Cache.** Caching is bypassed unless a backend returns a non-empty `cache_token()`. Include
+  the tenant/source identity and a data revision (such as a load timestamp or snapshot id), so
+  results cannot cross sources and a reloaded table gets a new cache namespace.
 
 ## 6. Checklist
 

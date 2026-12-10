@@ -50,13 +50,24 @@ def run_sql(
             raise ContractViolation(contract.errors)
         cache = cache or QueryCache()
         token = getattr(backend, "cache_token", None)
-        cache_ns = f"{backend.name}|{token()}" if callable(token) else backend.name
+        cache_ns = None
+        if callable(token):
+            try:
+                identity = token()
+                if isinstance(identity, str) and identity.strip():
+                    cache_ns = f"{backend.name}|{identity}"
+            except Exception:
+                # Caching is optional; a broken identity hook must not block a valid query.
+                pass
+        cache_enabled = use_cache and cache_ns is not None
+        if use_cache and cache_ns is None:
+            rec["cache_bypassed"] = "backend identity unavailable"
         t0 = time.perf_counter()
-        if use_cache and (hit := cache.get(sql, cache_ns)) is not None:
+        if cache_enabled and (hit := cache.get(sql, cache_ns)) is not None:
             rec.update(cached=True, rows=len(hit))
             return QueryResult(sql, hit, contract.warnings, contract.tables, True, 0.0)
         df = with_retry()(backend.query)(sql)
-        if use_cache:
+        if cache_enabled:
             cache.put(sql, cache_ns, df)
         rec.update(cached=False, rows=len(df))
         return QueryResult(
