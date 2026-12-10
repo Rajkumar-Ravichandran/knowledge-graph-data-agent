@@ -40,16 +40,22 @@ SKIP_DIRS = {
     ".vscode",
     "target",
 }
-SKIP_SENSITIVE_DIRS = {".aws", ".ssh", ".kube"}
+SKIP_SENSITIVE_DIRS = {".aws", ".azure", ".docker", ".ssh", ".kube"}
 SENSITIVE_NAMES = {
     ".dockerconfigjson",
     ".netrc",
     ".npmrc",
     ".pypirc",
+    "accesstokens.json",
+    "access_tokens.db",
     "application_default_credentials.json",
+    "azureprofile.json",
     "credentials",
     "credentials.json",
+    "credentials.db",
     "token.json",
+    "msal_token_cache.bin",
+    "msal_token_cache.json",
     "id_dsa",
     "id_ecdsa",
     "id_ed25519",
@@ -99,6 +105,7 @@ def wanted(path: str, include: Iterable[str] | None = None, subpath: str = "") -
         any(part == ".env" or part.startswith(".env.") for part in lowered_parts)
         or lowered_parts.intersection(SKIP_SENSITIVE_DIRS)
         or filename in SENSITIVE_NAMES
+        or tuple(part.lower() for part in p.parts[-3:]) == (".config", "gh", "hosts.yml")
         or p.suffix.lower() in SENSITIVE_SUFFIXES
         or filename.startswith("service-account-")
         or filename.endswith("-service-account.json")
