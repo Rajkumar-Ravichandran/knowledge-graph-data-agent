@@ -256,6 +256,10 @@ def _windows(
         end = periods.week_start(reference) - dt.timedelta(days=1)
         start = end - dt.timedelta(days=6)
         found.append((m.start(), start.isoformat(), end.isoformat()))
+    for m in re.finditer(r"\b(?:last|previous)\s+quarter\b", text, re.I):
+        end = periods.period_start(reference, "quarter") - dt.timedelta(days=1)
+        start = periods.period_start(end, "quarter")
+        found.append((m.start(), start.isoformat(), end.isoformat()))
     for m in re.finditer(r"\b(last|past|previous)\s+(\d+)\s+days?\b", text, re.I):
         count = int(m.group(2))
         if not 1 <= count <= 366:

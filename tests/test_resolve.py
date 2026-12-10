@@ -35,6 +35,8 @@ def test_date_parsing(text, window):
         ("yesterday", ("2025-12-31", "2025-12-31")),
         ("last month", ("2025-12-01", "2025-12-31")),
         ("previous month", ("2025-12-01", "2025-12-31")),
+        ("last quarter", ("2025-10-01", "2025-12-31")),
+        ("previous quarter", ("2025-10-01", "2025-12-31")),
         ("week to date", ("2025-12-28", "2026-01-01")),
         ("week-to-date", ("2025-12-28", "2026-01-01")),
         ("last week", ("2025-12-21", "2025-12-27")),
@@ -164,11 +166,27 @@ def test_relative_periods_handle_calendar_boundaries_and_comparisons():
     assert _dates("month to date", as_of) == ("2026-01-01", "2026-01-04")
     assert _dates("quarter to date", as_of) == ("2026-01-01", "2026-01-04")
     assert _dates("year to date", as_of) == ("2026-01-01", "2026-01-04")
+    assert _dates("last quarter", as_of) == ("2025-10-01", "2025-12-31")
+    assert _dates("previous quarter", dt.date(2026, 5, 15)) == (
+        "2026-01-01",
+        "2026-03-31",
+    )
     assert _dates("month to date vs last month", as_of) == (
         "2026-01-01",
         "2026-01-04",
     )
     assert _dates("last 7 days", as_of) == ("2025-12-29", "2026-01-04")
+
+
+def test_last_quarter_compares_with_quarter_to_date(graph):
+    r = resolve("FCR last quarter vs quarter to date", graph, as_of=dt.date(2026, 5, 15))
+
+    assert (r.start, r.end, r.compare_start, r.compare_end) == (
+        "2026-01-01",
+        "2026-03-31",
+        "2026-04-01",
+        "2026-05-15",
+    )
 
 
 def test_rolling_windows_compare_as_independent_periods(graph):
