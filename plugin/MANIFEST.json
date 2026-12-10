@@ -917,7 +917,7 @@
       "source": "src/spa/doctor.py"
     },
     "lib/spa/errors.py": {
-      "sha256": "ba4c2c3e3b2228c11797bf2c05b9b322f368d3c93e13954b47910b0a9e0a5aad",
+      "sha256": "5b5e6697484f921d3b6920903e1caa17f40e247572fa9a3bc4771baa2d902b88",
       "source": "src/spa/errors.py"
     },
     "lib/spa/evals/__init__.py": {
@@ -1013,7 +1013,7 @@
       "source": "src/spa/sql/__init__.py"
     },
     "lib/spa/sql/backends.py": {
-      "sha256": "6e825dcf07c1fbb6e438aea83da2b53b4653b8ed6624703585520f5c120ce062",
+      "sha256": "cb2232c7601134089a4b407f97a9f8299b48e636312b5db1688b7e2f7f03797b",
       "source": "src/spa/sql/backends.py"
     },
     "lib/spa/sql/builder.py": {
@@ -1033,7 +1033,7 @@
       "source": "src/spa/sql/duckdb_safe.py"
     },
     "lib/spa/sql/executor.py": {
-      "sha256": "2a1fe069be30be91dd9ee22f56238891b6318bc85b1bdff37b40763f9aea840a",
+      "sha256": "4e3cedfb99072a81c698b02a293cc757a37b40867331acbbd418d845d57149e3",
       "source": "src/spa/sql/executor.py"
     },
     "lib/spa/sql/guard.py": {

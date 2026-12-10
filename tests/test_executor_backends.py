@@ -4,7 +4,7 @@ import json
 import pandas as pd
 import pytest
 
-from spa.errors import BackendNotConfigured, ContractViolation, UnsafeSQLError
+from spa.errors import BackendNotConfigured, ContractViolation, QueryResultTooLarge, UnsafeSQLError
 from spa.retry import with_retry
 from spa.sql import backends
 from spa.sql.cache import QueryCache
@@ -103,6 +103,46 @@ def test_compat_module_is_the_same_function():
 def test_duckdb_backend_blocks_file_access(spa_env):
     with pytest.raises(Exception, match="(?i)external|disabled|permission"):
         backends.DuckDBBackend().query("SELECT * FROM read_csv('/etc/hosts')")
+
+
+def test_duckdb_backend_rejects_results_over_row_limit(spa_env):
+    backend = backends.DuckDBBackend()
+
+    small = backend.query("SELECT * FROM range(3)")
+    assert small["range"].tolist() == [0, 1, 2]
+
+    at_limit = backend.query(f"SELECT * FROM range({backends.MAX_RESULT_ROWS})")
+    assert len(at_limit) == backends.MAX_RESULT_ROWS
+
+    with pytest.raises(QueryResultTooLarge, match="100,000-row limit"):
+        backend.query("SELECT * FROM range(100001)")
+
+
+def test_executor_rejects_oversized_cached_and_custom_backend_results(graph, tmp_path):
+    oversized = pd.DataFrame({"n": range(backends.MAX_RESULT_ROWS + 1)})
+    cache = QueryCache(tmp_path / "q")
+    cache.put(OK_SQL, "custom|snapshot", oversized)
+
+    class CachedBackend:
+        name, dialect = "custom", "duckdb"
+
+        def cache_token(self):
+            return "snapshot"
+
+        def query(self, sql):
+            raise AssertionError("a cached oversized result must be rejected before querying")
+
+    with pytest.raises(QueryResultTooLarge, match="Cached query result"):
+        run_sql(OK_SQL, graph, backend=CachedBackend(), cache=cache)
+
+    class LargeBackend:
+        name, dialect = "large", "duckdb"
+
+        def query(self, sql):
+            return oversized
+
+    with pytest.raises(QueryResultTooLarge, match="Query result"):
+        run_sql(OK_SQL, graph, backend=LargeBackend(), use_cache=False)
 
 
 def test_missing_demo_db_explains_next_step(tmp_path):

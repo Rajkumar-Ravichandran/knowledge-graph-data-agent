@@ -8,10 +8,10 @@ from dataclasses import dataclass, field
 
 import pandas as pd
 
-from spa.errors import ContractViolation
+from spa.errors import ContractViolation, QueryResultTooLarge
 from spa.kg.loader import Graph, load_graph
 from spa.retry import with_retry
-from spa.sql.backends import Backend, get_backend
+from spa.sql.backends import MAX_RESULT_ROWS, Backend, get_backend
 from spa.sql.cache import QueryCache
 from spa.sql.contract import check_contract
 from spa.tracing import span
@@ -64,9 +64,19 @@ def run_sql(
             rec["cache_bypassed"] = "backend identity unavailable"
         t0 = time.perf_counter()
         if cache_enabled and (hit := cache.get(sql, cache_ns)) is not None:
+            if len(hit) > MAX_RESULT_ROWS:
+                raise QueryResultTooLarge(
+                    f"Cached query result exceeds the {MAX_RESULT_ROWS:,}-row limit. "
+                    "Filter or aggregate the query before retrying."
+                )
             rec.update(cached=True, rows=len(hit))
             return QueryResult(sql, hit, contract.warnings, contract.tables, True, 0.0)
         df = with_retry()(backend.query)(sql)
+        if len(df) > MAX_RESULT_ROWS:
+            raise QueryResultTooLarge(
+                f"Query result exceeds the {MAX_RESULT_ROWS:,}-row limit. "
+                "Filter or aggregate the query before retrying."
+            )
         if cache_enabled:
             cache.put(sql, cache_ns, df)
         rec.update(cached=False, rows=len(df))

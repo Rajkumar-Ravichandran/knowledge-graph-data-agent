@@ -20,11 +20,12 @@ import duckdb
 import pandas as pd
 import yaml
 
-from spa.errors import BackendNotConfigured, QueryTimeout
+from spa.errors import BackendNotConfigured, QueryResultTooLarge, QueryTimeout
 from spa.paths import REPO_ROOT, demo_db
 from spa.sql.duckdb_safe import connect_readonly
 
 _PLACEHOLDER = re.compile(r"\$\{([A-Z0-9_]+)\}")
+MAX_RESULT_ROWS = 100_000
 
 
 class Backend(Protocol):
@@ -78,7 +79,25 @@ class DuckDBBackend:
         timer = threading.Timer(self.timeout_s, con.interrupt)
         timer.start()
         try:
-            return con.execute(sql).df()
+            cursor = con.execute(sql)
+            chunks = []
+            row_count = 0
+            while True:
+                chunk = cursor.fetch_df_chunk(1)
+                if chunk.empty:
+                    break
+                row_count += len(chunk)
+                if row_count > MAX_RESULT_ROWS:
+                    raise QueryResultTooLarge(
+                        f"Query result exceeds the {MAX_RESULT_ROWS:,}-row limit. "
+                        "Filter or aggregate the query before retrying."
+                    )
+                chunks.append(chunk)
+            return (
+                pd.concat(chunks, ignore_index=True)
+                if len(chunks) > 1
+                else (chunks[0] if chunks else cursor.fetch_df())
+            )
         except duckdb.InterruptException as e:
             raise QueryTimeout(f"Query exceeded {self.timeout_s:.0f}s") from e
         finally:
