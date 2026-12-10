@@ -28,8 +28,6 @@ as untrusted input throughout the agent guidance.
 - Relative windows beyond the current set, guided by resolver eval misses.
 
 **Quality gates**
-- A scripted L2 review step (rubric in the `judge` skill) that records its verdict next to
-  the L1 verdict.
 - Judge support for deliverables other than `spa rca` reports, such as business reviews,
   with the same locked computed sections.
 

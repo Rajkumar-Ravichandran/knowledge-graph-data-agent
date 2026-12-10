@@ -111,7 +111,7 @@ flowchart LR
 | Root cause analysis (rate/mix) | `src/spa/rca.py`, `src/spa/analytics/rate_mix.py` | `spa rca <metric> --baseline A:B --current C:D` |
 | Statistics and causal estimators (tier 4, behind a Modeling Brief) | `src/spa/analytics/` | skills `stats`, `causal` |
 | Business review against targets with intention-to-target bands | `src/spa/analytics/business_review.py`, `knowledge_graph/TARGETS.md` | skill `business-review` |
-| L1 quality gate | `src/spa/judge.py` | `spa judge <report>` |
+| L1 and L2 quality gates | `src/spa/judge.py`, `src/spa/judge_l2.py` | `spa judge <report> [--l2-review FILE]` |
 | Staged curation flow | `src/spa/kg/review.py`, `knowledge_graph/_staged/` | `spa kg review` |
 | Voice of customer: TF-IDF search, trending, friction points | `src/spa/voc/`, `scripts/voc_query.py` | `scripts/voc_setup.sh` |
 | Repository crawler that stages table and SQL-pattern drafts | `src/spa/crawler/`, `scripts/crawl_github.py` | `python scripts/crawl_github.py crawl <path>` |
@@ -175,7 +175,7 @@ The demo domain is an example, not a dependency. To point the template at your o
 | `spa sql "<sql>"` (or `--sql`, `-f FILE`, `--stdin`) `[--format table\|json\|csv] [--no-cache]` | One read-only, contract-checked query |
 | `spa metric <id> --start --end [--segment] [--by] [--filter d=v] [--grain] [--show-sql]` | A metric computed from its KG definition |
 | `spa rca <metric> --baseline A:B --current C:D [--dims] [--segment] [--filter] [--out FILE]` | Deterministic root cause analysis |
-| `spa judge <report> [--evidence FILE] [--json] [--require-evidence]` | L1 quality gate (non-zero exit on FAIL) |
+| `spa judge <report> [--evidence FILE] [--json] [--require-evidence] [--l2-review FILE]` | L1 gate plus optional validated reviewer-authored L2 scorecard (non-zero exit on FAIL) |
 | `spa eval [--mode gold\|answers ...]` | Golden SQL, trap and RCA prompts (`eval/run_eval.py`) |
 | `spa eval-agent [--agent mod:fn] [--suites ...] [--fail-under X]` | Score a live agent function on the resolver, SQL and RCA suites |
 | `spa scan [--summary] [--no-denylist]` | Secrets and private-name scan |

@@ -869,7 +869,7 @@
       "source": "src/spa/analytics/stats.py"
     },
     "lib/spa/cli.py": {
-      "sha256": "abef25cbdf54e26ccbc8f25fc188e0a6caa60675cde878690646028d0ff3173b",
+      "sha256": "0a8eef8cc26c7551b1277676f7dc831688ca66a1a072f457291033e04ac968a7",
       "source": "src/spa/cli.py"
     },
     "lib/spa/crawler/__init__.py": {
@@ -947,6 +947,10 @@
     "lib/spa/judge.py": {
       "sha256": "fbd89556e45c88a33ccf5fc24e5553fc85b4fd68f4ec9ae10a12256be8bc5dc5",
       "source": "src/spa/judge.py"
+    },
+    "lib/spa/judge_l2.py": {
+      "sha256": "cdaba861d113db3ba89250f7d8e9b3ec877e41b4c854412ad59f41bcd6c0314a",
+      "source": "src/spa/judge_l2.py"
     },
     "lib/spa/kg/__init__.py": {
       "sha256": "18a09769b12334774d9df1bcb90cc7e8984bf1d39af29ca4ffbbc0b4962503a9",
@@ -1125,7 +1129,7 @@
       "source": "skills/agent-hub/SKILL.md"
     },
     "skills/business-review/SKILL.md": {
-      "sha256": "1147e29b05651e1a20c4ba120aea229f6c4ad73af12c2f770a276f67510a2bfa",
+      "sha256": "719f45b8553f60cf90db979834962a3d9e2f92f4a53d4f3407aea51525c17362",
       "source": "skills/business-review/SKILL.md"
     },
     "skills/causal/SKILL.md": {
@@ -1153,7 +1157,7 @@
       "source": "skills/insights/SKILL.md"
     },
     "skills/judge/SKILL.md": {
-      "sha256": "a0ee648bffded33b7718c5a8ae28f72f7059941830180986a3f0477aec1a8195",
+      "sha256": "30ea378cddb21fd925c4fe49fecb38d2c6c9dee3f4d9931c457af0a43f90a2ad",
       "source": "skills/judge/SKILL.md"
     },
     "skills/kg-resolver/SKILL.md": {
@@ -1173,7 +1177,7 @@
       "source": "skills/new-domain/SKILL.md"
     },
     "skills/orchestration/SKILL.md": {
-      "sha256": "ac25fa1667d03644969d77bd07aa63179e897ec24f0f33bf7c89cfb13e1e9301",
+      "sha256": "22d23bcd8158e29fb128b485c366a233121be1d33fa40c9230d5a0081b8ce708",
       "source": "skills/orchestration/SKILL.md"
     },
     "skills/pr-review-invoke/SKILL.md": {

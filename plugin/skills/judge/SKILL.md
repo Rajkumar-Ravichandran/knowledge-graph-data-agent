@@ -42,15 +42,41 @@ Score each dimension 1 to 5. Any score of 2 or lower is a fail; fix and rescore.
 | Caveats | Data incidents, low volume and untested alternatives are stated |
 | Clarity | A reader outside the team can act on it without asking a follow-up |
 
-Write the L2 result to `$SPA_SCRATCH/judge_l2.md`:
+Write the L2 result to `$SPA_SCRATCH/judge_l2.md`, then have the CLI validate it after L1 passes:
 
 ```markdown
 | Dimension | Score | Note |
 |---|---|---|
-| Answers the question | 4 | ... |
-verdict: pass | fail
-fixes: <list, empty on pass>
+| Answers the question | 4 | The opening states the measured direction and size. |
+| Correctness | 4 | Filters and periods match the resolution artifact. |
+| Rigor | 3 | Significance is checked before the driver explanation. |
+| Grounding | 4 | Values trace to saved query results. |
+| Caveats | 3 | The known data incident is disclosed. |
+| Clarity | 4 | The conclusion is understandable without internal jargon. |
+
+verdict: pass
+fixes: []
 ```
+
+Use `verdict: fail` with a score of 2 or lower and one or more actionable fixes, each on a
+`- ` line after `fixes:`. For example:
+
+```markdown
+verdict: fail
+fixes:
+- Reconcile the reported rate with the saved query result.
+```
+
+Run both gates together after writing the scorecard:
+
+```bash
+spa judge "$SPA_HOME/output/fcr_rca_2025-08.md" \
+  --l2-review "$SPA_SCRATCH/judge_l2.md"
+```
+
+The CLI checks that all six dimensions appear once, scores are integers from 1 to 5, notes are
+present, and the verdict and fixes agree with the rubric threshold. The reviewer supplies the
+scores and reasoning; the CLI does not infer or grade prose. If L1 fails, L2 is skipped.
 
 ## Do
 
@@ -64,4 +90,4 @@ fixes: <list, empty on pass>
 
 ## Output
 
-L1: the judge's pass or fail with reasons. L2: the rubric table and verdict.
+L1: the judge's pass or fail with reasons. L2: the validated rubric table and verdict.
