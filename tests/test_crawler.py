@@ -286,6 +286,31 @@ def test_fetch_local_does_not_read_symlinked_files(tmp_path, monkeypatch):
     assert result.files == []
 
 
+def test_fetch_local_rejects_symlink_replacement_before_open(tmp_path, monkeypatch):
+    import os
+
+    source = tmp_path / "project"
+    source.mkdir()
+    target = source / "overview.md"
+    target.write_text("safe documentation")
+    secret = tmp_path / "private-key"
+    secret.write_text("private key fixture")
+    original_open = os.open
+
+    def replace_with_symlink(path, flags, *args, **kwargs):
+        if Path(path) == target:
+            target.unlink()
+            target.symlink_to(secret)
+        return original_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", replace_with_symlink)
+
+    result = fetch(str(source))
+
+    assert result.files == []
+    assert result.skipped_filtered == 1
+
+
 def test_fetch_local_skips_binary_and_unchanged(tmp_path):
     (tmp_path / "a.sql").write_text("SELECT 1 FROM t")
     (tmp_path / "b.bin").write_bytes(b"\x00\x01binary")

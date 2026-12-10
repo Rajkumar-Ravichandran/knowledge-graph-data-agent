@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import stat
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -157,13 +158,43 @@ def fetch_local(
     result = FetchResult(source=str(root), ref="local")
     fetched_count = 0
     for path in sorted(root.rglob("*")):
-        if not path.is_file() or path.is_symlink():
-            continue
         rel = path.relative_to(root).as_posix()
-        if not wanted(rel, include, subpath) or path.stat().st_size > MAX_FILE_BYTES:
+        try:
+            discovered = path.lstat()
+        except OSError:
             result.skipped_filtered += 1
             continue
-        data = path.read_bytes()
+        if not stat.S_ISREG(discovered.st_mode):
+            continue
+        if not wanted(rel, include, subpath):
+            result.skipped_filtered += 1
+            continue
+        if discovered.st_size > MAX_FILE_BYTES:
+            result.skipped_filtered += 1
+            continue
+        try:
+            fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+            try:
+                opened = os.fstat(fd)
+                if (
+                    not stat.S_ISREG(opened.st_mode)
+                    or (opened.st_dev, opened.st_ino) != (discovered.st_dev, discovered.st_ino)
+                    or opened.st_size > MAX_FILE_BYTES
+                ):
+                    result.skipped_filtered += 1
+                    continue
+                with os.fdopen(fd, "rb") as stream:
+                    fd = -1
+                    data = stream.read(MAX_FILE_BYTES + 1)
+            finally:
+                if fd >= 0:
+                    os.close(fd)
+        except OSError:
+            result.skipped_filtered += 1
+            continue
+        if len(data) > MAX_FILE_BYTES:
+            result.skipped_filtered += 1
+            continue
         sha = hashlib.sha256(data).hexdigest()
         if known.get(rel) == sha:
             result.skipped_unchanged += 1
