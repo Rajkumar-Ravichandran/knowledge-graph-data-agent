@@ -125,7 +125,7 @@ def run_sql_suite(graph: Graph, questions: list[dict], agent: Agent) -> SuiteRes
         try:
             gold = run_sql(q["gold_sql"], graph, use_cache=False).df
         except Exception as e:  # a broken gold query is a harness bug: report it, keep going
-            res.items.append({**item, "pass": False, "error": f"gold: {type(e).__name__}: {e}"})
+            res.items.append({**item, "pass": False, "error": f"gold: {type(e).__name__}"})
             continue
         try:
             sql = agent(q["question"], graph)
@@ -134,7 +134,7 @@ def run_sql_suite(graph: Graph, questions: list[dict], agent: Agent) -> SuiteRes
                 continue
             got = run_sql(sql, graph, use_cache=False).df
         except Exception as e:
-            res.items.append({**item, "pass": False, "error": f"agent: {type(e).__name__}: {e}"})
+            res.items.append({**item, "pass": False, "error": f"agent: {type(e).__name__}"})
             continue
         ok, why = compare_results(got, gold, metric)
         res.items.append({**item, "pass": ok, "error": why, "sql": sql})
@@ -147,7 +147,7 @@ def run_rca_suite(graph: Graph, items: list[dict]) -> SuiteResult:
         try:
             r = run_rca(graph, it["metric"], tuple(it["baseline"]), tuple(it["current"]))
         except Exception as e:  # one broken item must not hide the others' results
-            res.items.append({"id": it["id"], "pass": False, "error": f"{type(e).__name__}: {e}"})
+            res.items.append({"id": it["id"], "pass": False, "error": type(e).__name__})
             continue
         want = it["expect"]
         top = r.cell or (r.drivers[0] if r.drivers else None)
