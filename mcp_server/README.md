@@ -92,12 +92,12 @@ python -m mcp_server --backend neo4j
 
 ### Read-only `kg_cypher`
 
-`kg_cypher` is refused unless three checks agree: a static pass (no write or admin clause,
-no `IN TRANSACTIONS`, no procedure outside a short `db.labels`-style allowlist, nothing from
-`apoc.*`, `dbms.*` or `gds.*`, after removing comments, strings and backticks), Neo4j's own
-`EXPLAIN` plan reporting query type `r`, and a read transaction (`execute_read`). None of
-these replaces database permissions. Run the server as a user that holds only the built-in
-`reader` role, and keep the migration user (which needs writes) separate:
+`kg_cypher` returns at most 500 rows and is refused unless three checks agree: a static pass
+(no write or admin clause, no `IN TRANSACTIONS`, no procedure outside a short `db.labels`-style
+allowlist, nothing from `apoc.*`, `dbms.*` or `gds.*`, after removing comments, strings and
+backticks), Neo4j's own `EXPLAIN` plan reporting query type `r`, and a read transaction
+(`execute_read`). None of these replaces database permissions. Run the server as a user that
+holds only the built-in `reader` role, and keep the migration user (which needs writes) separate:
 
 ```cypher
 CREATE USER kg_reader SET PASSWORD 'change-me' CHANGE NOT REQUIRED;

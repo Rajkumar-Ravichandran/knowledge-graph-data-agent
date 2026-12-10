@@ -14,11 +14,13 @@ from __future__ import annotations
 import json
 import os
 import re
+from itertools import islice
 from typing import Any
 
 from mcp_server.kgstore import BaseStore, Edge, KGNode, rank
 
 SCHEMA_VERSION = 1
+MAX_CYPHER_ROWS = 500
 # A fast first pass only. The decision that counts is Neo4j's own plan (EXPLAIN must report
 # query type "r"), the query runs in a read transaction, and the MCP server should connect as
 # a user with only the built-in `reader` role (see mcp_server/README.md).
@@ -201,10 +203,11 @@ class Neo4jStore(BaseStore):
                 raise PermissionError(
                     f"kg_cypher is read-only: Neo4j plans this query as type {kind!r}, not 'r'"
                 )
-            return [dict(r) for r in tx.run(query, **(params or {}))]
+            rows = tx.run(query, **(params or {}))
+            return [dict(row) for row in islice(rows, MAX_CYPHER_ROWS)]
 
         with self.driver.session(database=self.database) as session:
-            return session.execute_read(work)[:500]
+            return session.execute_read(work)
 
     def migrated_at(self) -> str | None:
         rows = self._run("MATCH (m:KgMeta {id: 'kg-meta'}) RETURN m.migrated_at AS t")
