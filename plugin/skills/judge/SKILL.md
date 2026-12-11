@@ -15,6 +15,7 @@ description: Quality gate for analysis deliverables. L1 is a deterministic check
 ```bash
 spa judge "$SPA_HOME/output/fcr_rca_2025-08.md"
 spa judge "$SPA_SCRATCH/sections/vendor.md" --json
+spa judge "$SPA_HOME/output/wbr.md" --evidence "$SPA_HOME/output/wbr.evidence.json" --require-evidence
 ```
 
 L1 checks, at minimum:
@@ -25,6 +26,10 @@ L1 checks, at minimum:
 - numbers in the text are grounded in tool output saved in the scratch directory;
 - `SIGNAL | metric=... | segment=... | direction=... | value=...` lines parse and reference
   real KG ids.
+- non-RCA reports can lock their computed sections in evidence JSON under `locked_sections`;
+  include all five section bodies (`Answer`, `Evidence`, `Method`, `Caveats`, `SIGNALS`).
+- optional `## Notes` stay editable; available evidence grounds their numbers, and the verdict
+  flags the narrative for L2 review.
 
 A non-zero exit means fail. Fix the deliverable and rerun. Do not hand over a failing
 deliverable, and do not edit the judge or its thresholds to make it pass.

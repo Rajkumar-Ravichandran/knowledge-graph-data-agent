@@ -143,6 +143,27 @@ def test_wanted_filters_dirs_subpath_and_types():
     assert not wanted("config/.env.local", include=[".env"])
     assert not wanted(".ENV", include=[".env"])
     assert not wanted("config/.Env.production", include=[".env"])
+    for path in (
+        ".netrc",
+        "config/.NPMRC",
+        ".ssh/id_ed25519",
+        ".aws/credentials",
+        "keys/service-account-prod.json",
+        "keys/service-account.json",
+        "keys/prod-service-account.json",
+        "certs/client.PEM",
+        "secrets/signing-key.p8",
+        "secrets/identity.p12",
+        ".config/gcloud/application_default_credentials.json",
+        "config/token.json",
+        ".azure/accessTokens.json",
+        ".azure/azureProfile.json",
+        ".docker/config.json",
+        ".config/gh/hosts.yml",
+        ".config/azure/msal_token_cache.bin",
+        ".config/azure/msal_token_cache.json",
+    ):
+        assert not wanted(path)
 
 
 def test_fetch_local_skips_env_files_before_reading(tmp_path, monkeypatch):
@@ -164,6 +185,50 @@ def test_fetch_local_skips_env_files_before_reading(tmp_path, monkeypatch):
 
     assert result.files == []
     assert result.skipped_filtered == 2
+
+
+def test_fetch_local_skips_credential_files_before_reading(tmp_path, monkeypatch):
+    netrc = tmp_path / ".netrc"
+    ssh_key = tmp_path / ".ssh" / "id_ed25519"
+    private_key = tmp_path / "secrets" / "signing-key.pem"
+    gcloud_token = tmp_path / ".config" / "gcloud" / "application_default_credentials.json"
+    azure_tokens = tmp_path / ".azure" / "accessTokens.json"
+    docker_config = tmp_path / ".docker" / "config.json"
+    gh_hosts = tmp_path / ".config" / "gh" / "hosts.yml"
+    ssh_key.parent.mkdir()
+    private_key.parent.mkdir()
+    gcloud_token.parent.mkdir(parents=True)
+    azure_tokens.parent.mkdir()
+    docker_config.parent.mkdir()
+    gh_hosts.parent.mkdir(parents=True)
+    netrc.write_text("machine example login fixture password secret")
+    ssh_key.write_text("private key fixture")
+    private_key.write_text("private key fixture")
+    gcloud_token.write_text("credential fixture")
+    azure_tokens.write_text("credential fixture")
+    docker_config.write_text("credential fixture")
+    gh_hosts.write_text("credential fixture")
+    original_read_bytes = Path.read_bytes
+
+    def guarded_read_bytes(path):
+        if path in {
+            netrc,
+            ssh_key,
+            private_key,
+            gcloud_token,
+            azure_tokens,
+            docker_config,
+            gh_hosts,
+        }:
+            raise AssertionError("credential files must not be read")
+        return original_read_bytes(path)
+
+    monkeypatch.setattr(Path, "read_bytes", guarded_read_bytes)
+
+    result = fetch(str(tmp_path))
+
+    assert result.files == []
+    assert result.skipped_filtered == 7
 
 
 def test_fetch_local_skips_binary_and_unchanged(tmp_path):
@@ -209,19 +274,29 @@ def test_fetch_rejects_invalid_file_limits(tmp_path, max_files):
 
 
 class FakeResponse:
-    def __init__(self, status, payload=None, content=b"", text=""):
+    def __init__(self, status, payload=None, content=b"", text="", headers=None):
         self.status_code, self._payload, self.content, self.text = status, payload, content, text
+        self.headers = headers or {}
+        self.closed = False
 
     def json(self):
         return self._payload
 
+    def iter_content(self, chunk_size=1):
+        for start in range(0, len(self.content), chunk_size):
+            yield self.content[start : start + chunk_size]
+
+    def close(self):
+        self.closed = True
+
 
 class FakeSession:
     def __init__(self, routes):
-        self.routes, self.seen = routes, []
+        self.routes, self.seen, self.stream_flags = routes, [], []
 
-    def get(self, url, headers=None, timeout=None):
+    def get(self, url, headers=None, timeout=None, stream=False):
         self.seen.append((url, headers))
+        self.stream_flags.append(stream)
         for key, resp in self.routes.items():
             if key in url:
                 return resp.pop(0) if isinstance(resp, list) else resp
@@ -277,6 +352,46 @@ def test_fetch_github_filters_env_files_before_downloading():
     assert result.skipped_filtered == 1
     assert len(session.seen) == 3
     assert not any("/.env" in url for url, _ in session.seen)
+
+
+def test_fetch_github_filters_credential_files_before_downloading():
+    routes = _github_routes()
+    tree = routes["/repos/acme/pipes/git/trees/main"]._payload["tree"]
+    tree.extend(
+        [
+            {"path": ".netrc", "type": "blob", "sha": "private", "size": 20},
+            {"path": ".ssh/id_rsa", "type": "blob", "sha": "private", "size": 20},
+            {"path": "keys/service-account.json", "type": "blob", "sha": "private", "size": 20},
+            {"path": "secrets/signing-key.pem", "type": "blob", "sha": "private", "size": 20},
+            {
+                "path": ".config/gcloud/application_default_credentials.json",
+                "type": "blob",
+                "sha": "private",
+                "size": 20,
+            },
+            {"path": ".azure/accessTokens.json", "type": "blob", "sha": "private", "size": 20},
+            {"path": ".docker/config.json", "type": "blob", "sha": "private", "size": 20},
+            {"path": ".config/gh/hosts.yml", "type": "blob", "sha": "private", "size": 20},
+        ]
+    )
+    session = FakeSession(routes)
+
+    result = fetch("acme/pipes", ref="main", client=GitHubClient(session=session))
+
+    assert {file.path for file in result.files} == {"sql/a.sql", "sql/b.sql"}
+    assert result.skipped_filtered == 8
+    assert len(session.seen) == 3
+    assert not any(
+        "/.netrc" in url
+        or "/.ssh/id_rsa" in url
+        or "service-account.json" in url
+        or "signing-key.pem" in url
+        or "application_default_credentials.json" in url
+        or "/.azure/accessTokens.json" in url
+        or "/.docker/config.json" in url
+        or "/.config/gh/hosts.yml" in url
+        for url, _ in session.seen
+    )
 
 
 @pytest.mark.parametrize("retries", [0, -1, True, 1.5])
@@ -340,6 +455,42 @@ def test_github_client_encodes_branch_refs_and_raw_paths():
     assert client.raw("acme", "pipes", "feature/retry", "docs/metric notes.md") == b"notes"
     assert "/git/trees/feature%2Fretry?recursive=1" in session.seen[0][0]
     assert "/feature%2Fretry/docs/metric%20notes.md" in session.seen[1][0]
+
+
+def test_github_raw_download_enforces_streamed_byte_limit():
+    routes = {
+        "/within-limit": FakeResponse(200, content=b"1234"),
+        "/over-limit": FakeResponse(200, content=b"12345"),
+        "/declared-too-large": FakeResponse(200, content=b"", headers={"Content-Length": "5"}),
+        "/not-found": FakeResponse(404),
+    }
+    session = FakeSession(routes)
+    client = GitHubClient(session=session, token="", sleep=lambda _: None)
+
+    assert client.raw("acme", "pipes", "main", "within-limit", max_bytes=4) == b"1234"
+    with pytest.raises(FetchError, match="4-byte download limit"):
+        client.raw("acme", "pipes", "main", "over-limit", max_bytes=4)
+    with pytest.raises(FetchError, match="4-byte download limit"):
+        client.raw("acme", "pipes", "main", "declared-too-large", max_bytes=4)
+    with pytest.raises(FetchError, match="not found"):
+        client.raw("acme", "pipes", "main", "not-found", max_bytes=4)
+    assert all(session.stream_flags)
+    assert all(response.closed for response in routes.values())
+
+
+def test_fetch_github_caps_blob_when_remote_size_changes(monkeypatch):
+    monkeypatch.setattr("spa.crawler.fetcher.MAX_FILE_BYTES", 4)
+    routes = _github_routes()
+    routes["/repos/acme/pipes/git/trees/main"]._payload["tree"] = [
+        {"path": "sql/a.sql", "type": "blob", "sha": "s1", "size": 4}
+    ]
+    routes["/main/sql/a.sql"] = FakeResponse(200, content=b"12345")
+    session = FakeSession(routes)
+
+    with pytest.raises(FetchError, match="4-byte download limit"):
+        fetch("acme/pipes", ref="main", client=GitHubClient(session=session, token=""))
+    assert session.stream_flags[-1]
+    assert routes["/main/sql/a.sql"].closed
 
 
 def test_truncated_tree_is_an_error():
@@ -437,6 +588,24 @@ def test_recrawl_merges_new_columns_into_existing_draft(tmp_path, repo):
     meta, _ = parse_markdown(draft.read_text())
     assert meta["columns"]["order_date"] == "Order date (reviewed)."  # reviewer edit kept
     assert "discount" in meta["columns"]
+
+
+def test_atomic_draft_write_preserves_existing_file_on_replace_failure(tmp_path, monkeypatch):
+    from spa.crawler import generator
+
+    draft = tmp_path / "_staged" / "tables" / "orders.md"
+    draft.parent.mkdir(parents=True)
+    draft.write_text("reviewed draft", encoding="utf-8")
+
+    def fail_replace(_source, _destination):
+        raise OSError("simulated replace failure")
+
+    monkeypatch.setattr(generator.os, "replace", fail_replace)
+    with pytest.raises(OSError, match="simulated replace failure"):
+        generator._write_text_atomic(draft, "new draft")
+
+    assert draft.read_text(encoding="utf-8") == "reviewed draft"
+    assert list(draft.parent.iterdir()) == [draft]
 
 
 def test_dry_run_writes_nothing(tmp_path, repo):

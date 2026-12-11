@@ -27,10 +27,6 @@ as untrusted input throughout the agent guidance.
 **Resolver**
 - Relative windows beyond the current set, guided by resolver eval misses.
 
-**Quality gates**
-- Judge support for deliverables other than `spa rca` reports, such as business reviews,
-  with the same locked computed sections.
-
 **Evals**
 - An answers-mode runner that drives a live LLM agent over `eval/golden.yaml` and records its
   SQL and answers as JSONL.
