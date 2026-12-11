@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
+import hashlib
 import time
 from dataclasses import dataclass, field
 
 import pandas as pd
 
-from spa.errors import ContractViolation
+from spa.errors import ContractViolation, QueryResultTooLarge
 from spa.kg.loader import Graph, load_graph
 from spa.retry import with_retry
-from spa.sql.backends import Backend, get_backend
+from spa.sql.backends import MAX_RESULT_ROWS, Backend, get_backend
 from spa.sql.cache import QueryCache
 from spa.sql.contract import check_contract
 from spa.tracing import span
@@ -42,7 +43,8 @@ def run_sql(
     """
     graph = graph or load_graph()
     backend = backend or get_backend()
-    with span("run_sql", backend=backend.name, sql=sql[:2000]) as rec:
+    sql_fingerprint = hashlib.sha256(sql.encode("utf-8")).hexdigest()
+    with span("run_sql", backend=backend.name, sql_sha256=sql_fingerprint) as rec:
         contract = check_contract(
             sql,
             graph,
@@ -55,13 +57,34 @@ def run_sql(
             raise ContractViolation(contract.errors)
         cache = cache or QueryCache()
         token = getattr(backend, "cache_token", None)
-        cache_ns = f"{backend.name}|{token()}" if callable(token) else backend.name
+        cache_ns = None
+        if use_cache and callable(token):
+            try:
+                identity = token()
+                if isinstance(identity, str) and identity.strip():
+                    cache_ns = f"{backend.name}|{identity}"
+            except Exception:
+                # Caching is optional; a broken identity hook must not block a valid query.
+                pass
+        cache_enabled = use_cache and cache_ns is not None
+        if use_cache and cache_ns is None:
+            rec["cache_bypassed"] = "backend identity unavailable"
         t0 = time.perf_counter()
-        if use_cache and (hit := cache.get(sql, cache_ns)) is not None:
+        if cache_enabled and (hit := cache.get(sql, cache_ns)) is not None:
+            if len(hit) > MAX_RESULT_ROWS:
+                raise QueryResultTooLarge(
+                    f"Cached query result exceeds the {MAX_RESULT_ROWS:,}-row limit. "
+                    "Filter or aggregate the query before retrying."
+                )
             rec.update(cached=True, rows=len(hit))
             return QueryResult(sql, hit, contract.warnings, contract.tables, True, 0.0)
         df = with_retry()(backend.query)(sql)
-        if use_cache:
+        if len(df) > MAX_RESULT_ROWS:
+            raise QueryResultTooLarge(
+                f"Query result exceeds the {MAX_RESULT_ROWS:,}-row limit. "
+                "Filter or aggregate the query before retrying."
+            )
+        if cache_enabled:
             cache.put(sql, cache_ns, df)
         rec.update(cached=False, rows=len(df))
         return QueryResult(

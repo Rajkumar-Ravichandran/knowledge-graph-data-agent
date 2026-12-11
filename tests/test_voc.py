@@ -238,6 +238,22 @@ def test_voc_query_cli(voc_db, capsys):
     assert cli.main(["--db", missing, "search", "x y z"]) == 1
 
 
+def test_voc_health_check_does_not_expose_database_exception_text(voc_db, monkeypatch):
+    cli = _load_script("voc_query")
+    from spa.voc import store
+
+    sensitive_fixture = "synthetic-db-password-do-not-print"
+
+    def fail_to_load(*_args, **_kwargs):
+        raise RuntimeError(f"connection rejected; password={sensitive_fixture}")
+
+    monkeypatch.setattr(store, "load_transcripts", fail_to_load)
+    report = cli.health_check(str(voc_db), "tfidf")
+
+    assert report["checks"]["transcripts_error"] == "RuntimeError"
+    assert sensitive_fixture not in json.dumps(report)
+
+
 def test_generate_friction_point_drafts(voc_db, tmp_path, capsys):
     gen = _load_script("generate_friction_point_nodes")
     out = tmp_path / "staged"

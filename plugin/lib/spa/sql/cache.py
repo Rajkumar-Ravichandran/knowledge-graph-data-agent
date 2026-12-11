@@ -15,7 +15,10 @@ import hashlib
 import io
 import json
 import math
+import os
 import re
+import stat
+import tempfile
 import time
 from pathlib import Path
 
@@ -46,6 +49,25 @@ def _key(sql: str, backend: str) -> str:
     return hashlib.sha256(f"{backend}\n{_normalize(sql)}".encode()).hexdigest()[:32]
 
 
+def _write_private_json(path: Path, payload: dict) -> None:
+    fd, temporary_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    temporary_path = Path(temporary_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            if hasattr(os, "fchmod"):
+                os.fchmod(stream.fileno(), 0o600)
+            json.dump(payload, stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary_path, path)
+    except BaseException:
+        try:
+            temporary_path.unlink()
+        except FileNotFoundError:
+            pass
+        raise
+
+
 class QueryCache:
     def __init__(self, root: Path | None = None, ttl_s: float = 6 * 3600):
         if not math.isfinite(ttl_s) or ttl_s < 0:
@@ -55,6 +77,9 @@ class QueryCache:
 
     def _path(self, sql: str, backend: str) -> Path:
         return self.root / f"{_key(sql, backend)}.json"
+
+    def _safe_root(self) -> bool:
+        return not self.root.is_symlink() and (not self.root.exists() or self.root.is_dir())
 
     @staticmethod
     def _decode(payload: dict) -> pd.DataFrame:
@@ -66,15 +91,36 @@ class QueryCache:
 
     def get(self, sql: str, backend: str) -> pd.DataFrame | None:
         path = self._path(sql, backend)
+        fd = None
         try:
-            if not path.exists() or time.time() - path.stat().st_mtime > self.ttl_s:
+            if not self._safe_root() or not self.root.exists():
                 return None
-            payload = json.loads(path.read_text())
+            if os.name != "nt":
+                self.root.chmod(0o700)
+            flags = os.O_RDONLY
+            if hasattr(os, "O_NOFOLLOW"):
+                flags |= os.O_NOFOLLOW
+            elif path.is_symlink():
+                return None
+            fd = os.open(path, flags)
+            entry_stat = os.fstat(fd)
+            if not stat.S_ISREG(entry_stat.st_mode):
+                return None
+            if time.time() - entry_stat.st_mtime > self.ttl_s:
+                return None
+            if os.name != "nt":
+                os.fchmod(fd, 0o600)
+            with os.fdopen(fd, "r", encoding="utf-8") as stream:
+                fd = None
+                payload = json.load(stream)
             if payload.get("format") != FORMAT:
                 return None
             return self._decode(payload)
         except Exception:  # any undecodable entry is a miss; the query simply runs again
             return None
+        finally:
+            if fd is not None:
+                os.close(fd)
 
     def put(self, sql: str, backend: str, df: pd.DataFrame) -> None:
         """Store `df` unless it would not round-trip exactly (see the module docstring)."""
@@ -94,15 +140,23 @@ class QueryCache:
         except Exception:  # cannot be represented faithfully: do not cache it
             return
         try:
-            self.root.mkdir(parents=True, exist_ok=True)
-            self._path(sql, backend).write_text(json.dumps(payload))
+            if not self._safe_root():
+                return
+            self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
+            if not self._safe_root():
+                return
+            if os.name != "nt":
+                self.root.chmod(0o700)
+            _write_private_json(self._path(sql, backend), payload)
         except OSError:
             # Caching is an optimization; an unavailable cache must not fail a successful query.
             return
 
     def clear(self) -> int:
-        if not self.root.exists():
+        if not self._safe_root() or not self.root.exists():
             return 0
+        if os.name != "nt":
+            self.root.chmod(0o700)
         files = list(self.root.glob("*.json"))
         for f in files:
             f.unlink()

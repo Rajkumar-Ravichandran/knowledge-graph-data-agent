@@ -289,8 +289,8 @@ def probe_tables(
             count, newest = rows[0] if rows else (0, None)
             probe.rows = int(count or 0)
             probe.max_date = as_date(newest)
-        except Exception as e:  # report any driver error per table, keep probing the rest
-            probe.status, probe.error = "error", str(e).splitlines()[0][:200]
+        except Exception as e:  # driver messages may include connection details
+            probe.status, probe.error = "error", f"warehouse query failed ({type(e).__name__})"
             out.append(probe)
             continue
         if not freshness_column(node):
@@ -311,7 +311,7 @@ def probe_tables(
                 probe.missing_columns = sorted(documented - actual)
                 probe.undocumented_columns = sorted(actual - documented)
             except Exception as e:
-                probe.error = f"column listing failed: {e}"
+                probe.error = f"column listing failed ({type(e).__name__})"
         out.append(probe)
     return out
 

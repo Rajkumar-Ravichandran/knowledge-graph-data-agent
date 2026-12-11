@@ -29,6 +29,8 @@ BLOCKED = [
     ("SELECT http_put('https://example.test', 'payload')", "http_put"),
     ("SELECT http_patch('https://example.test', 'payload')", "http_patch"),
     ("SELECT http_delete('https://example.test')", "http_delete"),
+    ("SELECT http_post_form('https://example.test', 'form-data')", "http_post_form"),
+    ("SELECT http_post_multipart('https://example.test', 'payload')", "http_post_multipart"),
     ("ATTACH 'x.db' AS x", "SELECT"),
     ("COPY t TO 'out.csv'", "SELECT"),
     ("PRAGMA database_list", "SELECT"),
@@ -49,8 +51,15 @@ def test_writes_files_and_multi_statements_are_blocked(sql, why):
 
 
 def test_unparseable_sql_is_reported_not_raised_raw():
+    secret = "sk-proj-" + "TESTKEYTESTKEYTESTKEY"
     with pytest.raises(UnsafeSQLError, match="parse|one"):
-        check_read_only("SELEC FROM WHERE (")
+        check_read_only(f"SELECT '{secret}' FROM WHERE (")
+
+    with pytest.raises(UnsafeSQLError) as error:
+        check_read_only(f"SELECT '{secret}' FROM WHERE (")
+    assert secret not in str(error.value)
+    assert "ParseError" in str(error.value)
+    assert error.value.__suppress_context__
 
 
 @pytest.mark.parametrize(

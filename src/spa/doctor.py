@@ -124,13 +124,16 @@ def check_demo_db(path: Path | None = None, expected: list[str] | None = None) -
 def check_backend() -> Check:
     try:
         from spa.sql.backends import get_backend
-    except ImportError as e:
-        return Check("warehouse backend", "warn", f"backends unavailable: {e}")
+    except ImportError:
+        return Check("warehouse backend", "warn", "backends unavailable (ImportError)")
     try:
         backend = get_backend()
     except Exception as e:
         return Check(
-            "warehouse backend", "fail", str(e), "check config/warehouse.yaml and SPA_BACKEND"
+            "warehouse backend",
+            "fail",
+            f"backend initialization failed ({type(e).__name__})",
+            "check config/warehouse.yaml and SPA_BACKEND",
         )
     missing = backend.missing_settings() if hasattr(backend, "missing_settings") else []
     if hasattr(backend, "missing_settings"):
@@ -306,7 +309,11 @@ def run_checks(kg_root: Path | None = None, db: Path | None = None) -> list[Chec
         try:
             result = step()
         except Exception as e:  # a broken check must not hide the others
-            result = Check(getattr(step, "__name__", "check"), "fail", f"check crashed: {e}")
+            result = Check(
+                getattr(step, "__name__", "check"),
+                "fail",
+                f"check crashed ({type(e).__name__})",
+            )
         checks += result if isinstance(result, list) else [result]
     return checks
 

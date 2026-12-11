@@ -1,6 +1,10 @@
+import os
+import stat
+
 import pandas as pd
 import pytest
 
+from spa.sql import cache as cache_module
 from spa.sql.cache import QueryCache, _key
 
 
@@ -33,6 +37,74 @@ def test_round_trip_and_clear(tmp_path):
     assert cache.clear() == 1
 
 
+@pytest.mark.skipif(os.name == "nt", reason="POSIX permission bits are required")
+def test_cache_data_is_owner_only_even_when_cache_directory_preexists(tmp_path):
+    root = tmp_path / "queries"
+    root.mkdir(mode=0o755)
+    root.chmod(0o755)
+    cache = QueryCache(root=root)
+
+    cache.put("SELECT private_value FROM contacts", "duckdb", pd.DataFrame({"n": [1]}))
+
+    entry = next(root.glob("*.json"))
+    assert stat.S_IMODE(root.stat().st_mode) == 0o700
+    assert stat.S_IMODE(entry.stat().st_mode) == 0o600
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX permission bits are required")
+def test_read_restricts_permissions_on_legacy_cache_entry(tmp_path):
+    cache = QueryCache(root=tmp_path)
+    frame = pd.DataFrame({"n": [1]})
+    cache.put("q", "duckdb", frame)
+    entry = next(tmp_path.glob("*.json"))
+    tmp_path.chmod(0o755)
+    entry.chmod(0o644)
+
+    pd.testing.assert_frame_equal(cache.get("q", "duckdb"), frame)
+
+    assert stat.S_IMODE(tmp_path.stat().st_mode) == 0o700
+    assert stat.S_IMODE(entry.stat().st_mode) == 0o600
+
+
+@pytest.mark.skipif(
+    not hasattr(os, "O_NOFOLLOW"),
+    reason="opening entries without following symlinks requires POSIX",
+)
+def test_symlinked_cache_entry_is_not_read_or_chmodded(tmp_path):
+    source = QueryCache(root=tmp_path / "source")
+    frame = pd.DataFrame({"private_value": [42]})
+    source.put("q", "duckdb", frame)
+    source_entry = next(source.root.glob("*.json"))
+    source_entry.chmod(0o644)
+    original = source_entry.read_text()
+
+    cache = QueryCache(root=tmp_path / "queries")
+    cache.root.mkdir()
+    entry = cache._path("q", "duckdb")
+    entry.symlink_to(source_entry)
+
+    assert cache.get("q", "duckdb") is None
+    assert stat.S_IMODE(source_entry.stat().st_mode) == 0o644
+    assert source_entry.read_text() == original
+
+
+def test_symlinked_cache_root_is_not_read_written_or_cleared(tmp_path):
+    target = tmp_path / "outside"
+    target.mkdir()
+    keep = target / "keep.json"
+    keep.write_text("preserve")
+    link = tmp_path / "queries"
+    link.symlink_to(target, target_is_directory=True)
+    cache = QueryCache(root=link)
+
+    assert cache.get("q", "duckdb") is None
+    cache.put("q", "duckdb", pd.DataFrame({"n": [1]}))
+
+    assert cache.clear() == 0
+    assert keep.read_text() == "preserve"
+    assert list(target.glob("*.json")) == [keep]
+
+
 def test_interval_column_is_not_cached_and_never_crashes(tmp_path):
     import duckdb
 
@@ -61,11 +133,27 @@ def test_cache_write_failure_is_a_miss(monkeypatch, tmp_path):
     def fail_write(*args, **kwargs):
         raise OSError("cache volume is read-only")
 
-    monkeypatch.setattr(type(tmp_path), "write_text", fail_write)
+    monkeypatch.setattr(cache_module, "_write_private_json", fail_write)
 
     cache.put("q", "duckdb", pd.DataFrame({"n": [1]}))
 
     assert cache.get("q", "duckdb") is None
+
+
+def test_failed_cache_replacement_preserves_previous_entry(monkeypatch, tmp_path):
+    cache = QueryCache(root=tmp_path)
+    previous = pd.DataFrame({"n": [1]})
+    cache.put("q", "duckdb", previous)
+
+    def fail_after_partial_write(payload, stream):
+        stream.write('{"partial":')
+        raise OSError("simulated interrupted cache write")
+
+    monkeypatch.setattr(cache_module.json, "dump", fail_after_partial_write)
+    cache.put("q", "duckdb", pd.DataFrame({"n": [2]}))
+
+    pd.testing.assert_frame_equal(cache.get("q", "duckdb"), previous)
+    assert list(tmp_path.glob("*.tmp")) == []
 
 
 def test_entry_removed_during_stat_is_a_miss(monkeypatch, tmp_path):

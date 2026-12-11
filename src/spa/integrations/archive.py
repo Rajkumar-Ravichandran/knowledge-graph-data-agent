@@ -137,12 +137,20 @@ class S3Backend:
         except Exception as e:
             code = str(getattr(e, "response", {}).get("Error", {}).get("Code", ""))
             if code in {"PreconditionFailed", "412", "ConditionalRequestConflict"}:
-                raise ArchiveError(f"{location} exists; pass overwrite=True") from e
-            raise ArchiveError(f"cannot upload to {location} (credentials expired?): {e}") from e
+                raise ArchiveError(f"{location} exists; pass overwrite=True") from None
+            raise ArchiveError(
+                f"cannot upload to {location} (credentials expired?): {type(e).__name__}"
+            ) from None
         return location
 
     def size(self, key: str) -> int:
-        head = self.client.head_object(Bucket=self.bucket, Key=self._key(key))
+        location = f"s3://{self.bucket}/{self._key(key)}"
+        try:
+            head = self.client.head_object(Bucket=self.bucket, Key=self._key(key))
+        except Exception as e:
+            raise ArchiveError(
+                f"cannot verify archived object at {location}: {type(e).__name__}"
+            ) from None
         return int(head["ContentLength"])
 
 

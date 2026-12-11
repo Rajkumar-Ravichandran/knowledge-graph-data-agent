@@ -23,6 +23,10 @@ class QueryTimeout(SpaError):
     pass
 
 
+class QueryResultTooLarge(SpaError):
+    """A query exceeded the maximum number of rows the local backend can return safely."""
+
+
 class BackendNotConfigured(SpaError):
     """The selected warehouse backend has no implementation or no credentials."""
 

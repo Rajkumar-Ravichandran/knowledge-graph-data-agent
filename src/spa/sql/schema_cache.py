@@ -7,15 +7,16 @@ two so the table node can be updated through the review flow.
 
 from __future__ import annotations
 
-import json
 import math
 import re
-import time
 from pathlib import Path
+
+import pandas as pd
 
 from spa.kg.loader import Graph
 from spa.paths import cache_dir
 from spa.sql.backends import Backend, get_backend
+from spa.sql.cache import QueryCache
 from spa.sql.guard import check_read_only
 
 _IDENT = re.compile(r"^[A-Za-z_][\w.]*$")
@@ -30,22 +31,34 @@ class SchemaCache:
         self.backend = backend or get_backend()
         self.root = Path(root or cache_dir() / "schemas")
         self.ttl_s = ttl_s
+        self.cache = QueryCache(root=self.root, ttl_s=ttl_s)
 
-    def _path(self, table: str) -> Path:
-        return self.root / f"{self.backend.name}.{table.lower()}.json"
+    def _cache_namespace(self) -> str | None:
+        token = getattr(self.backend, "cache_token", None)
+        if not callable(token):
+            return None
+        try:
+            identity = token()
+        except Exception:
+            return None
+        if not isinstance(identity, str) or not identity.strip():
+            return None
+        return f"{self.backend.name}|{identity}"
 
     def columns(self, table: str, refresh: bool = False) -> list[str]:
         """Column names of `table` in the live warehouse (cached for `ttl_s`)."""
         if not _IDENT.match(table):
             raise ValueError(f"Not a table name: {table!r}")
-        path = self._path(table)
-        if not refresh and path.exists() and time.time() - path.stat().st_mtime < self.ttl_s:
-            return json.loads(path.read_text())
         sql = f"SELECT * FROM {table} LIMIT 0"
         check_read_only(sql, self.backend.dialect)
+        cache_namespace = self._cache_namespace()
+        if not refresh and cache_namespace is not None:
+            cached = self.cache.get(sql, cache_namespace)
+            if cached is not None:
+                return [str(column) for column in cached.columns]
         cols = [str(c) for c in self.backend.query(sql).columns]
-        self.root.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(cols))
+        if cache_namespace is not None:
+            self.cache.put(sql, cache_namespace, pd.DataFrame(columns=cols))
         return cols
 
 
@@ -60,7 +73,8 @@ def schema_drift(
         try:
             live = {c.lower() for c in cache.columns(str(node.get("full_name")), refresh)}
         except Exception as e:  # a missing table is drift too
-            out[node.id] = [f"cannot read from warehouse: {type(e).__name__}: {e}"]
+            # Driver messages may include a DSN, access token, or other connection detail.
+            out[node.id] = [f"cannot read from warehouse ({type(e).__name__})"]
             continue
         issues = [f"documented column `{c}` not in warehouse" for c in sorted(documented - live)]
         issues += [f"warehouse column `{c}` not documented" for c in sorted(live - documented)]

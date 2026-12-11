@@ -92,7 +92,10 @@ TOOL_SPECS: list[dict[str, Any]] = [
 
 CYPHER_SPEC: dict[str, Any] = {
     "name": "kg_cypher",
-    "description": "Run a read-only Cypher query against the Neo4j backend. Writes are rejected.",
+    "description": (
+        "Run a read-only Cypher query against Neo4j; results over 500 rows are rejected. "
+        "Writes are rejected."
+    ),
     "inputSchema": _schema({"query": {"type": "string"}, "params": {"type": "object"}}, ["query"]),
 }
 

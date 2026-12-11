@@ -112,7 +112,8 @@ def health_check(db: str, backend: str) -> dict[str, Any]:
 
             checks["transcripts_rows"] = len(load_transcripts(path))
         except Exception as exc:  # report, never crash the health check
-            checks["transcripts_error"] = str(exc)
+            # Database exception text may include connection details or warehouse values.
+            checks["transcripts_error"] = type(exc).__name__
     checks["sentence_transformers"] = has_module("sentence_transformers")
     ready = checks["database_exists"] and checks["transcripts_rows"] > 0
     if backend == "embedding":

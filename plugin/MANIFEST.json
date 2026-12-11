@@ -873,7 +873,7 @@
       "source": "src/spa/analytics/stats.py"
     },
     "lib/spa/cli.py": {
-      "sha256": "0d326b04b620ae2c880a6173c663e818063e08a01297a6a3388fb8d1a4f1d296",
+      "sha256": "8820ab15e7d3a5aa8cab86d4fc7f1ecab9f0d9c2761d49a5d4a93fb1045db1a6",
       "source": "src/spa/cli.py"
     },
     "lib/spa/crawler/__init__.py": {
@@ -885,15 +885,15 @@
       "source": "src/spa/crawler/classify.py"
     },
     "lib/spa/crawler/crawl.py": {
-      "sha256": "016cb3bae9b779d2c9123f6cce3413b320c4164175a105733d6c0845aece83a0",
+      "sha256": "3f2c72dc9cb7e172d0bc4c2bc2e1dfa5b3f60d5f2e645250e30f9430f201c60d",
       "source": "src/spa/crawler/crawl.py"
     },
     "lib/spa/crawler/extract.py": {
-      "sha256": "5370a0e7ebcc9cb577af47b3524b0bfec4ef11b827c86e151bc9fb23d93a2955",
+      "sha256": "ce8dc7d9d823f42ae0dbe241ebc466456ca88bfdfbe13cfa2be8c479402afe7e",
       "source": "src/spa/crawler/extract.py"
     },
     "lib/spa/crawler/fetcher.py": {
-      "sha256": "4c956f202abaa8c8be15752ab2036ac4f57bfbdff0a21f77a10049e7a6580dd0",
+      "sha256": "1e8e9a19ee5f5827751bbe0373784adee815800297f4b6d732577ba9d0bda5c1",
       "source": "src/spa/crawler/fetcher.py"
     },
     "lib/spa/crawler/generator.py": {
@@ -917,11 +917,11 @@
       "source": "src/spa/data/transcripts.py"
     },
     "lib/spa/doctor.py": {
-      "sha256": "4cee398d7c68606441d8e55f8f797bbda83b632d847a0f81decb8ceb96c4f75f",
+      "sha256": "492bc3f386c232dfe77db045513c1e2ed32f9417b20cacca7525c7920bc10521",
       "source": "src/spa/doctor.py"
     },
     "lib/spa/errors.py": {
-      "sha256": "ba4c2c3e3b2228c11797bf2c05b9b322f368d3c93e13954b47910b0a9e0a5aad",
+      "sha256": "5b5e6697484f921d3b6920903e1caa17f40e247572fa9a3bc4771baa2d902b88",
       "source": "src/spa/errors.py"
     },
     "lib/spa/evals/__init__.py": {
@@ -933,7 +933,7 @@
       "source": "src/spa/evals/baseline.py"
     },
     "lib/spa/evals/runner.py": {
-      "sha256": "b646ab9fedb1d76469b3a4f4e99c232fc15a37fdabcd1f6be4b8fcdec49ce6b1",
+      "sha256": "b949af481305f6fa95ccb99c273bd0c43b2e84ef862b7ebc6e6cc5b50932ccde",
       "source": "src/spa/evals/runner.py"
     },
     "lib/spa/integrations/__init__.py": {
@@ -941,7 +941,7 @@
       "source": "src/spa/integrations/__init__.py"
     },
     "lib/spa/integrations/archive.py": {
-      "sha256": "8791defe429c1915baace799b9c273ed6b4b65b041070648fee2b3929cfa5865",
+      "sha256": "54844d6fd8065c0921460a1b37eb2dd8034007e48128df209bd09d35b9c4ab26",
       "source": "src/spa/integrations/archive.py"
     },
     "lib/spa/integrations/google.py": {
@@ -961,7 +961,7 @@
       "source": "src/spa/kg/__init__.py"
     },
     "lib/spa/kg/freshness.py": {
-      "sha256": "30cdb549dada63b0453f3a293aff6e7848fb6e09439634b81c520a616e704fd5",
+      "sha256": "287f611f25828cf39e990c6b53aeaf25fd83b32bd57816cc7a539b8f2d3771c4",
       "source": "src/spa/kg/freshness.py"
     },
     "lib/spa/kg/index.py": {
@@ -973,7 +973,7 @@
       "source": "src/spa/kg/loader.py"
     },
     "lib/spa/kg/resolve.py": {
-      "sha256": "d6b46ad641544c53b14d9c1bba94f438f79eddff5054c568da6a4271d52a8191",
+      "sha256": "c50c00084d66fe41b54f19ac1d06d294993baebe7a30d4d37e68a254c20e4b04",
       "source": "src/spa/kg/resolve.py"
     },
     "lib/spa/kg/review.py": {
@@ -1009,7 +1009,7 @@
       "source": "src/spa/registry.py"
     },
     "lib/spa/retry.py": {
-      "sha256": "7142169335529f89635254601abdf0efbea8c1b682419e7db6dd6de962cb09b1",
+      "sha256": "e540e35e552cc5c4e0e8d5ca122ce7d051f90c8c979f879b21e5ec3f6991a59f",
       "source": "src/spa/retry.py"
     },
     "lib/spa/scaffold.py": {
@@ -1021,7 +1021,7 @@
       "source": "src/spa/sql/__init__.py"
     },
     "lib/spa/sql/backends.py": {
-      "sha256": "6e825dcf07c1fbb6e438aea83da2b53b4653b8ed6624703585520f5c120ce062",
+      "sha256": "cb2232c7601134089a4b407f97a9f8299b48e636312b5db1688b7e2f7f03797b",
       "source": "src/spa/sql/backends.py"
     },
     "lib/spa/sql/builder.py": {
@@ -1029,11 +1029,11 @@
       "source": "src/spa/sql/builder.py"
     },
     "lib/spa/sql/cache.py": {
-      "sha256": "5b248928e478c5f0035da148e856c90d0671e94052b84716585ff2e3b60d0fce",
+      "sha256": "ac51554d17414557511eedf88827ff2da1d7dce40bbe58450e6a8c5b7c254e7a",
       "source": "src/spa/sql/cache.py"
     },
     "lib/spa/sql/contract.py": {
-      "sha256": "eaae5914f762b6cefbbc921b1c65a4db723d08240bceaa08353e2a5294937aea",
+      "sha256": "85e409e01ce024be9048ec64f0b4a2ec31d5957184745b66142643ed1db805ed",
       "source": "src/spa/sql/contract.py"
     },
     "lib/spa/sql/duckdb_safe.py": {
@@ -1041,15 +1041,15 @@
       "source": "src/spa/sql/duckdb_safe.py"
     },
     "lib/spa/sql/executor.py": {
-      "sha256": "050ee9cda34b09f7c135700007d2208b013830008d25ef2ca7f1b796e8ec1c73",
+      "sha256": "396b22d3903ec9614088b8b397df74d9645fd644747e7216c76de03f1a5f943c",
       "source": "src/spa/sql/executor.py"
     },
     "lib/spa/sql/guard.py": {
-      "sha256": "760c5ce5799e38d2fbdda0470c4fa11d0418fa9e3d133e97616deb5804872bf1",
+      "sha256": "3c6a5fbf5bc90d693271d3172e5c92d66b922ffbfb9e078cc0c68e41b106e883",
       "source": "src/spa/sql/guard.py"
     },
     "lib/spa/sql/schema_cache.py": {
-      "sha256": "82c4131a2e75051b08433971dd5813a843c4ad4e392bb9730dbc27024f355825",
+      "sha256": "a806fc3f354d1ac978a92b3e46f8048dd012f437aa9c0e948c4a8b130c7fb808",
       "source": "src/spa/sql/schema_cache.py"
     },
     "lib/spa/sql_executor.py": {
@@ -1057,7 +1057,7 @@
       "source": "src/spa/sql_executor.py"
     },
     "lib/spa/tracing.py": {
-      "sha256": "3b195f740b54045454fa1818d7bf11cc4ff49ae209e542a735c4b7c58c632a98",
+      "sha256": "a7e64fa86e2fb4b2a0b4be38d9906bab204d6273c9441b57623f25cefa9f26d1",
       "source": "src/spa/tracing.py"
     },
     "lib/spa/voc/__init__.py": {
@@ -1117,7 +1117,7 @@
       "source": "generated"
     },
     "scripts/voc_query.py": {
-      "sha256": "1eb4c44354c41aba55ec57fc669ffb51f020ed6cc5f9e661c8059ca5a95f8d23",
+      "sha256": "497c8f5031b97634e96f98fd5eb8d614047f951175cd2c8ec3fcf5c21cfa8ab9",
       "source": "scripts/voc_query.py"
     },
     "scripts/voc_setup.sh": {

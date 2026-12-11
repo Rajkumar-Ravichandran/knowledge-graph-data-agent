@@ -556,3 +556,36 @@ def test_cypher_requires_neo4j_to_plan_a_read(store, kg):
     assert [q for q, _ in driver.calls if q == "RETURN 1 AS ok"] == []  # never executed
     driver.plan_type = "r"
     assert tools.call_tool(neo, "kg_cypher", {"query": "RETURN 1 AS ok"}, kg) == [{"ok": 1}]
+
+
+def test_cypher_stops_consuming_rows_at_the_result_limit():
+    from mcp_server.neo4j_store import MAX_CYPHER_ROWS, Neo4jStore
+
+    class StreamingDriver(FakeDriver):
+        def __init__(self):
+            super().__init__()
+            self.rows_yielded = 0
+
+        def session(self, database=None):
+            driver = self
+
+            class StreamingSession(FakeSession):
+                def run(self, query, **params):
+                    driver.calls.append((query, params))
+                    if query.startswith("EXPLAIN "):
+                        return FakeResult([], driver.plan_type)
+
+                    def rows():
+                        for index in range(MAX_CYPHER_ROWS + 100):
+                            driver.rows_yielded += 1
+                            yield {"index": index}
+
+                    return rows()
+
+            return StreamingSession(self)
+
+    driver = StreamingDriver()
+    with pytest.raises(ValueError, match=f"exceeds the {MAX_CYPHER_ROWS}-row limit"):
+        Neo4jStore(driver=driver).cypher("MATCH (n) RETURN n")
+
+    assert driver.rows_yielded == MAX_CYPHER_ROWS + 1

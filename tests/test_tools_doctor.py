@@ -105,6 +105,18 @@ def test_adapter_checks(monkeypatch):
     assert {c.name: c for c in doctor.check_adapters()}["archive"].status == "ok"
 
 
+def test_backend_initialization_error_hides_exception_details(monkeypatch):
+    from spa.sql import backends
+
+    def fail_to_initialize():
+        raise RuntimeError("connection password=synthetic-private-value")
+
+    monkeypatch.setattr(backends, "get_backend", fail_to_initialize)
+    check = doctor.check_backend()
+    assert check.detail == "backend initialization failed (RuntimeError)"
+    assert "synthetic-private-value" not in check.detail
+
+
 def test_denylist_terms_never_printed(monkeypatch, tmp_path):
     secret = tmp_path / "deny.txt"
     secret.write_text("supersecretterm\n")
@@ -115,11 +127,13 @@ def test_denylist_terms_never_printed(monkeypatch, tmp_path):
 
 def test_crashing_check_is_reported_not_raised(monkeypatch):
     def boom():
-        raise RuntimeError("kaboom")
+        raise RuntimeError("password=synthetic-private-value")
 
     monkeypatch.setattr(doctor, "check_backend", boom)
     checks = doctor.run_checks()
-    assert any(c.status == "fail" and "kaboom" in c.detail for c in checks)
+    failed = next(c for c in checks if c.status == "fail")
+    assert failed.detail == "check crashed (RuntimeError)"
+    assert "synthetic-private-value" not in failed.detail
 
 
 @pytest.mark.parametrize("as_json", [True, False])

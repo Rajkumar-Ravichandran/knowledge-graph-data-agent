@@ -1,9 +1,10 @@
+import hashlib
 import json
 
 import pandas as pd
 import pytest
 
-from spa.errors import BackendNotConfigured, ContractViolation, UnsafeSQLError
+from spa.errors import BackendNotConfigured, ContractViolation, QueryResultTooLarge, UnsafeSQLError
 from spa.retry import with_retry
 from spa.sql import backends
 from spa.sql.cache import QueryCache
@@ -20,6 +21,47 @@ def test_run_sql_returns_frame_and_uses_cache(graph, tmp_path):
     second = run_sql(OK_SQL, graph, cache=cache)
     assert not first.cached and second.cached
     assert int(first.df["n"][0]) == int(second.df["n"][0]) > 70000
+
+
+def test_backend_without_cache_identity_cannot_reuse_another_source_result(graph, tmp_path):
+    class TenantBackend:
+        name, dialect = "warehouse", "duckdb"
+
+        def __init__(self, count):
+            self.count = count
+
+        def query(self, sql):
+            return pd.DataFrame({"n": [self.count]})
+
+    cache = QueryCache(tmp_path / "q")
+    first = run_sql(OK_SQL, graph, backend=TenantBackend(1), cache=cache)
+    second = run_sql(OK_SQL, graph, backend=TenantBackend(2), cache=cache)
+
+    assert not first.cached and not second.cached
+    assert first.df["n"].tolist() == [1]
+    assert second.df["n"].tolist() == [2]
+
+
+def test_disabling_cache_skips_backend_cache_identity(graph, tmp_path):
+    class Backend:
+        name, dialect = "warehouse", "duckdb"
+
+        def cache_token(self):
+            raise AssertionError("cache identity should not be requested")
+
+        def query(self, sql):
+            return pd.DataFrame({"n": [1]})
+
+    result = run_sql(
+        OK_SQL,
+        graph,
+        backend=Backend(),
+        cache=QueryCache(tmp_path / "q"),
+        use_cache=False,
+    )
+
+    assert not result.cached
+    assert result.df["n"].tolist() == [1]
 
 
 def test_cache_key_ignores_whitespace_but_not_literal_case(tmp_path):
@@ -63,6 +105,46 @@ def test_duckdb_backend_blocks_file_access(spa_env):
         backends.DuckDBBackend().query("SELECT * FROM read_csv('/etc/hosts')")
 
 
+def test_duckdb_backend_rejects_results_over_row_limit(spa_env):
+    backend = backends.DuckDBBackend()
+
+    small = backend.query("SELECT * FROM range(3)")
+    assert small["range"].tolist() == [0, 1, 2]
+
+    at_limit = backend.query(f"SELECT * FROM range({backends.MAX_RESULT_ROWS})")
+    assert len(at_limit) == backends.MAX_RESULT_ROWS
+
+    with pytest.raises(QueryResultTooLarge, match="100,000-row limit"):
+        backend.query("SELECT * FROM range(100001)")
+
+
+def test_executor_rejects_oversized_cached_and_custom_backend_results(graph, tmp_path):
+    oversized = pd.DataFrame({"n": range(backends.MAX_RESULT_ROWS + 1)})
+    cache = QueryCache(tmp_path / "q")
+    cache.put(OK_SQL, "custom|snapshot", oversized)
+
+    class CachedBackend:
+        name, dialect = "custom", "duckdb"
+
+        def cache_token(self):
+            return "snapshot"
+
+        def query(self, sql):
+            raise AssertionError("a cached oversized result must be rejected before querying")
+
+    with pytest.raises(QueryResultTooLarge, match="Cached query result"):
+        run_sql(OK_SQL, graph, backend=CachedBackend(), cache=cache)
+
+    class LargeBackend:
+        name, dialect = "large", "duckdb"
+
+        def query(self, sql):
+            return oversized
+
+    with pytest.raises(QueryResultTooLarge, match="Query result"):
+        run_sql(OK_SQL, graph, backend=LargeBackend(), use_cache=False)
+
+
 def test_missing_demo_db_explains_next_step(tmp_path):
     with pytest.raises(BackendNotConfigured, match="spa data generate"):
         backends.DuckDBBackend(path=tmp_path / "nope.duckdb").query("SELECT 1")
@@ -98,11 +180,68 @@ def test_schema_cache_and_drift(graph, tmp_path):
     cache = SchemaCache(root=tmp_path)
     cols = cache.columns("contacts")
     assert "is_test" in cols
-    assert json.loads(next(tmp_path.glob("*.json")).read_text()) == cols
+    assert len(list(tmp_path.glob("*.json"))) == 1
     drift = schema_drift(graph, cache)
     assert drift["contacts"] == []
     with pytest.raises(ValueError):
         cache.columns("contacts; DROP TABLE x")
+
+
+def test_schema_cache_bypasses_backends_without_identity(tmp_path):
+    class ChangingBackend:
+        name, dialect = "warehouse", "duckdb"
+
+        def __init__(self):
+            self.calls = 0
+
+        def query(self, sql):
+            self.calls += 1
+            return pd.DataFrame(columns=[f"column_{self.calls}"])
+
+    backend = ChangingBackend()
+    cache = SchemaCache(backend=backend, root=tmp_path)
+
+    assert cache.columns("contacts") == ["column_1"]
+    assert cache.columns("contacts") == ["column_2"]
+    assert backend.calls == 2
+    assert not list(tmp_path.glob("*.json"))
+
+
+def test_schema_cache_separates_backend_snapshots(tmp_path):
+    class SnapshotBackend:
+        name, dialect = "warehouse", "duckdb"
+
+        def __init__(self, snapshot):
+            self.snapshot = snapshot
+            self.calls = 0
+
+        def cache_token(self):
+            return self.snapshot
+
+        def query(self, sql):
+            self.calls += 1
+            return pd.DataFrame(columns=[f"column_{self.snapshot}"])
+
+    first_backend = SnapshotBackend("first")
+    second_backend = SnapshotBackend("second")
+    first = SchemaCache(backend=first_backend, root=tmp_path)
+    second = SchemaCache(backend=second_backend, root=tmp_path)
+
+    assert first.columns("contacts") == ["column_first"]
+    assert first.columns("contacts") == ["column_first"]
+    assert second.columns("contacts") == ["column_second"]
+    assert first_backend.calls == second_backend.calls == 1
+
+
+def test_schema_drift_redacts_warehouse_exception_details(graph):
+    class BrokenCache:
+        def columns(self, table, refresh=False):
+            raise RuntimeError("connection password=synthetic-private-value")
+
+    issues = schema_drift(graph, BrokenCache())
+    message = issues["contacts"][0]
+    assert message == "cannot read from warehouse (RuntimeError)"
+    assert "synthetic-private-value" not in message
 
 
 @pytest.mark.parametrize("ttl_s", [-1, float("nan"), float("inf"), float("-inf")])
@@ -132,6 +271,23 @@ def test_retry_retries_transient_errors_only():
     with pytest.raises(UnsafeSQLError):
         bad_sql()
     assert calls["n"] == 1
+
+
+def test_retry_logs_exception_type_without_sensitive_error_text(monkeypatch):
+    logged = []
+    monkeypatch.setattr("spa.retry.log.warning", lambda *args: logged.append(args))
+    secret = "synthetic-private-password"
+
+    @with_retry(attempts=2, sleep=lambda _: None)
+    def failing_backend():
+        raise ConnectionError(f"warehouse connection failed password={secret}")
+
+    with pytest.raises(ConnectionError):
+        failing_backend()
+
+    log_entry = " ".join(map(str, logged[0]))
+    assert "ConnectionError" in log_entry
+    assert secret not in log_entry
 
 
 @pytest.mark.parametrize("attempts", [0, -1, True])
@@ -166,6 +322,28 @@ def test_tracing_writes_spans_only_when_enabled(graph, spa_env, monkeypatch, tmp
     assert len(lines) == before + 1
     assert lines[-1]["name"] == "run_sql" and lines[-1]["status"] == "ok"
     assert "rows" in lines[-1] and "df" not in lines[-1]
+
+
+def test_tracing_records_sql_fingerprint_without_query_literals(
+    graph, spa_env, monkeypatch, tmp_path
+):
+    monkeypatch.setenv("SPA_TRACE", "1")
+    sql = "SELECT 'private-marker' AS marker, COUNT(*) AS n FROM contacts c WHERE c.is_test = FALSE"
+    run_sql(sql, graph, cache=QueryCache(tmp_path))
+
+    traces = spa_env / "traces"
+    records = [
+        json.loads(line)
+        for path in traces.glob("*.jsonl")
+        for line in path.read_text().splitlines()
+    ]
+    record = next(
+        item
+        for item in records
+        if item.get("sql_sha256") == hashlib.sha256(sql.encode()).hexdigest()
+    )
+    assert "sql" not in record
+    assert "private-marker" not in json.dumps(record)
 
 
 def test_cached_result_matches_a_fresh_query(graph, tmp_path):

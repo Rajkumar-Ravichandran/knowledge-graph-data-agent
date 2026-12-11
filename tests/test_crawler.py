@@ -113,6 +113,13 @@ def test_extract_config_rules_and_table_refs():
     assert extract_config("a: [unclosed", "bad.yaml").error
 
 
+def test_extract_config_error_does_not_echo_source_values():
+    secret = "synthetic-private-value"
+    facts = extract_config(f'password: "{secret}\n', "bad.yaml")
+    assert facts.error.endswith(": invalid yaml syntax")
+    assert secret not in facts.error
+
+
 def test_extract_doc_headings_refs_and_sql_blocks():
     text = "# Orders\n\nBuilds `mart.daily_orders` from `ops.orders`.\n\n## SQL\n\n```sql\nSELECT 1 AS x FROM ops.orders\n```\n"
     facts, blocks = extract_doc(text)
@@ -164,6 +171,38 @@ def test_wanted_filters_dirs_subpath_and_types():
         ".config/azure/msal_token_cache.json",
     ):
         assert not wanted(path)
+
+
+@pytest.mark.parametrize(
+    "relative_path",
+    [
+        ".git-credentials",
+        ".GIT/config",
+        ".TERRAFORM/plugins/provider.bin",
+        "terraform.tfstate",
+        "terraform.tfstate.backup",
+        ".terraform.d/credentials.tfrc.json",
+        ".terraform/plugins/provider.bin",
+    ],
+)
+def test_fetch_local_skips_vcs_and_terraform_secrets_before_reading(
+    tmp_path, monkeypatch, relative_path
+):
+    secret_file = tmp_path / relative_path
+    secret_file.parent.mkdir(parents=True, exist_ok=True)
+    secret_file.write_text("sensitive fixture data")
+    original_read_bytes = Path.read_bytes
+
+    def guarded_read_bytes(path):
+        if path == secret_file:
+            raise AssertionError("credential or state file must not be read")
+        return original_read_bytes(path)
+
+    monkeypatch.setattr(Path, "read_bytes", guarded_read_bytes)
+    result = fetch(str(tmp_path))
+
+    assert all(file.path != relative_path for file in result.files)
+    assert result.skipped_filtered == 1
 
 
 def test_fetch_local_skips_env_files_before_reading(tmp_path, monkeypatch):
@@ -229,6 +268,54 @@ def test_fetch_local_skips_credential_files_before_reading(tmp_path, monkeypatch
 
     assert result.files == []
     assert result.skipped_filtered == 7
+
+
+def test_fetch_local_does_not_read_symlinked_files(tmp_path, monkeypatch):
+    source = tmp_path / "project"
+    source.mkdir()
+    secret = tmp_path / "outside" / "id_ed25519"
+    secret.parent.mkdir()
+    secret.write_text("private key fixture")
+    linked_file = source / "docs" / "overview.md"
+    linked_file.parent.mkdir()
+    linked_file.symlink_to(secret)
+    original_read_bytes = Path.read_bytes
+
+    def guarded_read_bytes(path):
+        if path in {secret, linked_file}:
+            raise AssertionError("symlink targets must not be read")
+        return original_read_bytes(path)
+
+    monkeypatch.setattr(Path, "read_bytes", guarded_read_bytes)
+
+    result = fetch(str(source))
+
+    assert result.files == []
+
+
+def test_fetch_local_rejects_symlink_replacement_before_open(tmp_path, monkeypatch):
+    import os
+
+    source = tmp_path / "project"
+    source.mkdir()
+    target = source / "overview.md"
+    target.write_text("safe documentation")
+    secret = tmp_path / "private-key"
+    secret.write_text("private key fixture")
+    original_open = os.open
+
+    def replace_with_symlink(path, flags, *args, **kwargs):
+        if Path(path) == target:
+            target.unlink()
+            target.symlink_to(secret)
+        return original_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", replace_with_symlink)
+
+    result = fetch(str(source))
+
+    assert result.files == []
+    assert result.skipped_filtered == 1
 
 
 def test_fetch_local_skips_binary_and_unchanged(tmp_path):
@@ -370,6 +457,27 @@ def test_fetch_github_filters_env_files_before_downloading():
     assert not any("/.env" in url for url, _ in session.seen)
 
 
+def test_fetch_github_skips_symlink_blobs_before_downloading():
+    routes = _github_routes()
+    routes["/repos/acme/pipes/git/trees/main"]._payload["tree"].append(
+        {
+            "path": "docs/harmless-name.md",
+            "type": "blob",
+            "mode": "120000",
+            "sha": "symlink-target",
+            "size": 24,
+        }
+    )
+    session = FakeSession(routes)
+
+    result = fetch("acme/pipes", ref="main", client=GitHubClient(session=session))
+
+    assert {file.path for file in result.files} == {"sql/a.sql", "sql/b.sql"}
+    assert result.skipped_filtered == 1
+    assert len(session.seen) == 3
+    assert not any("harmless-name.md" in url for url, _ in session.seen)
+
+
 def test_fetch_github_filters_credential_files_before_downloading():
     routes = _github_routes()
     tree = routes["/repos/acme/pipes/git/trees/main"]._payload["tree"]
@@ -388,6 +496,21 @@ def test_fetch_github_filters_credential_files_before_downloading():
             {"path": ".azure/accessTokens.json", "type": "blob", "sha": "private", "size": 20},
             {"path": ".docker/config.json", "type": "blob", "sha": "private", "size": 20},
             {"path": ".config/gh/hosts.yml", "type": "blob", "sha": "private", "size": 20},
+            {"path": ".git-credentials", "type": "blob", "sha": "private", "size": 20},
+            {"path": "terraform.tfstate", "type": "blob", "sha": "private", "size": 20},
+            {"path": "terraform.tfstate.backup", "type": "blob", "sha": "private", "size": 20},
+            {
+                "path": ".terraform.d/credentials.tfrc.json",
+                "type": "blob",
+                "sha": "private",
+                "size": 20,
+            },
+            {
+                "path": ".terraform/plugins/provider.bin",
+                "type": "blob",
+                "sha": "private",
+                "size": 20,
+            },
         ]
     )
     session = FakeSession(routes)
@@ -395,7 +518,7 @@ def test_fetch_github_filters_credential_files_before_downloading():
     result = fetch("acme/pipes", ref="main", client=GitHubClient(session=session))
 
     assert {file.path for file in result.files} == {"sql/a.sql", "sql/b.sql"}
-    assert result.skipped_filtered == 8
+    assert result.skipped_filtered == 13
     assert len(session.seen) == 3
     assert not any(
         "/.netrc" in url
@@ -406,6 +529,10 @@ def test_fetch_github_filters_credential_files_before_downloading():
         or "/.azure/accessTokens.json" in url
         or "/.docker/config.json" in url
         or "/.config/gh/hosts.yml" in url
+        or "/.git-credentials" in url
+        or "terraform.tfstate" in url
+        or "credentials.tfrc.json" in url
+        or "/.terraform/" in url
         for url, _ in session.seen
     )
 
@@ -558,6 +685,29 @@ def test_run_crawl_stages_drafts_and_records_manifest(tmp_path, repo):
         "etl/conf.yaml",
         "README.md",
     }
+
+
+def test_crawl_extraction_error_does_not_echo_source_values(tmp_path, repo, monkeypatch):
+    from importlib import import_module
+
+    crawl_module = import_module("spa.crawler.crawl")
+    secret = "synthetic-private-value"
+
+    def fail_extract(*_args, **_kwargs):
+        raise RuntimeError(f"parser rejected token={secret}")
+
+    monkeypatch.setattr(crawl_module, "extract", fail_extract)
+    report = run_crawl(
+        str(repo),
+        kg_root=make_kg(tmp_path / "kg"),
+        manifest_path=tmp_path / "manifest.json",
+        dry_run=True,
+        today=DAY,
+    )
+
+    assert report.record.errors
+    assert all(secret not in error for error in report.record.errors)
+    assert all("extraction failed (RuntimeError)" in error for error in report.record.errors)
 
 
 def test_staged_drafts_pass_core_review_checks(tmp_path, repo):

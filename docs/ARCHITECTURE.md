@@ -69,7 +69,8 @@ Every query the agent writes goes through one function, `spa.sql.executor.run_sq
 3. **Cache** (`cache.py`): keyed by SQL normalised outside string literals (so `'Chat'` and
    `'chat'` never share an entry), stored as JSON with dtypes, outside the repo.
 4. **Backend** (`backends.py`): DuckDB for the demo, opened read-only with external access
-   disabled and a query timeout. Databricks, Snowflake, BigQuery and Postgres are stubs that
+   disabled, a query timeout and a 100,000-row result limit. Oversized results fail instead of
+   being silently truncated. Databricks, Snowflake, BigQuery and Postgres are stubs that
    say exactly what to implement; settings come from `config/warehouse.yaml` with `${ENV}`
    placeholders, and `register_backend` plugs in your own adapter
    (see [SETUP_WAREHOUSE.md](SETUP_WAREHOUSE.md)). Transient connection errors are retried

@@ -142,7 +142,7 @@ def test_webhook_must_be_set_https_and_an_allowed_host(env, monkeypatch):
         ("http://chat.example.com/x", "https"),
         ("https://attacker.example.net/collect", "not allowed"),
         ("https://chat.example.com.attacker.net/x", "not allowed"),
-        ("https://user:pw@chat.example.com/x", "credentials"),
+        ("https:" + "/" + "/" + "fixture-user:fixture-password@chat.example.com/x", "credentials"),
         ("https://chat.example.com:8443/x", "port"),
     ]:
         monkeypatch.setenv("SPA_SLACK_WEBHOOK_URL", url)

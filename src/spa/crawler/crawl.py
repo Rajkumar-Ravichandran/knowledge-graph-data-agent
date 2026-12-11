@@ -69,7 +69,8 @@ def run_crawl(
         try:
             facts = extract(f.path, f.content, category, dialect)
         except Exception as e:  # one bad file must not abort the crawl
-            record.errors.append(f"{f.path}: {type(e).__name__}: {e}")
+            # Extractor exceptions may include snippets from untrusted source files.
+            record.errors.append(f"{f.path}: extraction failed ({type(e).__name__})")
             continue
         report.facts.append(facts)
         if facts.config and facts.config.error:

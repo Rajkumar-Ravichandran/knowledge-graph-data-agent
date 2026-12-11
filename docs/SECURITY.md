@@ -40,8 +40,9 @@ blind evaluations, keep it on another machine or account.
 - Backends must not log connection strings. Traces (`SPA_TRACE=1`) record SQL text (up to
   2,000 characters, including any literals in it) and row counts, never result rows. Treat
   trace files as sensitive if your queries filter on personal data.
-- The query cache stores result rows under `$SPA_HOME/cache`; run `spa cache clear` when you
-  finish with sensitive data.
+- The query cache stores result rows under `$SPA_HOME/cache`; on POSIX systems the query
+  cache directory is owner-only and each result file is owner-readable/writable. Run
+  `spa cache clear` when you finish with sensitive data.
 
 ## Data stays outside the repo
 
