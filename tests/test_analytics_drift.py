@@ -1,0 +1,138 @@
+import json
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from spa.analytics import MissingDependency, drift
+from spa.analytics.drift import DriftCheck, _adjust_bh, compare_cohorts
+from spa.cli import main
+
+
+def _check(report, name):
+    return next(check for check in report.checks if check.check == name)
+
+
+def test_stable_cohorts_pass_and_planted_shifts_fail():
+    pytest.importorskip("scipy")
+    reference = pd.DataFrame(
+        {
+            "amount": np.arange(100, dtype=float),
+            "channel": ["chat", "phone"] * 50,
+        }
+    )
+    stable = reference.copy()
+    report = compare_cohorts(reference, stable, ["amount", "channel"], min_effect=0.1)
+    assert report.status == "pass"
+
+    shifted = pd.DataFrame(
+        {
+            "amount": np.arange(100, dtype=float) + 500,
+            "channel": ["email", "email"] * 50,
+        }
+    )
+    report = compare_cohorts(reference, shifted, ["amount", "channel"], min_effect=0.1)
+    assert report.status == "fail"
+    assert _check(report, "distribution:amount").status == "fail"
+    assert _check(report, "distribution:channel").status == "fail"
+
+
+def test_missingness_is_checked_separately_and_adjusted():
+    pytest.importorskip("scipy")
+    reference = pd.DataFrame({"value": [1.0] * 200})
+    current = pd.DataFrame({"value": [None] * 100 + [1.0] * 100})
+    report = compare_cohorts(reference, current, ["value"], min_effect=0.1)
+    missingness = _check(report, "missingness:value")
+    assert missingness.status == "fail"
+    assert missingness.effect_size == 0.5
+    assert missingness.q_value is not None and missingness.q_value < 0.05
+
+
+def test_sparse_categories_and_small_samples_warn():
+    pytest.importorskip("scipy")
+    reference = pd.DataFrame({"category": ["common"] * 39 + ["rare"]})
+    current = pd.DataFrame({"category": ["common"] * 40})
+    report = compare_cohorts(reference, current, ["category"], min_samples=20)
+    category = _check(report, "distribution:category")
+    assert category.status == "warn"
+    assert category.p_value is None
+    assert "sparse" in category.detail
+
+    small = compare_cohorts(reference.iloc[:10], current.iloc[:10], ["category"])
+    assert small.status == "warn"
+    assert _check(small, "distribution:category").method == "insufficient sample"
+
+
+def test_dtype_change_and_input_validation_are_explicit():
+    pytest.importorskip("scipy")
+    reference = pd.DataFrame({"value": np.arange(40)})
+    current = pd.DataFrame({"value": [str(value) for value in range(40)]})
+    report = compare_cohorts(reference, current, ["value"])
+    assert _check(report, "distribution:value").method == "dtype change"
+    assert _check(report, "distribution:value").status == "fail"
+
+    for columns in ("value", [], [""]):
+        try:
+            compare_cohorts(reference, reference, columns)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"invalid columns accepted: {columns!r}")
+
+
+def test_benjamini_hochberg_q_values_are_monotone():
+    checks = [DriftCheck(str(p), "pass", "test", 1, 1, 0, p, None, "") for p in (0.01, 0.04, 0.03)]
+    _adjust_bh(checks)
+    assert [check.q_value for check in checks] == [0.03, 0.04, 0.04]
+
+
+def test_drift_cli_prints_json_and_fails_on_material_shift(tmp_path, capsys):
+    pytest.importorskip("scipy")
+    reference = tmp_path / "reference.csv"
+    current = tmp_path / "current.csv"
+    pd.DataFrame({"value": np.arange(80)}).to_csv(reference, index=False)
+    pd.DataFrame({"value": np.arange(80) + 100}).to_csv(current, index=False)
+
+    result = main(
+        [
+            "quality",
+            "drift",
+            "--reference",
+            str(reference),
+            "--current",
+            str(current),
+            "--columns",
+            "value",
+            "--json",
+        ]
+    )
+    output = json.loads(capsys.readouterr().out)
+    assert result == 1
+    assert output["status"] == "fail"
+    assert any(check["check"] == "distribution:value" for check in output["checks"])
+
+
+def test_drift_cli_reports_missing_optional_dependency(tmp_path, capsys, monkeypatch):
+    reference = tmp_path / "reference.csv"
+    current = tmp_path / "current.csv"
+    pd.DataFrame({"value": [1, 2]}).to_csv(reference, index=False)
+    pd.DataFrame({"value": [1, 2]}).to_csv(current, index=False)
+
+    def unavailable(*args, **kwargs):
+        raise MissingDependency("install the stats extra")
+
+    monkeypatch.setattr(drift, "optional_import", unavailable)
+    result = main(
+        [
+            "quality",
+            "drift",
+            "--reference",
+            str(reference),
+            "--current",
+            str(current),
+            "--columns",
+            "value",
+        ]
+    )
+    assert result == 1
+    assert "install the stats extra" in capsys.readouterr().err
