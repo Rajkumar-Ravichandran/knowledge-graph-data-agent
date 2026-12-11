@@ -8,7 +8,8 @@ change.
 
 The full list is in [CHANGELOG.md](../CHANGELOG.md). In short: a typed markdown knowledge
 graph with a validator, a deterministic resolver gate, a read-only SQL guard and query
-contract, a metric SQL builder, rate/mix root cause analysis, statistics and causal
+contract (including opt-in case-sensitive matching for quoted identifiers), a metric SQL
+builder, rate/mix root cause analysis, statistics and causal
 estimators behind a Modeling Brief, a deterministic L1 judge, a staged curation flow, voice of
 customer search, a repository crawler, an MCP server, evals, a leak scanner and a Claude Code
 plugin bundle, all running offline on a synthetic DuckDB warehouse. CI runs the baseline
@@ -20,8 +21,6 @@ as untrusted input throughout the agent guidance.
 **Warehouse adapters**
 - A reference implementation of at least one cloud backend, tested against a local
   container, alongside the current stubs.
-- An option for case-sensitive quoted identifiers in the contract (today it folds ASCII case
-  the way DuckDB does).
 - Validate SQL patterns in the configured backend's dialect, not only DuckDB's.
 
 **Resolver**

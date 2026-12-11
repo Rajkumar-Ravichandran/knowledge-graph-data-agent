@@ -169,7 +169,11 @@ def cmd_sql(a: argparse.Namespace) -> int:
         sql = sys.stdin.read()
     else:
         sql = sources[0]
-    res = run_sql(sql, use_cache=not a.no_cache)
+    res = run_sql(
+        sql,
+        use_cache=not a.no_cache,
+        case_sensitive_quoted_identifiers=a.case_sensitive_quoted_identifiers,
+    )
     for w in res.warnings:
         print(f"WARNING: {w}", file=sys.stderr)
     _print_df(res.df, a.format)
@@ -482,6 +486,11 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--stdin", action="store_true", help="read the query from stdin")
     q.add_argument("--format", choices=["table", "json", "csv"], default="table")
     q.add_argument("--no-cache", action="store_true")
+    q.add_argument(
+        "--case-sensitive-quoted-identifiers",
+        action="store_true",
+        help="match quoted table, column, and alias names with case-sensitive semantics",
+    )
     q.set_defaults(fn=cmd_sql)
 
     m = sub.add_parser("metric", help="compute a metric from its KG definition")

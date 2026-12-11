@@ -188,10 +188,11 @@ always re-reads the live schema and stores it under `$SPA_HOME/cache/schemas/`;
 ## 5. Things that change with a real warehouse
 
 - **Table names.** A table node's `full_name` is what appears in `FROM` (for example
-  `analytics.orders`). The contract matches tables by that name, folded to lowercase.
-- **Identifier case.** The contract folds identifiers the way DuckDB does (ASCII letters
-  only). Warehouses where quoted identifiers are case-sensitive need that rule adjusted in
-  `spa.sql.contract._fold`.
+  `analytics.orders`). By default, the contract folds identifiers using ASCII case rules, as
+  DuckDB does. For a backend that treats quoted identifiers as case-sensitive, call
+  `run_sql(..., case_sensitive_quoted_identifiers=True)` or pass
+  `--case-sensitive-quoted-identifiers` to `spa sql`. Quoted names then match the KG's exact
+  case; unquoted names continue to use ASCII case folding.
 - **Function denylist.** The guard rejects functions that read files, URLs or settings, with
   names for DuckDB, Postgres, Spark/Databricks, Snowflake and BigQuery. It is a denylist:
   review `_DENIED_FUNCTIONS` in `src/spa/sql/guard.py` for your warehouse.

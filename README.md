@@ -173,7 +173,7 @@ The demo domain is an example, not a dependency. To point the template at your o
 | `spa kg show <id>` / `spa kg index` | Print a node / regenerate `INDEX.md` |
 | `spa kg review [--diff ID \| --approve ID \| --reject ID --note TEXT \| reindex]` | Curate staged drafts (default: list them) |
 | `spa kg draft-table <table> [--domain NAME]` / `spa kg drift` | Stage a table node from the live schema / compare table nodes with the warehouse |
-| `spa sql "<sql>"` (or `--sql`, `-f FILE`, `--stdin`) `[--format table\|json\|csv] [--no-cache]` | One read-only, contract-checked query |
+| `spa sql "<sql>"` (or `--sql`, `-f FILE`, `--stdin`) `[--format table\|json\|csv] [--no-cache] [--case-sensitive-quoted-identifiers]` | One read-only, contract-checked query |
 | `spa metric <id> --start --end [--segment] [--by] [--filter d=v] [--grain] [--show-sql]` | A metric computed from its KG definition |
 | `spa rca <metric> --baseline A:B --current C:D [--dims] [--segment] [--filter] [--out FILE]` | Deterministic root cause analysis |
 | `spa quality drift --reference FILE --current FILE --columns A,B [--json]` | Offline cohort drift checks with effect sizes and false-discovery-rate adjustment |
