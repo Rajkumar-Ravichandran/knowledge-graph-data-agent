@@ -13,7 +13,9 @@ new columns into an existing draft instead of replacing it, so reviewer edits su
 from __future__ import annotations
 
 import datetime as dt
+import os
 import re
+import tempfile
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
@@ -82,6 +84,19 @@ def _render(meta: dict[str, Any], body: str) -> str:
     return f"---\n{fm}\n---\n\n{body.strip()}\n"
 
 
+def _write_text_atomic(path: Path, text: str) -> None:
+    """Replace a generated draft atomically so interruptions cannot truncate it."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    temporary_path = Path(temporary)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(text)
+        os.replace(temporary_path, path)
+    finally:
+        temporary_path.unlink(missing_ok=True)
+
+
 def _alias_for(name: str, taken: set[str]) -> str:
     words = [w for w in re.split(r"[^a-z0-9]+", name.lower()) if w]
     base = "".join(w[0] for w in words)[:3] or "t"
@@ -136,7 +151,7 @@ class DraftWriter:
             return False
         have.update(added)
         meta["columns"] = have
-        path.write_text(_render(meta, body), encoding="utf-8")
+        _write_text_atomic(path, _render(meta, body))
         return True
 
     def table_draft(self, ev: TableEvidence) -> Artifact | None:
@@ -224,8 +239,7 @@ class DraftWriter:
             if not self._merge_existing_draft(draft, columns):
                 return None
         else:
-            draft.parent.mkdir(parents=True, exist_ok=True)
-            draft.write_text(_render(meta, body), encoding="utf-8")
+            _write_text_atomic(draft, _render(meta, body))
         return Artifact(
             node_id, "table", change_type, draft.relative_to(self.kg_root).as_posix(), target, files
         )
@@ -262,8 +276,7 @@ class DraftWriter:
             + "\n".join(f"- Aggregate `{name}`: `{expr}`" for name, expr in f.sql.aggregates)
             + f"\n- Source: `{f.path}`. Map aggregates to metric nodes in `computes_metrics`.\n"
         )
-        draft.parent.mkdir(parents=True, exist_ok=True)
-        draft.write_text(_render(meta, body), encoding="utf-8")
+        _write_text_atomic(draft, _render(meta, body))
         return Artifact(
             node_id,
             "sql-pattern",

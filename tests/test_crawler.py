@@ -544,6 +544,24 @@ def test_recrawl_merges_new_columns_into_existing_draft(tmp_path, repo):
     assert "discount" in meta["columns"]
 
 
+def test_atomic_draft_write_preserves_existing_file_on_replace_failure(tmp_path, monkeypatch):
+    from spa.crawler import generator
+
+    draft = tmp_path / "_staged" / "tables" / "orders.md"
+    draft.parent.mkdir(parents=True)
+    draft.write_text("reviewed draft", encoding="utf-8")
+
+    def fail_replace(_source, _destination):
+        raise OSError("simulated replace failure")
+
+    monkeypatch.setattr(generator.os, "replace", fail_replace)
+    with pytest.raises(OSError, match="simulated replace failure"):
+        generator._write_text_atomic(draft, "new draft")
+
+    assert draft.read_text(encoding="utf-8") == "reviewed draft"
+    assert list(draft.parent.iterdir()) == [draft]
+
+
 def test_dry_run_writes_nothing(tmp_path, repo):
     kg = make_kg(tmp_path / "kg")
     manifest = tmp_path / "m.json"
