@@ -20,7 +20,7 @@ jobs:
       matrix:
         python-version: ["3.11", "3.12"]
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Point SPA_HOME outside the checkout
         run: echo "SPA_HOME=$RUNNER_TEMP/spa" >> "$GITHUB_ENV"
@@ -67,7 +67,7 @@ jobs:
 
       - name: Upload scorecard
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: eval-scorecard-py${{ matrix.python-version }}
           path: ${{ env.SPA_HOME }}/output/eval/

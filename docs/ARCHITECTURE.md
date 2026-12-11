@@ -108,10 +108,11 @@ against the evidence (sign and printed precision respected), and checks structur
 the analysis: the Answer's headline (`<metric> went <up|down> from <baseline> to <current>`)
 must match the change and its significance, Evidence values must sit in the right window,
 named drivers and p-values must be the ones computed, and the SIGNAL's value and direction
-must match. The evidence file also stores the computed sections (Answer, Evidence, Method,
-Caveats, SIGNALS); the judge fails a report in which any of them was edited. Agents put
-their narrative in an optional `## Notes` section, which is grounded and
-contradiction-checked but, being prose, is flagged in the verdict for L2 review.
+must match. The RCA evidence file also stores the computed sections (Answer, Evidence, Method,
+Caveats, SIGNALS); the judge fails a report in which any of them was edited. Other report
+producers use the same `locked_sections` evidence field, so business reviews can use the gate
+without RCA-specific facts. Agents put narrative in an optional `## Notes` section; available
+evidence and facts are checked, and the verdict flags it for L2 review.
 A FAIL means fix the report, not add a caveat.
 
 ### 6. Curation (`spa.kg.review`)
