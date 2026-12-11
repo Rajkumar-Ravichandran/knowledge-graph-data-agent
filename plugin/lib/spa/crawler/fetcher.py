@@ -203,12 +203,17 @@ class GitHubClient:
         if token:
             self.headers["Authorization"] = f"Bearer {token}"
 
-    def _get(self, url: str, raw: bool = False):
+    def _get(self, url: str, raw: bool = False, max_bytes: int | None = None):
+        if max_bytes is not None and (
+            not isinstance(max_bytes, int) or isinstance(max_bytes, bool) or max_bytes < 0
+        ):
+            raise ValueError("max_bytes must be a non-negative integer or None")
         last = None
         for attempt in range(self.retries):
             self.calls += 1
             try:
-                resp = self.session.get(url, headers=self.headers, timeout=30)
+                options = {"stream": True} if raw and max_bytes is not None else {}
+                resp = self.session.get(url, headers=self.headers, timeout=30, **options)
             except Exception as e:
                 request_error = type(e).__module__.split(".", 1)[0] == "requests"
                 if (
@@ -222,16 +227,53 @@ class GitHubClient:
                 self.sleep(2**attempt)
                 continue
             if resp.status_code == 200:
+                if raw and max_bytes is not None:
+                    return self._read_bounded(resp, max_bytes)
                 return resp.content if raw else resp.json()
-            if resp.status_code in (403, 429) and "rate limit" in resp.text.lower():
-                raise FetchError("GitHub rate limit hit; set GITHUB_TOKEN or try later")
-            if resp.status_code == 404:
-                raise FetchError(f"not found: {url} (private repo or wrong ref?)")
-            last = f"HTTP {resp.status_code}"
-            if resp.status_code < 500 and resp.status_code != 429:
-                break
+            try:
+                headers = getattr(resp, "headers", {})
+                rate_limited = headers.get("X-RateLimit-Remaining") == "0"
+                if not (raw and max_bytes is not None):
+                    rate_limited = rate_limited or "rate limit" in resp.text.lower()
+                if resp.status_code in (403, 429) and rate_limited:
+                    raise FetchError("GitHub rate limit hit; set GITHUB_TOKEN or try later")
+                if resp.status_code == 404:
+                    raise FetchError(f"not found: {url} (private repo or wrong ref?)")
+                last = f"HTTP {resp.status_code}"
+                if resp.status_code < 500 and resp.status_code != 429:
+                    break
+            finally:
+                close = getattr(resp, "close", None)
+                if callable(close):
+                    close()
             self.sleep(2**attempt)
         raise FetchError(f"GET {url} failed: {last}")
+
+    @staticmethod
+    def _read_bounded(resp: Any, max_bytes: int) -> bytes:
+        """Read a streamed response without buffering more than the configured limit."""
+        try:
+            content_length = getattr(resp, "headers", {}).get("Content-Length")
+            try:
+                if content_length is not None and int(content_length) > max_bytes:
+                    raise FetchError(f"GitHub file exceeds the {max_bytes}-byte download limit")
+            except ValueError:
+                pass
+
+            chunks: list[bytes] = []
+            total = 0
+            for chunk in resp.iter_content(chunk_size=min(64 * 1024, max_bytes + 1)):
+                if not chunk:
+                    continue
+                total += len(chunk)
+                if total > max_bytes:
+                    raise FetchError(f"GitHub file exceeds the {max_bytes}-byte download limit")
+                chunks.append(chunk)
+            return b"".join(chunks)
+        finally:
+            close = getattr(resp, "close", None)
+            if callable(close):
+                close()
 
     def default_branch(self, owner: str, repo: str) -> str:
         return self._get(f"{GITHUB_API}/repos/{owner}/{repo}")["default_branch"]
@@ -243,10 +285,16 @@ class GitHubClient:
             raise FetchError("tree listing truncated by GitHub; crawl a --path subfolder instead")
         return [t for t in data.get("tree", []) if t.get("type") == "blob"]
 
-    def raw(self, owner: str, repo: str, ref: str, path: str) -> bytes:
+    def raw(
+        self, owner: str, repo: str, ref: str, path: str, max_bytes: int | None = None
+    ) -> bytes:
         encoded_ref = quote(ref, safe="")
         encoded_path = quote(path, safe="/")
-        return self._get(f"{GITHUB_RAW}/{owner}/{repo}/{encoded_ref}/{encoded_path}", raw=True)
+        return self._get(
+            f"{GITHUB_RAW}/{owner}/{repo}/{encoded_ref}/{encoded_path}",
+            raw=True,
+            max_bytes=max_bytes,
+        )
 
 
 def fetch_github(
@@ -276,7 +324,7 @@ def fetch_github(
             continue
         if max_files is not None and fetched_count >= max_files:
             break
-        text = _decode(client.raw(owner, repo, ref, path))
+        text = _decode(client.raw(owner, repo, ref, path, max_bytes=MAX_FILE_BYTES))
         if text is None:
             result.skipped_filtered += 1
             continue
