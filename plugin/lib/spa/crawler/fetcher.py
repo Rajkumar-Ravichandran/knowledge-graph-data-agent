@@ -3,8 +3,9 @@
 A source is either a filesystem path or a GitHub reference (`owner/repo` or
 `https://github.com/owner/repo`). For GitHub, the recursive tree API lists every blob with
 its git SHA in one call, so files whose SHA is already in the crawl manifest are skipped
-without downloading. `GITHUB_TOKEN` is used when set (higher rate limits); no token is
-needed for public repositories. The HTTP session is injectable for tests.
+without downloading. Credential directories, key files, and environment files are filtered
+before local reads or remote downloads. `GITHUB_TOKEN` is used when set (higher rate limits);
+no token is needed for public repositories. The HTTP session is injectable for tests.
 """
 
 from __future__ import annotations
@@ -39,6 +40,29 @@ SKIP_DIRS = {
     ".vscode",
     "target",
 }
+SKIP_SENSITIVE_DIRS = {".aws", ".azure", ".docker", ".ssh", ".kube"}
+SENSITIVE_NAMES = {
+    ".dockerconfigjson",
+    ".netrc",
+    ".npmrc",
+    ".pypirc",
+    "accesstokens.json",
+    "access_tokens.db",
+    "application_default_credentials.json",
+    "azureprofile.json",
+    "credentials",
+    "credentials.json",
+    "credentials.db",
+    "token.json",
+    "msal_token_cache.bin",
+    "msal_token_cache.json",
+    "id_dsa",
+    "id_ecdsa",
+    "id_ed25519",
+    "id_rsa",
+    "service-account.json",
+}
+SENSITIVE_SUFFIXES = {".jks", ".key", ".keystore", ".p12", ".p8", ".pem", ".pfx"}
 MAX_FILE_BYTES = 512 * 1024
 GITHUB_RE = re.compile(r"^(?:https?://github\.com/)?([\w.-]+)/([\w.-]+?)(?:\.git)?/?$")
 
@@ -75,7 +99,17 @@ def parse_github(source: str) -> tuple[str, str] | None:
 
 def wanted(path: str, include: Iterable[str] | None = None, subpath: str = "") -> bool:
     p = PurePosixPath(path)
-    if any(part.lower() == ".env" or part.lower().startswith(".env.") for part in p.parts):
+    lowered_parts = {part.lower() for part in p.parts}
+    filename = p.name.lower()
+    if (
+        any(part == ".env" or part.startswith(".env.") for part in lowered_parts)
+        or lowered_parts.intersection(SKIP_SENSITIVE_DIRS)
+        or filename in SENSITIVE_NAMES
+        or tuple(part.lower() for part in p.parts[-3:]) == (".config", "gh", "hosts.yml")
+        or p.suffix.lower() in SENSITIVE_SUFFIXES
+        or filename.startswith("service-account-")
+        or filename.endswith("-service-account.json")
+    ):
         return False
     if any(part in SKIP_DIRS for part in p.parts[:-1]):
         return False
