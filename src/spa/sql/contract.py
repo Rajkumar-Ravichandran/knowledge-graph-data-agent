@@ -24,6 +24,7 @@ Checked per SELECT scope (every subquery, CTE body and UNION branch is its own s
 from __future__ import annotations
 
 import difflib
+import itertools
 import re
 from dataclasses import dataclass, field
 
@@ -45,6 +46,75 @@ def _fold(name: object) -> str:
     return str(name).translate(_ASCII_FOLD)
 
 
+def _identifier_key(
+    name: object, quoted: bool = False, case_sensitive_quoted_identifiers: bool = False
+) -> str:
+    if case_sensitive_quoted_identifiers and quoted:
+        return f"Q:{name}"
+    return f"U:{_fold(name)}"
+
+
+def _documented_identifier_keys(name: object, case_sensitive_quoted_identifiers: bool) -> set[str]:
+    if case_sensitive_quoted_identifiers:
+        return {f"Q:{name}", f"U:{_fold(name)}"}
+    return {f"U:{_fold(name)}"}
+
+
+def _identifier_parts(table: exp.Table) -> list[exp.Expression]:
+    return [part for part in (table.args.get("catalog"), table.args.get("db"), table.this) if part]
+
+
+def _identifier_value(part: exp.Expression) -> tuple[str, bool]:
+    if isinstance(part, exp.Identifier):
+        return str(part.this), bool(part.args.get("quoted"))
+    return str(part), False
+
+
+def _strict_table_index(graph: Graph, dialect: str) -> dict[tuple[str, ...], Node | None]:
+    """Index documented names in both folded and exact forms for quoted SQL identifiers."""
+    out: dict[tuple[str, ...], Node | None] = {}
+    for node in graph.of_type("table"):
+        full_name = str(node.get("full_name", node.id))
+        try:
+            parsed = sqlglot.parse_one(f"SELECT * FROM {full_name}", read=dialect)
+            table = parsed.find(exp.Table)
+            parts = _identifier_parts(table) if table is not None else []
+        except sqlglot.errors.ParseError:
+            parts = [exp.to_identifier(part.strip()) for part in full_name.split(".")]
+        choices = [_documented_identifier_keys(_identifier_value(part)[0], True) for part in parts]
+        if not choices:
+            choices = [_documented_identifier_keys(full_name, True)]
+        for key in itertools.product(*choices):
+            normalized = tuple(key)
+            if normalized in out and out[normalized] is not node:
+                out[normalized] = None
+            else:
+                out[normalized] = node
+    return out
+
+
+def _table_key(table: exp.Table, case_sensitive_quoted_identifiers: bool) -> tuple[str, ...]:
+    return tuple(
+        _identifier_key(name, quoted, case_sensitive_quoted_identifiers)
+        for name, quoted in map(_identifier_value, _identifier_parts(table))
+    )
+
+
+def _source_alias(source: exp.Expression) -> exp.Identifier:
+    alias = source.args.get("alias")
+    if isinstance(alias, exp.TableAlias) and isinstance(alias.this, exp.Identifier):
+        return alias.this.copy()
+    base = source.args.get("this")
+    if isinstance(base, exp.Identifier):
+        return base.copy()
+    return exp.to_identifier(source.alias_or_name)
+
+
+def _alias_key(source: exp.Expression, case_sensitive_quoted_identifiers: bool) -> str:
+    name, quoted = _identifier_value(_source_alias(source))
+    return _identifier_key(name, quoted, case_sensitive_quoted_identifiers)
+
+
 @dataclass
 class ContractResult:
     errors: list[str] = field(default_factory=list)
@@ -63,12 +133,27 @@ def table_index(graph: Graph) -> dict[str, Node]:
     return out
 
 
-def _qualified(table: exp.Table) -> str:
-    parts = [p for p in (table.catalog, table.db, table.name) if p]
-    return _fold(".".join(parts))
+def _qualified(table: exp.Table, case_sensitive_quoted_identifiers: bool = False) -> str:
+    parts = [name for name, _quoted in map(_identifier_value, _identifier_parts(table))]
+    name = ".".join(parts)
+    return name if case_sensitive_quoted_identifiers else _fold(name)
 
 
-def _lookup(index: dict[str, Node], table: exp.Table) -> Node | None:
+def _lookup(
+    index: dict,
+    table: exp.Table,
+    case_sensitive_quoted_identifiers: bool = False,
+) -> Node | None:
+    if case_sensitive_quoted_identifiers:
+        node = index.get(_table_key(table, True))
+        db = table.args.get("db")
+        table_name, quoted = _identifier_value(table.this)
+        if node is None and db is not None:
+            db_name, db_quoted = _identifier_value(db)
+            default_schema = db_name == "main" if db_quoted else _fold(db_name) == "main"
+            if default_schema:
+                node = index.get((_identifier_key(table_name, quoted, True),))
+        return node
     node = index.get(_qualified(table))
     if node is None and table.db and _fold(table.db) == "main":
         node = index.get(_fold(table.name))  # DuckDB's default schema
@@ -119,16 +204,27 @@ def _bool_normal(e: exp.Expression) -> exp.Expression:
     return e
 
 
-def _canonical(e: exp.Expression, alias: str, qualify: set[str], dialect: str) -> set[str]:
-    """Normalised SQL of a predicate and its commuted form. Identifiers are lowercased and
-    unquoted (string literals keep their case); unqualified columns named in `qualify` are
-    qualified with `alias`."""
+def _canonical(
+    e: exp.Expression,
+    alias: exp.Identifier,
+    qualify: set[str],
+    dialect: str,
+    case_sensitive_quoted_identifiers: bool = False,
+) -> set[str]:
+    """Normalize predicates while optionally preserving the case of quoted identifiers."""
     e = _bool_normal(e.copy())
     for col in e.find_all(exp.Column):
-        if not col.table and _fold(col.name) in qualify:
-            col.set("table", exp.to_identifier(alias))
+        name, quoted = _identifier_value(col.this)
+        if (
+            not col.table
+            and _identifier_key(name, quoted, case_sensitive_quoted_identifiers) in qualify
+        ):
+            col.set("table", alias.copy())
     for ident in e.find_all(exp.Identifier):
-        name = _fold(str(ident.this))
+        name, quoted = _identifier_value(ident)
+        if case_sensitive_quoted_identifiers and quoted:
+            continue
+        name = _fold(name)
         ident.set("this", name)
         # Unquote only plain names: `"c.is_test"` (one identifier containing a dot) must never
         # render like `c.is_test` (column is_test of alias c).
@@ -140,25 +236,52 @@ def _canonical(e: exp.Expression, alias: str, qualify: set[str], dialect: str) -
     return forms
 
 
-def _required(f: dict, canonical_alias: str, alias: str, dialect: str) -> tuple[set[str], str]:
+def _required(
+    f: dict,
+    canonical_alias: str,
+    alias: exp.Identifier,
+    dialect: str,
+    case_sensitive_quoted_identifiers: bool = False,
+) -> tuple[set[str], str]:
     """Normalised forms of a mandatory predicate rewritten onto `alias`, and a display form."""
     pred = sqlglot.parse_one(str(f["sql"]), read=dialect)
     for col in pred.find_all(exp.Column):
-        if not col.table or _fold(col.table) == _fold(canonical_alias):
-            col.set("table", exp.to_identifier(alias))
-    return _canonical(pred, _fold(alias), set(), dialect), pred.sql(dialect=dialect)
+        qualifier = _identifier_value(col.args["table"]) if col.table else ("", False)
+        if not col.table or _identifier_key(
+            *qualifier, case_sensitive_quoted_identifiers
+        ) == _identifier_key(canonical_alias, False, case_sensitive_quoted_identifiers):
+            col.set("table", alias.copy())
+    return (
+        _canonical(pred, alias, set(), dialect, case_sensitive_quoted_identifiers),
+        pred.sql(dialect=dialect),
+    )
 
 
-def _scope_predicates(scope: Scope, alias: str, qualify: set[str], dialect: str) -> set[str]:
+def _scope_predicates(
+    scope: Scope,
+    source: exp.Expression,
+    qualify: set[str],
+    dialect: str,
+    case_sensitive_quoted_identifiers: bool = False,
+) -> set[str]:
     """Normalised predicates that remove every unwanted row read from `alias` in this scope."""
     select = scope.expression
     where = select.args.get("where")
     preds = _conjuncts(where.this if where else None)
     from_ = select.args.get("from_") or select.args.get("from")
-    seen = [_fold(from_.this.alias_or_name)] if from_ is not None and from_.this else []
-    target = _fold(alias)
+    seen = (
+        [_alias_key(from_.this, case_sensitive_quoted_identifiers)]
+        if from_ is not None and from_.this
+        else []
+    )
+    target = _alias_key(source, case_sensitive_quoted_identifiers)
+    alias = _source_alias(source)
     for join in select.args.get("joins") or []:
-        joined = _fold(join.this.alias_or_name) if join.this is not None else ""
+        joined = (
+            _alias_key(join.this, case_sensitive_quoted_identifiers)
+            if join.this is not None
+            else ""
+        )
         side = (join.side or "").upper()
         kind = (join.kind or "").upper()
         method = (join.args.get("method") or "").upper()
@@ -186,28 +309,50 @@ def _scope_predicates(scope: Scope, alias: str, qualify: set[str], dialect: str)
         seen.append(joined)
     out: set[str] = set()
     for p in preds:
-        out |= _canonical(p, _fold(alias), qualify, dialect)
+        out |= _canonical(p, alias, qualify, dialect, case_sensitive_quoted_identifiers)
     return out
 
 
-def _unique_columns(scope: Scope, alias: str, index: dict[str, Node]) -> set[str]:
-    """Columns that, written unqualified in this scope, can only mean `alias`'s table."""
+def _unique_columns(
+    scope: Scope,
+    source: exp.Expression,
+    index: dict,
+    case_sensitive_quoted_identifiers: bool = False,
+) -> set[str]:
+    """Keys for unqualified columns that can only mean this table in the current scope."""
 
     def cols(src: exp.Expression) -> set[str]:
-        node = _lookup(index, src) if isinstance(src, exp.Table) else None
-        return {_fold(str(c)) for c in (node.get("columns") or {})} if node else set()
+        node = (
+            _lookup(index, src, case_sensitive_quoted_identifiers)
+            if isinstance(src, exp.Table)
+            else None
+        )
+        return (
+            set().union(
+                *(
+                    _documented_identifier_keys(c, case_sensitive_quoted_identifiers)
+                    for c in (node.get("columns") or {})
+                )
+            )
+            if node
+            else set()
+        )
 
-    mine = cols(scope.sources[alias])
+    mine = cols(source)
     others: set[str] = set()
-    for name, src in scope.sources.items():
-        if name != alias:
+    for src in scope.sources.values():
+        if src is not source:
             others |= cols(src) if isinstance(src, exp.Table) else {"*"}
     if "*" in others:  # a derived table or CTE could define any column name
         return set() if len(scope.sources) > 1 else mine
     return mine - others
 
 
-def _literal_checks(tree: exp.Expression, literals: dict[str, list[str]]) -> list[str]:
+def _literal_checks(
+    tree: exp.Expression,
+    literals: dict[str, list[str]],
+    case_sensitive_quoted_identifiers: bool = False,
+) -> list[str]:
     warnings = []
     pairs: list[tuple[exp.Column, exp.Literal]] = []
     for cmp in tree.find_all(exp.EQ, exp.NEQ):
@@ -222,7 +367,9 @@ def _literal_checks(tree: exp.Expression, literals: dict[str, list[str]]) -> lis
                 if isinstance(v, exp.Literal) and v.is_string:
                     pairs.append((in_.this, v))
     for col, lit in pairs:
-        allowed = literals.get(_fold(col.name))
+        name, quoted = _identifier_value(col.this)
+        key = _identifier_key(name, quoted, case_sensitive_quoted_identifiers)
+        allowed = literals.get(key)
         if not allowed or lit.this in allowed:
             continue
         match = next((a for a in allowed if _fold(a) == _fold(lit.this)), None)
@@ -231,26 +378,57 @@ def _literal_checks(tree: exp.Expression, literals: dict[str, list[str]]) -> lis
     return warnings
 
 
-def _column_checks(scopes: list[Scope], index: dict[str, Node]) -> list[str]:
+def _column_checks(
+    scopes: list[Scope],
+    index: dict,
+    case_sensitive_quoted_identifiers: bool = False,
+) -> list[str]:
     warnings, seen = [], set()
     for scope in scopes:
         aliases = {
-            _fold(name): node
+            _alias_key(src, case_sensitive_quoted_identifiers): node
             for name, src in scope.sources.items()
-            if isinstance(src, exp.Table) and (node := _lookup(index, src)) is not None
+            if isinstance(src, exp.Table)
+            and (node := _lookup(index, src, case_sensitive_quoted_identifiers)) is not None
         }
         for col in scope.columns:
-            qualifier = _fold(col.table) if col.table else ""
+            qualifier_name = col.table if col.table else ""
+            qualifier = (
+                _identifier_key(
+                    *_identifier_value(col.args["table"]), case_sensitive_quoted_identifiers
+                )
+                if qualifier_name
+                else ""
+            )
             node = aliases.get(qualifier)
-            if node is None or not col.name or (qualifier, _fold(col.name)) in seen:
+            name, quoted = _identifier_value(col.this)
+            column_key = _identifier_key(name, quoted, case_sensitive_quoted_identifiers)
+            if node is None or not col.name or (qualifier, column_key) in seen:
                 continue
-            seen.add((qualifier, _fold(col.name)))
+            seen.add((qualifier, column_key))
             documented = [str(c) for c in node.get("columns") or {}]
-            if documented and _fold(col.name) not in {_fold(c) for c in documented}:
-                close = difflib.get_close_matches(_fold(col.name), documented, n=1)
-                hint = f" Did you mean `{qualifier}.{close[0]}`?" if close else ""
+            documented_keys = (
+                set().union(
+                    *(
+                        _documented_identifier_keys(c, case_sensitive_quoted_identifiers)
+                        for c in documented
+                    )
+                )
+                if documented
+                else set()
+            )
+            if documented and column_key not in documented_keys:
+                query_name = name if case_sensitive_quoted_identifiers and quoted else _fold(name)
+                candidates = (
+                    documented
+                    if case_sensitive_quoted_identifiers and quoted
+                    else [_fold(value) for value in documented]
+                )
+                close = difflib.get_close_matches(query_name, candidates, n=1)
+                suggestion = documented[candidates.index(close[0])] if close else None
+                hint = f" Did you mean `{qualifier_name}.{suggestion}`?" if suggestion else ""
                 warnings.append(
-                    f"Column `{qualifier}.{col.name}` is not documented on {node.id}.{hint}"
+                    f"Column `{qualifier_name}.{col.name}` is not documented on {node.id}.{hint}"
                 )
     return warnings
 
@@ -265,10 +443,24 @@ def _function_name(source: exp.Table) -> str:
 
 
 def check_contract(
-    sql: str, graph: Graph, dialect: str = "duckdb", allow_unknown_tables: bool = False
+    sql: str,
+    graph: Graph,
+    dialect: str = "duckdb",
+    allow_unknown_tables: bool = False,
+    case_sensitive_quoted_identifiers: bool = False,
 ) -> ContractResult:
+    """Check a query against the KG; optionally preserve case in quoted identifiers.
+
+    The default folds quoted and unquoted identifiers as before. Set
+    ``case_sensitive_quoted_identifiers`` for backends where quoted table, column, and alias
+    names are case-sensitive; unquoted identifiers continue to use ASCII case folding.
+    """
     tree = check_read_only(sql, dialect)
-    index = table_index(graph)
+    index = (
+        _strict_table_index(graph, dialect)
+        if case_sensitive_quoted_identifiers
+        else table_index(graph)
+    )
     result = ContractResult()
     literals: dict[str, list[str]] = {}
     try:
@@ -278,7 +470,18 @@ def check_contract(
         return result
 
     for cte in tree.find_all(exp.CTE):
-        if _fold(cte.alias_or_name) in index:
+        cte_alias = cte.args.get("alias")
+        cte_identifier = cte_alias.this if isinstance(cte_alias, exp.TableAlias) else None
+        if case_sensitive_quoted_identifiers:
+            cte_key = (
+                _identifier_key(*_identifier_value(cte_identifier), True)
+                if isinstance(cte_identifier, exp.Identifier)
+                else _identifier_key(cte.alias_or_name, False, True)
+            )
+            shadows_table = (cte_key,) in index
+        else:
+            shadows_table = _fold(cte.alias_or_name) in index
+        if shadows_table:
             result.errors.append(
                 f"CTE `{cte.alias_or_name}` shadows the documented table of the same name; "
                 "rename the CTE."
@@ -304,8 +507,8 @@ def check_contract(
                     f"Reading a file or URL as a table ({source.this}) is not allowed."
                 )
                 continue
-            name = _qualified(source)
-            node = _lookup(index, source)
+            name = _qualified(source, case_sensitive_quoted_identifiers)
+            node = _lookup(index, source, case_sensitive_quoted_identifiers)
             if node is None:
                 msg = f"Table {name} is not documented in the knowledge graph."
                 (result.warnings if allow_unknown_tables else result.errors).append(msg)
@@ -323,9 +526,20 @@ def check_contract(
             for f in node.get("mandatory_filters") or []:
                 if have is None:
                     have = _scope_predicates(
-                        scope, alias, _unique_columns(scope, alias, index), dialect
+                        scope,
+                        source,
+                        _unique_columns(scope, source, index, case_sensitive_quoted_identifiers),
+                        dialect,
+                        case_sensitive_quoted_identifiers,
                     )
-                want, shown = _required(f, str(node.get("alias", alias)), alias, dialect)
+                actual_alias = _source_alias(source)
+                want, shown = _required(
+                    f,
+                    str(node.get("alias", alias)),
+                    actual_alias,
+                    dialect,
+                    case_sensitive_quoted_identifiers,
+                )
                 if not want & have:
                     reason = f" ({f['reason']})" if f.get("reason") else ""
                     result.errors.append(
@@ -334,19 +548,30 @@ def check_contract(
                         f"inner join or of the LEFT JOIN that brings `{alias}` in){reason}"
                     )
             for col, values in (node.get("known_literals") or {}).items():
-                literals[_fold(col)] = [str(v) for v in values]
+                for key in _documented_identifier_keys(col, case_sensitive_quoted_identifiers):
+                    literals[key] = [str(v) for v in values]
 
-    cte_names = {_fold(cte.alias_or_name) for cte in tree.find_all(exp.CTE)}
+    cte_names = set()
+    for cte in tree.find_all(exp.CTE):
+        cte_alias = cte.args.get("alias")
+        cte_identifier = cte_alias.this if isinstance(cte_alias, exp.TableAlias) else None
+        cte_names.add(
+            _identifier_key(*_identifier_value(cte_identifier), True)
+            if case_sensitive_quoted_identifiers and isinstance(cte_identifier, exp.Identifier)
+            else _identifier_key(cte.alias_or_name, False, case_sensitive_quoted_identifiers)
+        )
     for table in tree.find_all(exp.Table):
-        if not table.db and _fold(table.name) in cte_names:
+        table_name = _identifier_value(table.this)
+        cte_key = _identifier_key(*table_name, case_sensitive_quoted_identifiers)
+        if not table.db and cte_key in cte_names:
             continue  # a reference to a CTE (CTEs may not shadow documented tables)
         if id(table) not in covered and table.this is not None:
-            label = _qualified(table) or "a table expression"
+            label = _qualified(table, case_sensitive_quoted_identifiers) or "a table expression"
             result.errors.append(
                 f"Could not verify how {label} is read (unsupported construct such as PIVOT or "
                 "SUMMARIZE); rewrite it as a plain SELECT."
             )
             break
-    result.warnings += _literal_checks(tree, literals)
-    result.warnings += _column_checks(scopes, index)
+    result.warnings += _literal_checks(tree, literals, case_sensitive_quoted_identifiers)
+    result.warnings += _column_checks(scopes, index, case_sensitive_quoted_identifiers)
     return result

@@ -18,9 +18,9 @@ are defence in depth and correctness checks.
    node anywhere in the tree; no `SELECT ... INTO` or locking reads; no functions that read
    files, URLs or settings or have side effects. The function list covers DuckDB, Postgres,
    Spark/Databricks, Snowflake and BigQuery names, but it is a denylist: review it when you
-   add a backend. Identifier matching follows DuckDB's rules (case folds for ASCII letters
-   only); warehouses where quoted identifiers are case-sensitive (Postgres, Snowflake) need
-   that rule adjusted in `spa.sql.contract._fold`.
+   add a backend. Identifier matching follows DuckDB's ASCII case folding by default; for a
+   backend with case-sensitive quoted identifiers, enable
+   `--case-sensitive-quoted-identifiers` for `spa sql` or the matching `run_sql` option.
 3. **Query contract**: every table read must be documented (table functions in `FROM` are
    rejected unless allow-listed, and a CTE may not shadow a documented table), and every
    mandatory filter must be a top-level `AND` condition wherever its table is read.

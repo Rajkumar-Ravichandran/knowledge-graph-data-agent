@@ -44,8 +44,9 @@ always single-agent.
    artifacts. Its output goes to `$SPA_SCRATCH/sections/model.md` and is judged the same way.
 7. **Merge.** Reconcile overlaps and contradictions (for example two sections claiming the
    same share of a change). Write the final deliverable to `$SPA_HOME/output/`.
-8. **Final gate.** Run `spa judge` (L1) and the L2 rubric from the `judge` skill on the
-   merged deliverable.
+8. **Final gate.** Score the L2 rubric from the `judge` skill, then run
+   `spa judge <deliverable> --l2-review "$SPA_SCRATCH/judge_l2.md"` on the merged deliverable.
+   This validates the L2 scorecard only after L1 passes.
 
 ## Scratch layout
 

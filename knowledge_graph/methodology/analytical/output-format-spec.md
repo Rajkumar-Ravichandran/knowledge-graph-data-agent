@@ -32,6 +32,12 @@ narrative in `## Notes`. Notes are checked for ungrounded numbers, a contradicti
 a contradicting significance claim and invented `dim = slice` drivers, but they are prose:
 the verdict flags them for L2 review.
 
+Other deterministic report producers can use the same judge gate by writing a sibling
+evidence JSON file with a `numbers` list and a `locked_sections` object containing the exact
+`Answer`, `Evidence`, `Method`, `Caveats` and `SIGNALS` section bodies. Pass it with
+`spa judge <report> --require-evidence`; edits to any locked section fail. This lets business
+reviews and other deliverables use the same format without pretending they are RCA reports.
+
 ## Style
 
 - Rates as percentages with one decimal (`71.9%`), minutes with one decimal.
