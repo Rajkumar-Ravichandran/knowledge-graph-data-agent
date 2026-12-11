@@ -860,6 +860,10 @@
       "sha256": "962d4639039bdf0a93d8e3e889b5a53f81bf27e3ac79cb3413ae9e0c322a0144",
       "source": "src/spa/analytics/data_utils.py"
     },
+    "lib/spa/analytics/drift.py": {
+      "sha256": "43ce6f0ecb7c1f0e4c9f7ed235d84fe27a282e9932f14ef79213784d338477ca",
+      "source": "src/spa/analytics/drift.py"
+    },
     "lib/spa/analytics/rate_mix.py": {
       "sha256": "682937d9f745f59bafecde2e2e34b7106d4ae0ba27c04d0bd000572cf15d6baf",
       "source": "src/spa/analytics/rate_mix.py"
@@ -869,7 +873,7 @@
       "source": "src/spa/analytics/stats.py"
     },
     "lib/spa/cli.py": {
-      "sha256": "abef25cbdf54e26ccbc8f25fc188e0a6caa60675cde878690646028d0ff3173b",
+      "sha256": "7db381e8b578dbbcb172341a157cbd259a3255afb05082d07a3e30adfd2d8be1",
       "source": "src/spa/cli.py"
     },
     "lib/spa/crawler/__init__.py": {
