@@ -256,8 +256,8 @@ def _windows(
         end = periods.week_start(reference) - dt.timedelta(days=1)
         start = end - dt.timedelta(days=6)
         found.append((m.start(), start.isoformat(), end.isoformat()))
-    for m in re.finditer(r"\b(last|past|previous)\s+(\d+)\s+days?\b", text, re.I):
-        count = int(m.group(2))
+    for m in re.finditer(r"\b(last|past|previous)\s+(\d+)\s+(days?|weeks?)\b", text, re.I):
+        count = int(m.group(2)) * (7 if m.group(3).lower().startswith("week") else 1)
         if not 1 <= count <= 366:
             problems.append("Rolling date windows must be between 1 and 366 days.")
             continue
@@ -313,9 +313,11 @@ def _periods(
                 (left_text, left, right),
                 (right_text, right, left),
             ):
-                previous = re.search(r"\bprevious\s+(\d+)\s+days?\b", period_text, re.I)
+                previous = re.search(r"\bprevious\s+(\d+)\s+(days?|weeks?)\b", period_text, re.I)
                 if previous:
-                    count = int(previous.group(1))
+                    count = int(previous.group(1)) * (
+                        7 if previous.group(2).lower().startswith("week") else 1
+                    )
                     if 1 <= count <= 366:
                         end = dt.date.fromisoformat(min(w[1] for w in other)) - dt.timedelta(days=1)
                         start = end - dt.timedelta(days=count - 1)

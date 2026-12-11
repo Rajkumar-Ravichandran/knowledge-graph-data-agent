@@ -315,6 +315,33 @@ def cmd_judge(a: argparse.Namespace) -> int:
     return 0 if verdict.passed else 1
 
 
+def cmd_quality_drift(a: argparse.Namespace) -> int:
+    import pandas as pd
+
+    from spa.analytics import MissingDependency
+    from spa.analytics.drift import compare_cohorts
+
+    try:
+        reference = pd.read_csv(a.reference)
+        current = pd.read_csv(a.current)
+    except (OSError, ValueError) as exc:
+        raise SpaError(f"could not read cohort CSV: {exc}") from exc
+    columns = [column.strip() for column in a.columns.split(",")]
+    try:
+        report = compare_cohorts(
+            reference,
+            current,
+            columns,
+            alpha=a.alpha,
+            min_samples=a.min_samples,
+            min_effect=a.min_effect,
+        )
+    except MissingDependency as exc:
+        raise SpaError(str(exc)) from exc
+    print(json.dumps(report.to_dict(), indent=2) if a.json else report.to_markdown())
+    return 1 if report.status == "fail" else 0
+
+
 def cmd_eval(a: argparse.Namespace) -> int:
     """Golden SQL/trap/RCA prompts: delegates to eval/run_eval.py (canonical)."""
     return int(_repo_tool("eval/run_eval.py").main(a.rest) or 0)
@@ -482,6 +509,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="fail when there is no evidence file to check numbers against",
     )
     j.set_defaults(fn=cmd_judge)
+
+    quality = sub.add_parser("quality", help="offline data quality checks")
+    quality_sub = quality.add_subparsers(dest="quality_cmd", required=True)
+    drift = quality_sub.add_parser("drift", help="compare reference and current CSV cohorts")
+    drift.add_argument("--reference", required=True, help="reference cohort CSV")
+    drift.add_argument("--current", required=True, help="current cohort CSV")
+    drift.add_argument("--columns", required=True, help="comma-separated columns to compare")
+    drift.add_argument("--alpha", type=float, default=0.05, help="FDR threshold (default: 0.05)")
+    drift.add_argument("--min-samples", type=int, default=30, help="minimum cohort size")
+    drift.add_argument("--min-effect", type=float, default=0.1, help="minimum practical effect")
+    drift.add_argument("--json", action="store_true", help="machine-readable report")
+    drift.set_defaults(fn=cmd_quality_drift)
 
     e = sub.add_parser(
         "eval",

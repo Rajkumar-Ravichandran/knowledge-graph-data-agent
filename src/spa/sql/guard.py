@@ -82,6 +82,13 @@ _DENIED_FUNCTIONS = {
     "parquet_schema",
     "getvariable",
     "which_secret",
+    # HTTP client extensions / remote SQL helpers
+    "http_get",
+    "http_head",
+    "http_post",
+    "http_put",
+    "http_patch",
+    "http_delete",
 }
 # Whole families of DuckDB functions that read files, catalogs, secrets or settings.
 _DENIED_PREFIXES = ("read_", "duckdb_", "pragma_", "sqlite_", "postgres_", "mysql_", "iceberg_")
