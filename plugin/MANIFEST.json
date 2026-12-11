@@ -893,7 +893,7 @@
       "source": "src/spa/crawler/extract.py"
     },
     "lib/spa/crawler/fetcher.py": {
-      "sha256": "07b9f22722c04e72d52afc975d09ebac5b1992f7814d8b3659194847766e241e",
+      "sha256": "4c956f202abaa8c8be15752ab2036ac4f57bfbdff0a21f77a10049e7a6580dd0",
       "source": "src/spa/crawler/fetcher.py"
     },
     "lib/spa/crawler/generator.py": {

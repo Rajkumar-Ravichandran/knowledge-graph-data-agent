@@ -304,30 +304,46 @@ class FakeSession:
 
 
 def _github_routes():
+    a = b"SELECT x FROM ops.a"
+    b = b"SELECT y FROM ops.b"
+
+    def blob_sha(data):
+        return hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest()
+
     tree = {
         "tree": [
-            {"path": "sql/a.sql", "type": "blob", "sha": "s1", "size": 20},
-            {"path": "sql/b.sql", "type": "blob", "sha": "s2", "size": 20},
+            {"path": "sql/a.sql", "type": "blob", "sha": blob_sha(a), "size": len(a)},
+            {"path": "sql/b.sql", "type": "blob", "sha": blob_sha(b), "size": len(b)},
             {"path": "docs", "type": "tree", "sha": "d"},
         ]
     }
     return {
         "/repos/acme/pipes/git/trees/main": FakeResponse(200, tree),
         "/repos/acme/pipes": FakeResponse(200, {"default_branch": "main"}),
-        "/main/sql/a.sql": FakeResponse(200, content=b"SELECT x FROM ops.a"),
-        "/main/sql/b.sql": FakeResponse(200, content=b"SELECT y FROM ops.b"),
+        "/main/sql/a.sql": FakeResponse(200, content=a),
+        "/main/sql/b.sql": FakeResponse(200, content=b),
     }
 
 
 def test_fetch_github_uses_tree_shas_for_incremental():
     session = FakeSession(_github_routes())
     client = GitHubClient(session=session, token="t0k", sleep=lambda s: None)
-    res = fetch("acme/pipes", known={"sql/a.sql": "s1"}, client=client)
+    sha = _github_routes()["/repos/acme/pipes/git/trees/main"]._payload["tree"][0]["sha"]
+    res = fetch("acme/pipes", known={"sql/a.sql": sha}, client=client)
     assert res.ref == "main" and res.skipped_unchanged == 1
     fetched = [f for f in res.files if f.content is not None]
     assert [f.path for f in fetched] == ["sql/b.sql"]
     assert not any("a.sql" in url and "raw" in url for url, _ in session.seen)
     assert session.seen[0][1]["Authorization"] == "Bearer t0k"
+
+
+def test_fetch_github_rejects_blob_changed_after_tree_listing():
+    routes = _github_routes()
+    routes["/main/sql/b.sql"] = FakeResponse(200, content=b"SELECT changed FROM ops.b")
+    client = GitHubClient(session=FakeSession(routes), token="", sleep=lambda _: None)
+
+    with pytest.raises(FetchError, match="blob changed while fetching sql/b.sql"):
+        fetch("acme/pipes", ref="main", client=client)
 
 
 def test_fetch_github_zero_file_limit_does_not_download_blobs():
