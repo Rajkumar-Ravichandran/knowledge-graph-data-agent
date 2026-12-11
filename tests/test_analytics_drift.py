@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from spa.analytics import MissingDependency, drift
-from spa.analytics.drift import DriftCheck, _adjust_bh, compare_cohorts
+from spa.analytics.drift import DriftCheck, _adjust_bh, _finish_grading, compare_cohorts
 from spa.cli import main
 
 
@@ -84,6 +84,12 @@ def test_benjamini_hochberg_q_values_are_monotone():
     checks = [DriftCheck(str(p), "pass", "test", 1, 1, 0, p, None, "") for p in (0.01, 0.04, 0.03)]
     _adjust_bh(checks)
     assert [check.q_value for check in checks] == [0.03, 0.04, 0.04]
+
+
+def test_grading_preserves_explicit_dtype_failure():
+    check = DriftCheck("distribution:value", "fail", "dtype change", 40, 40, 1.0, None, None, "")
+    _finish_grading([check], alpha=0.05, min_effect=0.1)
+    assert check.status == "fail"
 
 
 def test_drift_cli_prints_json_and_fails_on_material_shift(tmp_path, capsys):

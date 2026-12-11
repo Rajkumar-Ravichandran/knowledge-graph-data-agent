@@ -122,6 +122,9 @@ def _grade(
 def _finish_grading(checks: list[DriftCheck], alpha: float, min_effect: float) -> None:
     _adjust_bh(checks)
     for check in checks:
+        if check.status == "fail":
+            # Preserve explicit contract failures such as a reference/current dtype change.
+            continue
         if check.p_value is None or check.effect_size is None:
             check.status = "warn"
             continue
