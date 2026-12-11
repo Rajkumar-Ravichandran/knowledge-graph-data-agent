@@ -261,6 +261,7 @@ def cmd_rca(a: argparse.Namespace) -> int:
 
 def cmd_judge(a: argparse.Namespace) -> int:
     from spa.judge import judge_report
+    from spa.judge_l2 import parse_l2_review
     from spa.kg import load_graph
 
     text = Path(a.report).read_text(encoding="utf-8")
@@ -297,22 +298,33 @@ def cmd_judge(a: argparse.Namespace) -> int:
     if a.require_evidence and evidence is None:
         raise SpaError("--require-evidence: no evidence file, so numbers cannot be checked.")
     verdict = judge_report(text, load_graph(), evidence, facts, locked_sections)
+    l2 = None
+    if a.l2_review and verdict.passed:
+        try:
+            l2_text = Path(a.l2_review).read_text(encoding="utf-8")
+            l2 = parse_l2_review(l2_text)
+        except ValueError as e:
+            raise SpaError(f"L2 review is invalid: {e}") from e
     if a.json:
-        print(
-            json.dumps(
-                {
-                    "verdict": "PASS" if verdict.passed else "FAIL",
-                    "grounding_checked": verdict.grounding_checked,
-                    "checks": [
-                        {"name": n, "passed": ok, "detail": d} for n, ok, d in verdict.checks
-                    ],
-                },
-                indent=2,
-            )
-        )
+        l1_payload = {
+            "verdict": "PASS" if verdict.passed else "FAIL",
+            "grounding_checked": verdict.grounding_checked,
+            "checks": [{"name": n, "passed": ok, "detail": d} for n, ok, d in verdict.checks],
+        }
+        payload = l1_payload
+        if a.l2_review:
+            payload = {
+                "verdict": "PASS" if verdict.passed and l2 and l2.passed else "FAIL",
+                "l1": l1_payload,
+                "l2": l2.to_dict() if l2 else {"verdict": "SKIPPED", "reason": "L1 failed"},
+            }
+        print(json.dumps(payload, indent=2))
     else:
         print(verdict.render())
-    return 0 if verdict.passed else 1
+        if a.l2_review:
+            print()
+            print(l2.render() if l2 else "L2 verdict: SKIPPED (L1 must pass first)")
+    return 0 if verdict.passed and (not a.l2_review or (l2 is not None and l2.passed)) else 1
 
 
 def cmd_quality_drift(a: argparse.Namespace) -> int:
@@ -499,7 +511,7 @@ def build_parser() -> argparse.ArgumentParser:
     rc.add_argument("--out", help="write the report (and its evidence JSON) here")
     rc.set_defaults(fn=cmd_rca)
 
-    j = sub.add_parser("judge", help="L1 quality gate on a markdown deliverable")
+    j = sub.add_parser("judge", help="L1 quality gate, optionally paired with an L2 scorecard")
     j.add_argument("report")
     j.add_argument("--evidence", help="evidence JSON (default: <report>.evidence.json)")
     j.add_argument("--json", action="store_true", help="machine-readable verdict")
@@ -507,6 +519,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--require-evidence",
         action="store_true",
         help="fail when there is no evidence file to check numbers against",
+    )
+    j.add_argument(
+        "--l2-review",
+        help="validate a reviewer-authored L2 rubric scorecard after L1 passes",
     )
     j.set_defaults(fn=cmd_judge)
 

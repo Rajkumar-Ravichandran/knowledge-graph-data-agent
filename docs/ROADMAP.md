@@ -27,9 +27,6 @@ as untrusted input throughout the agent guidance.
 **Resolver**
 - Relative windows beyond the current set, guided by resolver eval misses.
 
-**Quality gates**
-- A scripted L2 review step (rubric in the `judge` skill) that records its verdict next to
-  the L1 verdict.
 **Evals**
 - An answers-mode runner that drives a live LLM agent over `eval/golden.yaml` and records its
   SQL and answers as JSONL.

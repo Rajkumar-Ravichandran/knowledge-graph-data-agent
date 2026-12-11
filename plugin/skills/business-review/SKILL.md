@@ -26,8 +26,9 @@ prior period. For a single metric, use `metrics`; for "why did it move", hand of
 5. **Dry run by default.** Produce the review as markdown in `$SPA_HOME/output/` first.
    Writing into a deck, sheet or document happens only after the user has seen the dry-run
    output and explicitly confirms the destination.
-6. **Judge.** The review passes `spa judge` (L1) and the L2 rubric in the `judge` skill before
-   it is shown or written anywhere.
+6. **Judge.** Score the L2 rubric in the `judge` skill, then run
+   `spa judge <review> --l2-review "$SPA_SCRATCH/judge_l2.md"` before the review is shown or
+   written anywhere.
 
 ## Steps
 
