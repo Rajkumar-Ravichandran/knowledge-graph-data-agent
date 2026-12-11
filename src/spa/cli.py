@@ -169,7 +169,11 @@ def cmd_sql(a: argparse.Namespace) -> int:
         sql = sys.stdin.read()
     else:
         sql = sources[0]
-    res = run_sql(sql, use_cache=not a.no_cache)
+    res = run_sql(
+        sql,
+        use_cache=not a.no_cache,
+        case_sensitive_quoted_identifiers=a.case_sensitive_quoted_identifiers,
+    )
     for w in res.warnings:
         print(f"WARNING: {w}", file=sys.stderr)
     _print_df(res.df, a.format)
@@ -261,10 +265,11 @@ def cmd_rca(a: argparse.Namespace) -> int:
 
 def cmd_judge(a: argparse.Namespace) -> int:
     from spa.judge import judge_report
+    from spa.judge_l2 import parse_l2_review
     from spa.kg import load_graph
 
     text = Path(a.report).read_text(encoding="utf-8")
-    evidence, facts = None, None
+    evidence, facts, locked_sections = None, None, None
     ev_path = Path(a.evidence) if a.evidence else Path(a.report).with_suffix(".evidence.json")
     if ev_path.exists():
         try:
@@ -274,6 +279,7 @@ def cmd_judge(a: argparse.Namespace) -> int:
         if not isinstance(payload, dict):
             raise SpaError("Evidence file must be a JSON object with a `numbers` list.")
         evidence, facts = payload.get("numbers"), payload.get("facts")
+        locked_sections = payload.get("locked_sections")
         if isinstance(facts, dict) and isinstance(payload.get("canonical"), dict):
             facts = {**facts, "canonical": payload["canonical"]}
         if not isinstance(evidence, list) or not all(
@@ -282,27 +288,74 @@ def cmd_judge(a: argparse.Namespace) -> int:
             raise SpaError("Evidence `numbers` must be a list of numbers.")
         if facts is not None and not isinstance(facts, dict):
             raise SpaError("Evidence `facts` must be an object.")
+        if locked_sections is not None:
+            required = {"Answer", "Evidence", "Method", "Caveats", "SIGNALS"}
+            if not isinstance(locked_sections, dict) or set(locked_sections) != required:
+                raise SpaError(
+                    "Evidence `locked_sections` must contain Answer, Evidence, Method, "
+                    "Caveats and SIGNALS."
+                )
+            if not all(isinstance(value, str) for value in locked_sections.values()):
+                raise SpaError("Evidence `locked_sections` values must be strings.")
     elif a.evidence:
         raise SpaError(f"Evidence file not found: {ev_path}")
     if a.require_evidence and evidence is None:
         raise SpaError("--require-evidence: no evidence file, so numbers cannot be checked.")
-    verdict = judge_report(text, load_graph(), evidence, facts)
+    verdict = judge_report(text, load_graph(), evidence, facts, locked_sections)
+    l2 = None
+    if a.l2_review and verdict.passed:
+        try:
+            l2_text = Path(a.l2_review).read_text(encoding="utf-8")
+            l2 = parse_l2_review(l2_text)
+        except ValueError as e:
+            raise SpaError(f"L2 review is invalid: {e}") from e
     if a.json:
-        print(
-            json.dumps(
-                {
-                    "verdict": "PASS" if verdict.passed else "FAIL",
-                    "grounding_checked": verdict.grounding_checked,
-                    "checks": [
-                        {"name": n, "passed": ok, "detail": d} for n, ok, d in verdict.checks
-                    ],
-                },
-                indent=2,
-            )
-        )
+        l1_payload = {
+            "verdict": "PASS" if verdict.passed else "FAIL",
+            "grounding_checked": verdict.grounding_checked,
+            "checks": [{"name": n, "passed": ok, "detail": d} for n, ok, d in verdict.checks],
+        }
+        payload = l1_payload
+        if a.l2_review:
+            payload = {
+                "verdict": "PASS" if verdict.passed and l2 and l2.passed else "FAIL",
+                "l1": l1_payload,
+                "l2": l2.to_dict() if l2 else {"verdict": "SKIPPED", "reason": "L1 failed"},
+            }
+        print(json.dumps(payload, indent=2))
     else:
         print(verdict.render())
-    return 0 if verdict.passed else 1
+        if a.l2_review:
+            print()
+            print(l2.render() if l2 else "L2 verdict: SKIPPED (L1 must pass first)")
+    return 0 if verdict.passed and (not a.l2_review or (l2 is not None and l2.passed)) else 1
+
+
+def cmd_quality_drift(a: argparse.Namespace) -> int:
+    import pandas as pd
+
+    from spa.analytics import MissingDependency
+    from spa.analytics.drift import compare_cohorts
+
+    try:
+        reference = pd.read_csv(a.reference)
+        current = pd.read_csv(a.current)
+    except (OSError, ValueError) as exc:
+        raise SpaError(f"could not read cohort CSV: {exc}") from exc
+    columns = [column.strip() for column in a.columns.split(",")]
+    try:
+        report = compare_cohorts(
+            reference,
+            current,
+            columns,
+            alpha=a.alpha,
+            min_samples=a.min_samples,
+            min_effect=a.min_effect,
+        )
+    except MissingDependency as exc:
+        raise SpaError(str(exc)) from exc
+    print(json.dumps(report.to_dict(), indent=2) if a.json else report.to_markdown())
+    return 1 if report.status == "fail" else 0
 
 
 def cmd_eval(a: argparse.Namespace) -> int:
@@ -433,6 +486,11 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--stdin", action="store_true", help="read the query from stdin")
     q.add_argument("--format", choices=["table", "json", "csv"], default="table")
     q.add_argument("--no-cache", action="store_true")
+    q.add_argument(
+        "--case-sensitive-quoted-identifiers",
+        action="store_true",
+        help="match quoted table, column, and alias names with case-sensitive semantics",
+    )
     q.set_defaults(fn=cmd_sql)
 
     m = sub.add_parser("metric", help="compute a metric from its KG definition")
@@ -462,7 +520,7 @@ def build_parser() -> argparse.ArgumentParser:
     rc.add_argument("--out", help="write the report (and its evidence JSON) here")
     rc.set_defaults(fn=cmd_rca)
 
-    j = sub.add_parser("judge", help="L1 quality gate on a markdown deliverable")
+    j = sub.add_parser("judge", help="L1 quality gate, optionally paired with an L2 scorecard")
     j.add_argument("report")
     j.add_argument("--evidence", help="evidence JSON (default: <report>.evidence.json)")
     j.add_argument("--json", action="store_true", help="machine-readable verdict")
@@ -471,7 +529,23 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="fail when there is no evidence file to check numbers against",
     )
+    j.add_argument(
+        "--l2-review",
+        help="validate a reviewer-authored L2 rubric scorecard after L1 passes",
+    )
     j.set_defaults(fn=cmd_judge)
+
+    quality = sub.add_parser("quality", help="offline data quality checks")
+    quality_sub = quality.add_subparsers(dest="quality_cmd", required=True)
+    drift = quality_sub.add_parser("drift", help="compare reference and current CSV cohorts")
+    drift.add_argument("--reference", required=True, help="reference cohort CSV")
+    drift.add_argument("--current", required=True, help="current cohort CSV")
+    drift.add_argument("--columns", required=True, help="comma-separated columns to compare")
+    drift.add_argument("--alpha", type=float, default=0.05, help="FDR threshold (default: 0.05)")
+    drift.add_argument("--min-samples", type=int, default=30, help="minimum cohort size")
+    drift.add_argument("--min-effect", type=float, default=0.1, help="minimum practical effect")
+    drift.add_argument("--json", action="store_true", help="machine-readable report")
+    drift.set_defaults(fn=cmd_quality_drift)
 
     e = sub.add_parser(
         "eval",

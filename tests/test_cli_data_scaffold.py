@@ -66,6 +66,33 @@ def test_cli_commands_end_to_end(spa_env, capsys, tmp_path):
     assert "Only SELECT" in capsys.readouterr().err
     assert main(["sql", "--sql", "SELECT 1 AS x", "--format", "csv"]) == 0
     assert capsys.readouterr().out.strip() == "x\n1"
+    assert (
+        main(
+            [
+                "sql",
+                "--sql",
+                "SELECT COUNT(*) AS n FROM contacts c WHERE c.is_test = FALSE",
+                "--case-sensitive-quoted-identifiers",
+                "--no-cache",
+                "--format",
+                "json",
+            ]
+        )
+        == 0
+    )
+    assert json.loads(capsys.readouterr().out)[0]["n"] > 0
+    assert (
+        main(
+            [
+                "sql",
+                "--sql",
+                'SELECT "C"."IS_TEST" FROM "CONTACTS" AS "C" WHERE "C"."IS_TEST" = FALSE',
+                "--case-sensitive-quoted-identifiers",
+            ]
+        )
+        == 1
+    )
+    assert "Table CONTACTS is not documented" in capsys.readouterr().err
     assert main(["sql"]) == 1
     out = tmp_path / "rca.md"
     assert (
@@ -184,6 +211,30 @@ def test_cache_clear_and_malformed_evidence(spa_env, capsys, tmp_path):
         assert main(["judge", str(report), "--evidence", str(tmp_path / "e.json")]) == 1
         err = capsys.readouterr().err
         assert err.startswith("error:") and "Traceback" not in err
+
+
+def test_judge_cli_accepts_and_validates_locked_non_rca_sections(spa_env, capsys, tmp_path):
+    report = tmp_path / "review.md"
+    sections = {
+        "Answer": "Overall, FCR is below target.",
+        "Evidence": "FCR actual: 0.75; prior: 0.80.",
+        "Method": "Compared the completed week with its prior week.",
+        "Caveats": "No material data incidents were found.",
+        "SIGNALS": "SIGNAL | metric=fcr_rate | segment=all | direction=down | value=0.750",
+    }
+    report.write_text("\n\n".join(f"## {name}\n\n{body}" for name, body in sections.items()))
+    evidence_path = report.with_suffix(".evidence.json")
+    evidence_path.write_text(json.dumps({"numbers": [0.75, 0.8], "locked_sections": sections}))
+    assert main(["judge", str(report), "--require-evidence", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["verdict"] == "PASS"
+
+    report.write_text(report.read_text().replace("actual: 0.75", "actual: 0.70"))
+    assert main(["judge", str(report), "--require-evidence"]) == 1
+    assert "L1 verdict: FAIL" in capsys.readouterr().out
+
+    evidence_path.write_text(json.dumps({"numbers": [0.75], "locked_sections": {"Answer": "x"}}))
+    assert main(["judge", str(report)]) == 1
+    assert "locked_sections" in capsys.readouterr().err
 
 
 def _rca_report(tmp_path, capsys, metric, baseline, current):

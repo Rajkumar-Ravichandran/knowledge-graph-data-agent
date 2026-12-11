@@ -58,10 +58,11 @@ drop, and the judge returns `L1 verdict: PASS`. New to the project? Start with
 [docs/ONBOARDING.md](docs/ONBOARDING.md).
 
 The resolver accepts relative periods against the current date: `yesterday`, `last week`, `last month`
-(the previous Sunday-based reporting week or calendar month), rolling windows such as `last 7 days`
-or `past 30 days` (1–366 inclusive days ending today; standalone `previous N days` ends yesterday,
-and in a comparison it immediately precedes the other window), and week, month, quarter, or year to date. Rolling windows can be compared, for example
-`last 7 days vs previous 7 days`. It writes the resolved
+(the previous Sunday-based reporting week or calendar month), rolling windows such as `last 7 days`,
+`past 30 days`, or `last 2 weeks` (1–366 inclusive days ending today; `N weeks` means `7 × N` days;
+standalone `previous N days/weeks` ends yesterday, and in a comparison it immediately precedes the
+other window), and week, month, quarter, or year to date. Rolling windows can be compared, for example
+`last 7 days vs previous 7 days` or `last 2 weeks vs previous 2 weeks`. It writes the resolved
 ISO date window into the artifact so downstream analysis uses explicit dates.
 Year-over-year questions such as `FCR 2025 vs 2024` also resolve to separate full-year windows.
 
@@ -111,7 +112,7 @@ flowchart LR
 | Root cause analysis (rate/mix) | `src/spa/rca.py`, `src/spa/analytics/rate_mix.py` | `spa rca <metric> --baseline A:B --current C:D` |
 | Statistics and causal estimators (tier 4, behind a Modeling Brief) | `src/spa/analytics/` | skills `stats`, `causal` |
 | Business review against targets with intention-to-target bands | `src/spa/analytics/business_review.py`, `knowledge_graph/TARGETS.md` | skill `business-review` |
-| L1 quality gate | `src/spa/judge.py` | `spa judge <report>` |
+| L1 and L2 quality gates | `src/spa/judge.py`, `src/spa/judge_l2.py` | `spa judge <report> [--l2-review FILE]` |
 | Staged curation flow | `src/spa/kg/review.py`, `knowledge_graph/_staged/` | `spa kg review` |
 | Voice of customer: TF-IDF search, trending, friction points | `src/spa/voc/`, `scripts/voc_query.py` | `scripts/voc_setup.sh` |
 | Repository crawler that stages table and SQL-pattern drafts | `src/spa/crawler/`, `scripts/crawl_github.py` | `python scripts/crawl_github.py crawl <path>` |
@@ -172,10 +173,11 @@ The demo domain is an example, not a dependency. To point the template at your o
 | `spa kg show <id>` / `spa kg index` | Print a node / regenerate `INDEX.md` |
 | `spa kg review [--diff ID \| --approve ID \| --reject ID --note TEXT \| reindex]` | Curate staged drafts (default: list them) |
 | `spa kg draft-table <table> [--domain NAME]` / `spa kg drift` | Stage a table node from the live schema / compare table nodes with the warehouse |
-| `spa sql "<sql>"` (or `--sql`, `-f FILE`, `--stdin`) `[--format table\|json\|csv] [--no-cache]` | One read-only, contract-checked query |
+| `spa sql "<sql>"` (or `--sql`, `-f FILE`, `--stdin`) `[--format table\|json\|csv] [--no-cache] [--case-sensitive-quoted-identifiers]` | One read-only, contract-checked query |
 | `spa metric <id> --start --end [--segment] [--by] [--filter d=v] [--grain] [--show-sql]` | A metric computed from its KG definition |
 | `spa rca <metric> --baseline A:B --current C:D [--dims] [--segment] [--filter] [--out FILE]` | Deterministic root cause analysis |
-| `spa judge <report> [--evidence FILE] [--json] [--require-evidence]` | L1 quality gate (non-zero exit on FAIL) |
+| `spa quality drift --reference FILE --current FILE --columns A,B [--json]` | Offline cohort drift checks with effect sizes and false-discovery-rate adjustment |
+| `spa judge <report> [--evidence FILE] [--json] [--require-evidence] [--l2-review FILE]` | L1 gate with locked computed sections plus an optional validated reviewer-authored L2 scorecard |
 | `spa eval [--mode gold\|answers ...]` | Golden SQL, trap and RCA prompts (`eval/run_eval.py`) |
 | `spa eval-agent [--agent mod:fn] [--suites ...] [--fail-under X]` | Score a live agent function on the resolver, SQL and RCA suites |
 | `spa scan [--summary] [--no-denylist]` | Secrets and private-name scan |
@@ -184,6 +186,14 @@ The demo domain is an example, not a dependency. To point the template at your o
 | `spa doctor [--json]` | Check the local setup and print a fix for each problem |
 
 Run `spa <command> --help` for every flag.
+
+`spa quality drift` reads two local CSV cohorts and compares only the explicitly selected
+columns. It reports numeric distribution changes, categorical changes when cell counts support a
+chi-square test, and missing-rate changes separately. Benjamini–Hochberg adjusts valid p-values;
+small samples and sparse categories are reported as warnings. Install the `[stats]` extra to use
+the numeric and categorical distribution tests. The default practical-effect threshold is a
+generic screening value; calibrate it on historical data before using a failing report as an
+automated production gate.
 
 ## Project layout
 

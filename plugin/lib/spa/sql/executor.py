@@ -33,6 +33,7 @@ def run_sql(
     cache: QueryCache | None = None,
     use_cache: bool = True,
     allow_unknown_tables: bool = False,
+    case_sensitive_quoted_identifiers: bool = False,
 ) -> QueryResult:
     """Execute one read-only query that satisfies the KG query contract.
 
@@ -42,7 +43,13 @@ def run_sql(
     graph = graph or load_graph()
     backend = backend or get_backend()
     with span("run_sql", backend=backend.name, sql=sql[:2000]) as rec:
-        contract = check_contract(sql, graph, backend.dialect, allow_unknown_tables)
+        contract = check_contract(
+            sql,
+            graph,
+            backend.dialect,
+            allow_unknown_tables,
+            case_sensitive_quoted_identifiers,
+        )
         rec["contract_errors"] = len(contract.errors)
         if not contract.ok:
             raise ContractViolation(contract.errors)

@@ -176,7 +176,134 @@ def test_wrong_case_literal_warns_with_suggestion(graph):
 
 def test_misspelled_column_warns_with_suggestion(graph):
     res = check_contract("SELECT c.topik FROM contacts c WHERE c.is_test = FALSE", graph)
-    assert any("c.topic" in w for w in res.warnings)
+    assert any(
+        "Column `c.topik` is not documented on contacts. Did you mean `c.topic`?" in w
+        for w in res.warnings
+    )
+
+
+def _case_sensitive_graph(graph):
+    import copy
+
+    g = copy.copy(graph)
+    g.nodes = dict(graph.nodes)
+    node = copy.copy(graph.nodes["contacts"])
+    node.meta = {
+        **node.meta,
+        "full_name": "CaseSensitiveContacts",
+        "alias": "c",
+        "columns": {"ContactID": "Contact identifier.", "Is_Test": "QA rows."},
+        "mandatory_filters": [{"column": "Is_Test", "sql": 'c."Is_Test" = FALSE'}],
+        "known_literals": {},
+    }
+    g.nodes["contacts"] = node
+    return g
+
+
+def test_quoted_identifier_case_can_be_checked_strictly(graph):
+    g = _case_sensitive_graph(graph)
+    sql = 'SELECT "c"."ContactID" FROM "CaseSensitiveContacts" AS "c" WHERE "c"."Is_Test" = FALSE'
+
+    result = check_contract(sql, g, "postgres", case_sensitive_quoted_identifiers=True)
+
+    assert result.ok, result.errors
+
+
+def test_strict_quoted_identifiers_reject_wrong_case_table_and_filter(graph):
+    g = _case_sensitive_graph(graph)
+    wrong_table = (
+        'SELECT "c"."ContactID" FROM "casesensitivecontacts" AS "c" WHERE "c"."Is_Test" = FALSE'
+    )
+    wrong_filter = (
+        'SELECT "c"."ContactID" FROM "CaseSensitiveContacts" AS "c" WHERE "c"."is_test" = FALSE'
+    )
+    wrong_alias = (
+        'SELECT "c"."ContactID" FROM "CaseSensitiveContacts" AS "c" WHERE "C"."Is_Test" = FALSE'
+    )
+
+    table_result = check_contract(wrong_table, g, case_sensitive_quoted_identifiers=True)
+    filter_result = check_contract(wrong_filter, g, case_sensitive_quoted_identifiers=True)
+    alias_result = check_contract(wrong_alias, g, case_sensitive_quoted_identifiers=True)
+
+    assert not table_result.ok and "not documented" in table_result.errors[0]
+    assert not filter_result.ok and "Missing mandatory filter" in filter_result.errors[0]
+    assert not alias_result.ok and "Missing mandatory filter" in alias_result.errors[0]
+
+
+def test_strict_quoted_identifier_mode_keeps_unquoted_table_folding(graph):
+    g = _case_sensitive_graph(graph)
+    sql = 'SELECT c."ContactID" FROM casesensitivecontacts c WHERE c."Is_Test" = FALSE'
+
+    result = check_contract(sql, g, case_sensitive_quoted_identifiers=True)
+
+    assert result.ok, result.errors
+
+
+def test_strict_mode_rejects_ambiguous_unquoted_table_names(graph):
+    import copy
+
+    g = _case_sensitive_graph(graph)
+    collision = copy.copy(graph.nodes["agents"])
+    collision.meta = {**collision.meta, "full_name": "casesensitivecontacts"}
+    g.nodes["agents"] = collision
+    sql = 'SELECT c."ContactID" FROM casesensitivecontacts c WHERE c."Is_Test" = FALSE'
+
+    result = check_contract(sql, g, case_sensitive_quoted_identifiers=True)
+
+    assert not result.ok
+    assert "Table casesensitivecontacts is not documented" in result.errors[0]
+
+
+def test_default_quoted_identifier_mode_remains_case_insensitive(graph):
+    g = _case_sensitive_graph(graph)
+    sql = 'SELECT "C"."CONTACTID" FROM "casesensitivecontacts" AS "C" WHERE "C"."IS_TEST" = FALSE'
+
+    result = check_contract(sql, g)
+
+    assert result.ok, result.errors
+
+
+def test_strict_quoted_identifier_mode_accepts_default_schema_qualification(graph):
+    g = _case_sensitive_graph(graph)
+    sql = (
+        'SELECT "c"."ContactID" FROM main."CaseSensitiveContacts" AS "c" '
+        'WHERE "c"."Is_Test" = FALSE'
+    )
+
+    result = check_contract(sql, g, case_sensitive_quoted_identifiers=True)
+
+    assert result.ok, result.errors
+
+
+def test_strict_quoted_cte_names_use_exact_case(graph):
+    g = _case_sensitive_graph(graph)
+    colliding = (
+        'WITH "CaseSensitiveContacts" AS (SELECT 1 AS value) '
+        'SELECT value FROM "CaseSensitiveContacts"'
+    )
+    distinct = (
+        'WITH "casesensitivecontacts" AS (SELECT 1 AS value) '
+        'SELECT value FROM "casesensitivecontacts"'
+    )
+
+    collision_result = check_contract(colliding, g, case_sensitive_quoted_identifiers=True)
+    distinct_result = check_contract(distinct, g, case_sensitive_quoted_identifiers=True)
+
+    assert not collision_result.ok and "CTE" in collision_result.errors[0]
+    assert distinct_result.ok, distinct_result.errors
+
+
+def test_strict_quoted_column_case_mismatch_warns(graph):
+    g = _case_sensitive_graph(graph)
+    sql = 'SELECT "c"."contactid" FROM "CaseSensitiveContacts" AS "c" WHERE "c"."Is_Test" = FALSE'
+
+    result = check_contract(sql, g, case_sensitive_quoted_identifiers=True)
+
+    assert result.ok
+    assert any(
+        "Column `c.contactid` is not documented on contacts. Did you mean `c.ContactID`?" in warning
+        for warning in result.warnings
+    )
 
 
 def test_builder_output_always_passes_the_contract(graph):
