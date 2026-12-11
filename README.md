@@ -177,7 +177,7 @@ The demo domain is an example, not a dependency. To point the template at your o
 | `spa metric <id> --start --end [--segment] [--by] [--filter d=v] [--grain] [--show-sql]` | A metric computed from its KG definition |
 | `spa rca <metric> --baseline A:B --current C:D [--dims] [--segment] [--filter] [--out FILE]` | Deterministic root cause analysis |
 | `spa quality drift --reference FILE --current FILE --columns A,B [--json]` | Offline cohort drift checks with effect sizes and false-discovery-rate adjustment |
-| `spa judge <report> [--evidence FILE] [--json] [--require-evidence]` | L1 quality gate (non-zero exit on FAIL) |
+| `spa judge <report> [--evidence FILE] [--json] [--require-evidence]` | L1 quality gate; evidence can lock computed sections for RCA or other report types |
 | `spa eval [--mode gold\|answers ...]` | Golden SQL, trap and RCA prompts (`eval/run_eval.py`) |
 | `spa eval-agent [--agent mod:fn] [--suites ...] [--fail-under X]` | Score a live agent function on the resolver, SQL and RCA suites |
 | `spa scan [--summary] [--no-denylist]` | Secrets and private-name scan |

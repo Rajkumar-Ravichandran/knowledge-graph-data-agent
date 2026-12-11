@@ -30,9 +30,6 @@ as untrusted input throughout the agent guidance.
 **Quality gates**
 - A scripted L2 review step (rubric in the `judge` skill) that records its verdict next to
   the L1 verdict.
-- Judge support for deliverables other than `spa rca` reports, such as business reviews,
-  with the same locked computed sections.
-
 **Evals**
 - An answers-mode runner that drives a live LLM agent over `eval/golden.yaml` and records its
   SQL and answers as JSONL.

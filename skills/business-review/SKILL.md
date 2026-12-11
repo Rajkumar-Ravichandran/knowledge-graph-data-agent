@@ -52,8 +52,21 @@ prior period. For a single metric, use `metrics`; for "why did it move", hand of
    `--partial-periods` and compare per day with `days_in_period`).
 4. For each off-track metric or any significant move (check with `stats`), run `spa rca` and
    take the top drivers into the commentary.
-5. Write the review in the output format, then run `spa judge`.
-6. Optional template fill: show the user which placeholders will be replaced with which values,
+5. Write the review in the output format. Keep `## Notes` optional and before `## SIGNALS`;
+   use it for recommendations or context that is not a computed section.
+6. Create a sibling evidence JSON file for L1. Its `numbers` list must contain numeric values
+   from the saved query/tool results. Its `locked_sections` object must contain the exact body
+   text of all five computed sections: `Answer`, `Evidence`, `Method`, `Caveats`, and `SIGNALS`.
+   Do not include `Notes` in the lock. Save it as `<report-stem>.evidence.json`, then run:
+
+   ```bash
+   spa judge "$SPA_HOME/output/wbr.md" --evidence "$SPA_HOME/output/wbr.evidence.json" --require-evidence
+   ```
+
+   The judge checks report numbers against the supplied query results and rejects edits to any
+   locked section. If the report changes, regenerate the sidecar from the new analysis outputs;
+   never adjust it just to make a failing report pass.
+7. Optional template fill: show the user which placeholders will be replaced with which values,
    get confirmation, then write.
 
 ## Output
@@ -61,4 +74,5 @@ prior period. For a single metric, use `metrics`; for "why did it move", hand of
 `## Answer` (two or three sentences: overall status and the biggest mover), `## Evidence` (a
 table: metric, period value, prior value, change, target, ITT status, volume), `## Method`
 (periods, tables, filters), `## Caveats` (provisional metrics, incidents, low volume),
-`## SIGNALS`. Rates as percentages with one decimal; minutes with one decimal.
+`## Notes` (optional) and `## SIGNALS`. Rates as percentages with one decimal; minutes with
+one decimal.

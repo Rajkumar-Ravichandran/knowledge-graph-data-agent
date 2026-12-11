@@ -793,7 +793,7 @@
       "source": "knowledge_graph/methodology/analytical/itt-method.md"
     },
     "knowledge_graph/methodology/analytical/output-format-spec.md": {
-      "sha256": "64fdfc035ac1c431fff8c81cb888df4303935648dfbecd0a440cfc00691bda81",
+      "sha256": "bc87de977bb2c913cf57d7f77cfaca9ce4e8803a096ed848aa9b0ad64d68b9c6",
       "source": "knowledge_graph/methodology/analytical/output-format-spec.md"
     },
     "knowledge_graph/methodology/analytical/rate-mix-method.md": {
@@ -873,7 +873,7 @@
       "source": "src/spa/analytics/stats.py"
     },
     "lib/spa/cli.py": {
-      "sha256": "7db381e8b578dbbcb172341a157cbd259a3255afb05082d07a3e30adfd2d8be1",
+      "sha256": "38c52b6c65800aa1f592bb4e72e874c106a1375711c3d7e5b9118a7372da0bd6",
       "source": "src/spa/cli.py"
     },
     "lib/spa/crawler/__init__.py": {
@@ -949,7 +949,7 @@
       "source": "src/spa/integrations/google.py"
     },
     "lib/spa/judge.py": {
-      "sha256": "fbd89556e45c88a33ccf5fc24e5553fc85b4fd68f4ec9ae10a12256be8bc5dc5",
+      "sha256": "fbc147e97cde66aefcec81cbc0ddfb9a25b053920987f62085dcdd778f7427da",
       "source": "src/spa/judge.py"
     },
     "lib/spa/kg/__init__.py": {
@@ -1129,7 +1129,7 @@
       "source": "skills/agent-hub/SKILL.md"
     },
     "skills/business-review/SKILL.md": {
-      "sha256": "1147e29b05651e1a20c4ba120aea229f6c4ad73af12c2f770a276f67510a2bfa",
+      "sha256": "c372087cd939399315b0c60edf810e1c4917251e3d6554a441552f92108031a6",
       "source": "skills/business-review/SKILL.md"
     },
     "skills/causal/SKILL.md": {
@@ -1157,7 +1157,7 @@
       "source": "skills/insights/SKILL.md"
     },
     "skills/judge/SKILL.md": {
-      "sha256": "a0ee648bffded33b7718c5a8ae28f72f7059941830180986a3f0477aec1a8195",
+      "sha256": "acd9003835a683d0535dfd29bf0399c7e1b4764bd7b8540287c49f06fa0b3a48",
       "source": "skills/judge/SKILL.md"
     },
     "skills/kg-resolver/SKILL.md": {

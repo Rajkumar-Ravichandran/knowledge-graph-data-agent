@@ -111,6 +111,34 @@ def test_judge_structure_and_signal_checks(graph):
     assert not judge_report(swapped, graph).passed
 
 
+def test_judge_locks_business_review_sections_and_checks_notes(graph):
+    sections = {
+        "Answer": "Overall, FCR is below target.",
+        "Evidence": "FCR actual: 0.75; prior: 0.80.",
+        "Method": "Compared the completed week with its prior week.",
+        "Caveats": "No material data incidents were found.",
+        "SIGNALS": "SIGNAL | metric=fcr_rate | segment=all | direction=down | value=0.750",
+    }
+    report = "\n\n".join(f"## {name}\n\n{body}" for name, body in sections.items())
+    report = report.replace("## SIGNALS", "## Notes\n\nThe actual was 0.75.\n\n## SIGNALS")
+    verdict = judge_report(report, graph, [0.75, 0.8], locked_sections=sections)
+    assert verdict.passed and verdict.unverified_notes
+
+    changed = report.replace("actual: 0.75", "actual: 0.70")
+    verdict = judge_report(changed, graph, [0.75, 0.8], locked_sections=sections)
+    assert not verdict.passed
+    assert any(
+        name == "Evidence unchanged from the analysis" and not ok for name, ok, _ in verdict.checks
+    )
+
+    ungrounded_note = report.replace("actual was 0.75", "actual was 0.99")
+    verdict = judge_report(ungrounded_note, graph, [0.75, 0.8], locked_sections=sections)
+    assert not verdict.passed
+    assert any(
+        name == "Notes numbers grounded in evidence" and not ok for name, ok, _ in verdict.checks
+    )
+
+
 def test_evidence_file_round_trip(tmp_path, fcr_rca):
     path = tmp_path / "e.json"
     path.write_text(json.dumps({"numbers": fcr_rca.evidence_numbers()}))
