@@ -84,8 +84,11 @@ def detect_trending(
         baseline_periods: Prior periods forming the baseline.
         z_threshold: z at or above which a value is marked trending.
         min_count: Minimum current count to be marked trending.
-        current_period: Period to evaluate (default: the latest *complete* period in the
-            data; a period is complete when the data reach its last day).
+        current_period: Date within the period to evaluate (default: the latest *complete*
+            period in the data; a period is complete when the data reach its last day). For
+            timezone-aware date columns, aware values are converted to that timezone and naive
+            values are interpreted in it. For naive date columns, an aware value's local date
+            is used.
 
     Returns:
         Frame with ``value``, ``current``, ``baseline_mean``, ``lift`` (current / baseline),
@@ -94,11 +97,21 @@ def detect_trending(
     table = topic_counts(df, by, grain, date_column)
     if table.empty:
         return pd.DataFrame(columns=["value", "current", "baseline_mean", "lift", "z", "trending"])
-    cur = (
-        pd.Timestamp(current_period)
-        if current_period is not None
-        else _last_complete_period(df, date_column, grain)
-    )
+    if current_period is None:
+        cur = _last_complete_period(df, date_column, grain)
+    else:
+        current_timestamp = pd.Timestamp(current_period)
+        date_timezone = pd.to_datetime(df[date_column]).dt.tz
+        if date_timezone is None:
+            if current_timestamp.tzinfo is not None:
+                current_timestamp = current_timestamp.tz_localize(None)
+        elif current_timestamp.tzinfo is None:
+            current_timestamp = current_timestamp.tz_localize(
+                date_timezone, ambiguous=True, nonexistent="shift_forward"
+            )
+        else:
+            current_timestamp = current_timestamp.tz_convert(date_timezone)
+        cur = _period(pd.DataFrame({date_column: [current_timestamp]}), date_column, grain).iloc[0]
     if cur not in table.index:
         raise ValueError(f"period {cur.date()} not in data")
     pos = table.index.get_loc(cur)
