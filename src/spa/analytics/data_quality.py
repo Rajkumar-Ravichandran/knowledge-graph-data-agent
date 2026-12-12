@@ -121,7 +121,9 @@ def _source(table: str, graph: Any | None) -> tuple[str, str, str]:
         return name, "", ""
     alias = str(node.get("alias") or "")
     filters = [str(f["sql"]) for f in node.get("mandatory_filters") or []]
-    where = " WHERE " + " AND ".join(filters) if filters else ""
+    # Each KG predicate is an independent mandatory condition. Group it before joining so
+    # embedded ORs cannot change precedence and weaken a later predicate.
+    where = " WHERE " + " AND ".join(f"({predicate})" for predicate in filters) if filters else ""
     frm = f"{node.get('full_name', name)} {alias}".strip()
     return frm, where, f"{alias}." if alias else ""
 
