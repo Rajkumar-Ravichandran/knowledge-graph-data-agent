@@ -490,6 +490,8 @@ def proportion_change(
     if direction not in ("higher_better", "lower_better", "neutral"):
         raise ValueError(f"unknown direction {direction!r}")
     _validate_open_unit_interval(alpha, "alpha")
+    _validate_binomial_counts(k_prior, n_prior)
+    _validate_binomial_counts(k_current, n_current)
     p0 = k_prior / n_prior if n_prior else float("nan")
     p1 = k_current / n_current if n_current else float("nan")
     diff = p1 - p0
@@ -555,6 +557,8 @@ def wow_change(
         raise ValueError(f"unknown direction {direction!r}")
     _validate_open_unit_interval(alpha, "alpha")
     agg = weekly.groupby(week_col)[[numerator, denominator]].sum().sort_index()
+    for successes, trials in agg[[numerator, denominator]].itertuples(index=False, name=None):
+        _validate_binomial_counts(successes, trials)
     if len(agg) < 2:
         return ChangeResult(
             metric,
@@ -567,10 +571,10 @@ def wow_change(
         )
     prior, cur = agg.iloc[-2], agg.iloc[-1]
     return proportion_change(
-        int(prior[numerator]),
-        int(prior[denominator]),
-        int(cur[numerator]),
-        int(cur[denominator]),
+        prior[numerator],
+        prior[denominator],
+        cur[numerator],
+        cur[denominator],
         direction,
         metric,
         alpha,
