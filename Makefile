@@ -1,7 +1,7 @@
 PYTHON ?= python3
 PY ?= .venv/bin/python
 
-.PHONY: setup data lint test kg scan eval check
+.PHONY: setup data lint test kg scan eval codex-skills check
 
 setup:
 	$(PYTHON) -m venv .venv
@@ -31,7 +31,10 @@ eval: data
 plugin-parity:
 	$(PY) scripts/check_plugin_parity.py --strict
 
+codex-skills:
+	$(PY) scripts/build_codex_skills.py --check
+
 publish-check:
 	$(PY) scripts/verify_publish_ready.py
 
-check: lint test kg scan eval plugin-parity
+check: lint test kg scan eval plugin-parity codex-skills
