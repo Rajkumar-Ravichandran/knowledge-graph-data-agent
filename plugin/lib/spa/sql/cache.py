@@ -28,6 +28,58 @@ from spa.paths import cache_dir
 
 FORMAT = "pandas-table-v1"
 _LITERAL_OR_SPACE = re.compile(r"('(?:[^']|'')*'|\"(?:[^\"]|\"\")*\")|\s+")
+# Results that depend on execution time, randomness or the active SQL identity cannot safely be
+# reused from a result cache, even when the backend data snapshot has not changed.
+_VOLATILE_FUNCTIONS = {
+    "clock_timestamp",
+    "current_catalog",
+    "current_date",
+    "current_database",
+    "current_role",
+    "current_schema",
+    "current_time",
+    "current_timestamp",
+    "current_user",
+    "gen_random_uuid",
+    "localtime",
+    "localtimestamp",
+    "now",
+    "rand",
+    "random",
+    "session_user",
+    "statement_timestamp",
+    "timeofday",
+    "transaction_timestamp",
+    "uuid",
+}
+
+
+def _cacheable(sql: str) -> bool:
+    """Whether reusing a previous result can preserve the query's meaning."""
+    try:
+        import sqlglot
+        from sqlglot import exp
+
+        trees = [tree for tree in sqlglot.parse(sql) if tree is not None]
+    except Exception:
+        # The executor rejects invalid SQL before cache access. Preserve the cache's existing
+        # deterministic fallback behavior for direct callers that use opaque test keys.
+        return True
+    if len(trees) != 1:
+        return False
+    for node in trees[0].walk():
+        if not isinstance(node, exp.Func):
+            continue
+        if isinstance(node, exp.Anonymous):
+            name = str(node.name).lower()
+        else:
+            try:
+                name = node.sql_name().lower()
+            except Exception:
+                name = node.key.lower()
+        if name in _VOLATILE_FUNCTIONS:
+            return False
+    return True
 
 
 def _normalize(sql: str) -> str:
@@ -90,6 +142,8 @@ class QueryCache:
         return df
 
     def get(self, sql: str, backend: str) -> pd.DataFrame | None:
+        if not _cacheable(sql):
+            return None
         path = self._path(sql, backend)
         fd = None
         try:
@@ -124,7 +178,7 @@ class QueryCache:
 
     def put(self, sql: str, backend: str, df: pd.DataFrame) -> None:
         """Store `df` unless it would not round-trip exactly (see the module docstring)."""
-        if not df.columns.is_unique:
+        if not _cacheable(sql) or not df.columns.is_unique:
             return
         try:
             table = df.to_json(orient="table", index=False, date_format="iso", double_precision=15)

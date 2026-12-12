@@ -28,6 +28,26 @@ def test_key_depends_on_backend():
     assert _key("SELECT 1", "duckdb") != _key("SELECT 1", "postgres")
 
 
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT CURRENT_DATE",
+        "SELECT now()",
+        "SELECT random()",
+        "SELECT current_user",
+        "SELECT uuid()",
+    ],
+)
+def test_volatile_queries_are_not_cached(tmp_path, sql):
+    cache = QueryCache(root=tmp_path)
+    frame = pd.DataFrame({"value": [1]})
+
+    cache.put(sql, "duckdb", frame)
+
+    assert cache.get(sql, "duckdb") is None
+    assert not list(tmp_path.glob("*.json"))
+
+
 def test_round_trip_and_clear(tmp_path):
     cache = QueryCache(root=tmp_path)
     df = pd.DataFrame({"n": [1, 2]})

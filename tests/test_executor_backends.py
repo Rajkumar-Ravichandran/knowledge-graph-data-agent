@@ -23,6 +23,33 @@ def test_run_sql_returns_frame_and_uses_cache(graph, tmp_path):
     assert int(first.df["n"][0]) == int(second.df["n"][0]) > 70000
 
 
+def test_run_sql_does_not_cache_clock_dependent_results(graph, tmp_path):
+    class ClockBackend:
+        name, dialect = "clock", "duckdb"
+
+        def __init__(self):
+            self.calls = 0
+
+        def cache_token(self):
+            return "same-snapshot"
+
+        def query(self, sql):
+            self.calls += 1
+            return pd.DataFrame({"today": [f"run-{self.calls}"]})
+
+    backend = ClockBackend()
+    sql = "SELECT CURRENT_DATE AS today FROM contacts c WHERE c.is_test = FALSE LIMIT 1"
+    cache = QueryCache(tmp_path / "q")
+
+    first = run_sql(sql, graph, backend=backend, cache=cache)
+    second = run_sql(sql, graph, backend=backend, cache=cache)
+
+    assert not first.cached and not second.cached
+    assert first.df["today"].tolist() == ["run-1"]
+    assert second.df["today"].tolist() == ["run-2"]
+    assert backend.calls == 2
+
+
 def test_backend_without_cache_identity_cannot_reuse_another_source_result(graph, tmp_path):
     class TenantBackend:
         name, dialect = "warehouse", "duckdb"
