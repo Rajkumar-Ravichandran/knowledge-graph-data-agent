@@ -11,6 +11,7 @@ drop or flag events too recent to judge, which otherwise bias repeat rates downw
 
 from __future__ import annotations
 
+import warnings
 from datetime import date, timedelta
 
 import numpy as np
@@ -171,7 +172,9 @@ def forward_looking_outcome(
             A follow-up must be strictly later than the event even when ``min_gap`` is zero.
         data_max_time: When given, events whose window is not fully observed get ``NA``
             instead of a misleading ``0``. If only one timestamp is timezone-aware, naive
-            timestamps are interpreted in that timestamp's timezone.
+            timestamps are interpreted in that timestamp's timezone. Event values with mixed
+            UTC offsets (for example across a daylight-saving transition) are normalised to UTC;
+            mixing aware and naive event values is rejected.
 
     Returns:
         A nullable ``Int8`` Series aligned to ``events.index`` with 1, 0 or ``<NA>``.
@@ -183,7 +186,25 @@ def forward_looking_outcome(
     if gap < pd.Timedelta(0) or gap >= win:
         raise ValueError("min_gap must be non-negative and shorter than window")
 
-    t = pd.to_datetime(events[time_column])
+    timestamps = events[time_column]
+    # Pandas represents mixed UTC offsets (common across DST boundaries) as object dtype in
+    # older releases and rejects them by default in newer ones. Preserve the actual instants by
+    # normalising that case to UTC; keep uniform-zone and naive inputs on their existing path.
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", FutureWarning)
+            t = pd.to_datetime(timestamps)
+    except (TypeError, ValueError):
+        t = None
+    if t is None or not pd.api.types.is_datetime64_any_dtype(t.dtype):
+        non_missing = timestamps.dropna()
+        aware = non_missing.map(lambda value: pd.Timestamp(value).tzinfo is not None)
+        if aware.any() and not aware.all():
+            raise ValueError("event timestamps cannot mix timezone-aware and naive values")
+        if aware.any():
+            t = pd.to_datetime(timestamps, utc=True)
+        else:
+            t = pd.to_datetime(timestamps)
     data_max = _timestamp(data_max_time, "data_max_time") if data_max_time is not None else None
     event_tz = t.dt.tz
     if data_max is not None:

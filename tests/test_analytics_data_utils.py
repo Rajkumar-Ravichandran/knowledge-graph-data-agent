@@ -155,6 +155,30 @@ def test_forward_looking_outcome_localizes_naive_cutoff_to_event_timezone():
     assert out.tolist() == [1, pd.NA]
 
 
+def test_forward_looking_outcome_handles_mixed_offsets_across_dst():
+    ev = pd.DataFrame(
+        {
+            "cust": ["a", "a"],
+            "t": ["2026-03-08T01:55:00-08:00", "2026-03-08T03:05:00-07:00"],
+        }
+    )
+
+    out = du.forward_looking_outcome(
+        ev, "cust", "t", window="30min", data_max_time="2026-03-08T04:00:00-07:00"
+    )
+
+    assert out.tolist() == [1, 0]
+
+
+def test_forward_looking_outcome_rejects_mixed_aware_and_naive_events():
+    ev = pd.DataFrame(
+        {"cust": ["a", "a"], "t": ["2026-03-08T01:55:00-08:00", "2026-03-08 03:05:00"]}
+    )
+
+    with pytest.raises(ValueError, match="cannot mix timezone-aware and naive"):
+        du.forward_looking_outcome(ev, "cust", "t")
+
+
 def test_repeat_rate_excludes_unobservable_events():
     ev = pd.DataFrame(
         {
