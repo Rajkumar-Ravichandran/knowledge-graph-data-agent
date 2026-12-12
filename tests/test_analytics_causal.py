@@ -81,6 +81,37 @@ def test_did_twfe_recovers_effect():
     assert r.significant and r.details["n_units"] == 200
 
 
+@pytest.mark.parametrize("method", ["did", "psm"])
+@pytest.mark.parametrize(
+    ("invalid_treatment", "message"),
+    [
+        ("nonbinary", "only 0 and 1"),
+        ("one_class", r"both control \(0\) and treated \(1\)"),
+    ],
+)
+def test_binary_estimators_reject_invalid_treatment_samples(method, invalid_treatment, message):
+    if method == "did":
+        data = panel(n_units=20, n_periods=6, start=3)
+        if invalid_treatment == "nonbinary":
+            data.loc[0, "d"] = 2.0
+        else:
+            data["d"] = 0.0
+    else:
+        rng = np.random.default_rng(11)
+        treatment = np.tile([0.0, 1.0], 60)
+        if invalid_treatment == "nonbinary":
+            treatment[0] = 2.0
+        else:
+            treatment[:] = 0.0
+        x = rng.normal(size=len(treatment))
+        data = pd.DataFrame({"d": treatment, "y": 1.5 * treatment + x, "x": x})
+    with pytest.raises(ValueError, match=message):
+        if method == "did":
+            ca.did_twfe(data, brief=brief("did"))
+        else:
+            ca.psm_att(data, brief=brief("psm", covariates=["x"]), caliper=None)
+
+
 def test_did_null_effect_not_significant():
     r = ca.did_twfe(panel(effect=0.0, seed=4), brief=brief("did"))
     assert abs(r.estimate) < 0.2

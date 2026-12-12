@@ -184,6 +184,14 @@ def _pick(name: str, given: str | None, from_brief: str | None) -> str:
     return value
 
 
+def _validate_binary_treatment(values: np.ndarray) -> None:
+    """Reject treatment columns that cannot represent the documented 0/1 contrast."""
+    if not np.isfinite(values).all() or not np.isin(values, (0.0, 1.0)).all():
+        raise ValueError("treatment must be a finite binary indicator containing only 0 and 1")
+    if not np.any(values == 0) or not np.any(values == 1):
+        raise ValueError("treatment must include both control (0) and treated (1) observations")
+
+
 # ---------------------------------------------------------------------------
 # Results
 # ---------------------------------------------------------------------------
@@ -318,7 +326,8 @@ def did_twfe(
 ) -> EstimateResult:
     """Two-way fixed-effects DiD: ``y_it = a_i + l_t + b * D_it + X_it g + e_it``.
 
-    ``treatment`` is the 0/1 indicator ``D_it`` (treated unit in a post period). Standard
+    ``treatment`` is the 0/1 indicator ``D_it`` (treated unit in a post period); both values
+    must appear in the analysis sample. Standard
     errors are clustered by unit. With staggered adoption and heterogeneous effects TWFE can
     be biased; use :func:`staggered_did` there.
     """
@@ -331,6 +340,8 @@ def did_twfe(
     require_confirmed(brief, "did", df, [y_col, d_col, u_col, t_col, *covs])
 
     data = df[[y_col, d_col, u_col, t_col, *covs]].dropna()
+    treatment_values = data[d_col].to_numpy(float)
+    _validate_binary_treatment(treatment_values)
     M = data[[y_col, d_col, *covs]].to_numpy(float)
     Z = _demean_twoway(M, data[u_col].to_numpy(), data[t_col].to_numpy())
     y, X = Z[:, 0], Z[:, 1:]
@@ -710,13 +721,12 @@ def psm_att(
     data = df[[y_col, d_col, *covs]].dropna()
     X = data[covs].to_numpy(float)
     d = data[d_col].to_numpy(float)
+    _validate_binary_treatment(d)
     y = data[y_col].to_numpy(float)
     coef = _logit_fit(X, d)
     score = coef[0] + X @ coef[1:]
     t_idx = np.flatnonzero(d == 1)
     c_idx = np.flatnonzero(d == 0)
-    if len(t_idx) == 0 or len(c_idx) == 0:
-        raise ValueError("need both treated and control units")
     width = caliper * score.std() if caliper is not None else np.inf
 
     c_scores = score[c_idx]
