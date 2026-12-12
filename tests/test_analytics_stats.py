@@ -259,7 +259,7 @@ def test_rate_change_helpers_reject_fractional_counts_before_insufficient_data()
     weekly = pd.DataFrame(
         {"week": ["2025-01-05", "2025-01-12"], "k": [1.5, 2.0], "n": [10.0, 10.0]}
     )
-    with pytest.raises(ValueError, match="counts must be non-negative integers"):
+    with pytest.raises(ValueError, match="weekly counts must be finite non-negative integers"):
         st.wow_change(weekly, "k", "n")
 
 
@@ -285,6 +285,36 @@ def test_wow_change_uses_last_two_weeks():
     assert r.prior == pytest.approx(0.71) and r.current == pytest.approx(0.60)
     assert r.verdict == "worsened"
     assert st.wow_change(weekly.head(1), "k", "n").verdict == "insufficient_data"
+
+
+def test_wow_change_accepts_integral_float_counts():
+    weekly = pd.DataFrame(
+        {
+            "week": ["2025-01-05", "2025-01-12"],
+            "k": [10.0, 20.0],
+            "n": [100.0, 100.0],
+        }
+    )
+
+    result = st.wow_change(weekly, "k", "n", min_n=1)
+
+    assert result.prior == pytest.approx(0.1)
+    assert result.current == pytest.approx(0.2)
+    assert result.test is not None
+
+
+@pytest.mark.parametrize("bad_count", [float("nan"), float("inf"), 1.5, -1.0])
+def test_wow_change_rejects_missing_or_non_integer_row_counts(bad_count):
+    weekly = pd.DataFrame(
+        {
+            "week": ["2025-01-05", "2025-01-05", "2025-01-12"],
+            "k": [1.0, bad_count, 2.0],
+            "n": [10.0, 10.0, 10.0],
+        }
+    )
+
+    with pytest.raises(ValueError, match="weekly counts must be finite non-negative integers"):
+        st.wow_change(weekly, "k", "n")
 
 
 def test_adjust_pvalues_known_values():
