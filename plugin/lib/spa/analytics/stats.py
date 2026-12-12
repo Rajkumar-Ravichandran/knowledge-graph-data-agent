@@ -326,6 +326,13 @@ def _validate_bootstrap_options(n_boot: int, confidence: float, method: str) -> 
         raise ValueError("method must be 'percentile' or 'basic'")
 
 
+def _finite_statistic(statistic: Callable[[np.ndarray], float], sample: np.ndarray) -> float:
+    value = float(statistic(sample))
+    if not math.isfinite(value):
+        raise ValueError("statistic results must be finite")
+    return value
+
+
 def bootstrap_ci(
     data: Sequence[float] | np.ndarray,
     statistic: Callable[[np.ndarray], float] = np.mean,
@@ -343,10 +350,12 @@ def bootstrap_ci(
     arr = np.asarray(data, float)
     if len(arr) == 0:
         raise ValueError("bootstrap needs at least one observation")
+    if not np.isfinite(arr).all():
+        raise ValueError("bootstrap observations must be finite")
     rng = np.random.default_rng(seed)
-    est = float(statistic(arr))
+    est = _finite_statistic(statistic, arr)
     idx = rng.integers(0, len(arr), size=(n_boot, len(arr)))
-    reps = np.array([statistic(arr[i]) for i in idx], float)
+    reps = np.array([_finite_statistic(statistic, arr[i]) for i in idx], float)
     return BootstrapResult(
         est,
         _interval(reps, est, confidence, method),
@@ -371,13 +380,19 @@ def bootstrap_diff_ci(
     x, y = np.asarray(a, float), np.asarray(b, float)
     if len(x) == 0 or len(y) == 0:
         raise ValueError("both groups need observations")
+    if not np.isfinite(x).all() or not np.isfinite(y).all():
+        raise ValueError("bootstrap observations must be finite")
     rng = np.random.default_rng(seed)
-    est = float(statistic(y) - statistic(x))
+    est = _finite_statistic(statistic, y) - _finite_statistic(statistic, x)
+    if not math.isfinite(est):
+        raise ValueError("statistic results must be finite")
     reps = np.empty(n_boot)
     for i in range(n_boot):
-        reps[i] = statistic(y[rng.integers(0, len(y), len(y))]) - statistic(
-            x[rng.integers(0, len(x), len(x))]
-        )
+        reps[i] = _finite_statistic(
+            statistic, y[rng.integers(0, len(y), len(y))]
+        ) - _finite_statistic(statistic, x[rng.integers(0, len(x), len(x))])
+        if not math.isfinite(reps[i]):
+            raise ValueError("statistic results must be finite")
     return BootstrapResult(
         est,
         _interval(reps, est, confidence, method),
