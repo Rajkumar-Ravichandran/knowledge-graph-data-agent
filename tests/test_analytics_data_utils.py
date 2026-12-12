@@ -144,9 +144,7 @@ def test_forward_looking_outcome_localizes_naive_cutoff_to_event_timezone():
     ev = pd.DataFrame(
         {
             "cust": ["a", "a"],
-            "t": pd.to_datetime(
-                ["2025-06-01 10:00:00-07:00", "2025-06-02 09:00:00-07:00"]
-            ),
+            "t": pd.to_datetime(["2025-06-01 10:00:00-07:00", "2025-06-02 09:00:00-07:00"]),
         }
     )
 
