@@ -55,6 +55,32 @@ def test_clip_and_week_column():
     assert (wk["week_start"].dt.day_of_week == 6).all()
 
 
+def test_clip_to_complete_weeks_accepts_timezone_aware_dates_across_dst():
+    df = pd.DataFrame(
+        {
+            "d": pd.date_range(
+                "2026-03-01", "2026-03-20", freq="D", tz="America/Los_Angeles"
+            )
+        }
+    )
+
+    clipped = du.clip_to_complete_weeks(df, "d", "2026-03-20")
+
+    assert clipped["d"].min() == pd.Timestamp("2026-03-01T00:00:00-08:00")
+    assert clipped["d"].max() == pd.Timestamp("2026-03-14T00:00:00-07:00")
+
+
+def test_clip_to_complete_weeks_interprets_aware_as_of_in_column_timezone():
+    df = pd.DataFrame(
+        {"d": pd.date_range("2026-03-01", "2026-03-15", freq="D", tz="America/Los_Angeles")}
+    )
+
+    clipped = du.clip_to_complete_weeks(df, "d", "2026-03-15T00:30:00+00:00")
+
+    assert clipped["d"].min() == pd.Timestamp("2026-03-01T00:00:00-08:00")
+    assert clipped["d"].max() == pd.Timestamp("2026-03-07T00:00:00-08:00")
+
+
 def test_python_weeks_match_sql_date_trunc_week():
     """data_utils, voc.trending and the SQL builder share one week definition."""
     import duckdb

@@ -99,15 +99,23 @@ def add_week_column(df: pd.DataFrame, date_column: str, name: str = "week_start"
 
 def clip_to_complete_weeks(df: pd.DataFrame, date_column: str, as_of: DateLike) -> pd.DataFrame:
     """Drop rows that fall in the in-progress week (or later) relative to ``as_of``,
-    and rows before the first complete week present in the data."""
+    and rows before the first complete week present in the data. For timezone-aware date
+    columns, an aware ``as_of`` instant is converted to the column's timezone before its date
+    determines the reporting week; a naive ``as_of`` is interpreted as a local calendar date."""
     d = pd.to_datetime(df[date_column]).dt.normalize()
     if d.empty:
         return df.copy()
-    _, last_end = last_completed_week(as_of)
+    reference = _timestamp(as_of, "as_of")
+    if d.dt.tz is not None and reference.tzinfo is not None:
+        reference = reference.tz_convert(d.dt.tz)
+    _, last_end = last_completed_week(reference.date())
     first = week_start(d.min())
     if first < d.min().date():
         first += timedelta(days=7)
-    mask = (d >= pd.Timestamp(first)) & (d <= pd.Timestamp(last_end))
+    # Compare calendar dates so timezone-aware input can use the same
+    # date-based complete-week boundaries without mixing aware and naive values.
+    calendar_days = d.dt.date
+    mask = (calendar_days >= first) & (calendar_days <= last_end)
     return df[mask].copy()
 
 

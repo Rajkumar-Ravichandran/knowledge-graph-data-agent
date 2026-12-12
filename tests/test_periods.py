@@ -1,8 +1,9 @@
 from datetime import date
 
+import pandas as pd
 import pytest
 
-from spa.periods import complete_period_window, period_end, period_start
+from spa.periods import complete_period_window, period_end, period_start, week_start_series
 
 
 def test_complete_week_window_uses_sunday_through_saturday() -> None:
@@ -26,3 +27,29 @@ def test_partial_period_returns_none() -> None:
 def test_period_end_handles_year_boundary(day: str, grain: str, expected: date) -> None:
     assert period_end(day, grain) == expected
     assert period_start(day, grain) <= expected
+
+
+@pytest.mark.parametrize(
+    ("dates", "expected"),
+    [
+        (["2026-03-09T12:00:00-07:00"], "2026-03-08T00:00:00-08:00"),
+        (["2026-11-02T12:00:00-08:00"], "2026-11-01T00:00:00-07:00"),
+    ],
+)
+def test_week_start_series_preserves_local_midnight_across_dst(dates, expected) -> None:
+    series = pd.Series(pd.to_datetime(dates, utc=True).tz_convert("America/Los_Angeles"))
+
+    actual = week_start_series(series)
+
+    assert actual.iloc[0] == pd.Timestamp(expected)
+    assert actual.dt.tz == series.dt.tz
+
+
+def test_week_start_series_shifts_nonexistent_midnight_to_first_valid_time() -> None:
+    series = pd.Series(
+        pd.date_range("2018-11-05 12:00", periods=1, tz="America/Sao_Paulo")
+    )
+
+    actual = week_start_series(series).iloc[0]
+
+    assert actual == pd.Timestamp("2018-11-04 01:00", tz="America/Sao_Paulo")
