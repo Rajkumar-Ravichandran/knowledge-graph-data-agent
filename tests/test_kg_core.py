@@ -318,6 +318,56 @@ def test_review_rejects_symlinked_targets_for_diff_and_approval(mini_kg, tmp_pat
     assert not (mini_kg / "core/metrics/escape.md").exists()
 
 
+def test_list_drafts_refuses_symlinked_draft(mini_kg, tmp_path):
+    outside = tmp_path / "outside.md"
+    outside.write_text("private draft contents", encoding="utf-8")
+    staged = mini_kg / "_staged" / "metrics"
+    staged.mkdir(parents=True)
+    (staged / "linked.md").symlink_to(outside)
+
+    with pytest.raises(ValueError, match="staged draft.*symlink"):
+        review.list_drafts(mini_kg)
+    assert outside.read_text(encoding="utf-8") == "private draft contents"
+
+
+def test_stage_refuses_symlinked_staged_subfolder(mini_kg, tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    staged = mini_kg / "_staged"
+    staged.mkdir()
+    (staged / "metrics").symlink_to(outside, target_is_directory=True)
+
+    with pytest.raises(ValueError, match="staged draft path.*symlink"):
+        review.stage(
+            {"id": "escape", "title": "Escape", "type": "metric", "related": []},
+            "body",
+            "core/metrics/escape.md",
+            "new",
+            "test",
+            mini_kg,
+        )
+    assert list(outside.iterdir()) == []
+
+
+def test_reject_refuses_symlinked_rejected_folder(mini_kg, tmp_path):
+    review.stage(
+        {"id": "proposal", "title": "Proposal", "type": "metric", "related": []},
+        "body",
+        "core/metrics/proposal.md",
+        "new",
+        "test",
+        mini_kg,
+    )
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (mini_kg / "_staged" / "_rejected").symlink_to(outside, target_is_directory=True)
+
+    with pytest.raises(ValueError, match="rejected draft path.*symlink"):
+        review.reject("proposal", "declined", mini_kg)
+    assert list(outside.iterdir()) == []
+    assert review.list_drafts(mini_kg)[0].id == "proposal"
+
+
 def test_deprecating_a_finding_marks_it_superseded(mini_kg):
     write_node(
         mini_kg,

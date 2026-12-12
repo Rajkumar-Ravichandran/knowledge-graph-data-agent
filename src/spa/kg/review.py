@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import datetime as dt
 import difflib
+import os
 import re
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -107,15 +108,41 @@ def staged_dir(root: Path | None = None) -> Path:
     return Path(root or KG_ROOT) / "_staged"
 
 
+def _safe_staged_path(root: Path, relative: Path | str) -> Path | None:
+    """Resolve a staged path only when it stays inside the KG without symlinks."""
+    graph_root = Path(root).resolve()
+    rel = PurePosixPath(relative.as_posix() if isinstance(relative, Path) else str(relative))
+    if rel.is_absolute() or ".." in rel.parts or "\\" in str(relative):
+        return None
+    candidate = graph_root / "_staged" / Path(*rel.parts)
+    try:
+        resolved = candidate.resolve(strict=False)
+        resolved.relative_to(graph_root)
+    except (OSError, RuntimeError, ValueError):
+        return None
+    return candidate if resolved == candidate else None
+
+
 def list_drafts(root: Path | None = None) -> list[Draft]:
-    base = staged_dir(root)
+    root = Path(root or KG_ROOT)
+    base = _safe_staged_path(root, ".")
+    if base is None:
+        raise ValueError("staged directory must not resolve through a symlink")
     if not base.exists():
         return []
     drafts = []
     for p in sorted(base.rglob("*.md")):
+        relative = p.relative_to(base)
+        if _safe_staged_path(root, relative) is None:
+            raise ValueError("staged draft must not resolve through a symlink")
         if "_rejected" in p.parts or p.name.startswith("_"):
             continue
-        meta, body = parse_markdown(p.read_text(encoding="utf-8"))
+        try:
+            fd = os.open(p, os.O_RDONLY | os.O_NOFOLLOW)
+        except OSError as e:
+            raise ValueError("staged draft must not resolve through a symlink") from e
+        with os.fdopen(fd, "r", encoding="utf-8") as draft_file:
+            meta, body = parse_markdown(draft_file.read())
         drafts.append(Draft(p, meta, body))
     return drafts
 
@@ -235,12 +262,21 @@ def approve(node_id: str, root: Path | None = None) -> Path:
 def reject(node_id: str, note: str, root: Path | None = None) -> Path:
     root = Path(root or KG_ROOT)
     d = find_draft(node_id, root)
-    dest = staged_dir(root) / "_rejected" / d.path.name
+    relative = Path("_rejected") / d.path.name
+    dest = _safe_staged_path(root, relative)
+    if dest is None:
+        raise ValueError("rejected draft path must not resolve through a symlink")
     dest.parent.mkdir(parents=True, exist_ok=True)
+    dest = _safe_staged_path(root, relative)
+    if dest is None:
+        raise ValueError("rejected draft path must not resolve through a symlink")
     n = 1
     while dest.exists():  # keep every rejection, never overwrite an earlier one
         n += 1
-        dest = dest.with_name(f"{d.path.stem}.{n}.md")
+        relative = Path("_rejected") / f"{d.path.stem}.{n}.md"
+        dest = _safe_staged_path(root, relative)
+        if dest is None:
+            raise ValueError("rejected draft path must not resolve through a symlink")
     meta = {**d.meta, "rejected": {"date": dt.date.today().isoformat(), "note": note}}
     dest.write_text(render(meta, d.body), encoding="utf-8")
     d.path.unlink()
@@ -317,8 +353,14 @@ def stage(
         },
     }
     folder = Path(target_node).parent.name or "misc"
-    path = staged_dir(root) / folder / f"{node_id}.md"
+    relative = Path(folder) / f"{node_id}.md"
+    path = _safe_staged_path(root, relative)
+    if path is None:
+        raise ValueError("staged draft path must not resolve through a symlink")
     path.parent.mkdir(parents=True, exist_ok=True)
+    path = _safe_staged_path(root, relative)
+    if path is None:
+        raise ValueError("staged draft path must not resolve through a symlink")
     try:
         with path.open("x", encoding="utf-8") as draft_file:
             draft_file.write(render(full, body.strip() + "\n"))

@@ -977,7 +977,7 @@
       "source": "src/spa/kg/resolve.py"
     },
     "lib/spa/kg/review.py": {
-      "sha256": "dcf8202ee2b7d9dbe1e5dd22329caf266baa724ad1db4a652ee1e7eac350a649",
+      "sha256": "facd22818113d03922633b1a91a7755bed2eda2473b494d7241d3fe9ca4b3186",
       "source": "src/spa/kg/review.py"
     },
     "lib/spa/kg/taxonomy.py": {
