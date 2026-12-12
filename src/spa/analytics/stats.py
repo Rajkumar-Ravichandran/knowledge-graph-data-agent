@@ -238,6 +238,18 @@ def _validate_welch_summary_inputs(
         raise ValueError("standard deviations must be non-negative")
 
 
+def _insufficient_welch_result() -> TestResult:
+    return TestResult(
+        "welch_t",
+        float("nan"),
+        float("nan"),
+        1.0,
+        (float("nan"), float("nan")),
+        False,
+        "need at least 2 per group",
+    )
+
+
 def welch_from_summary(
     mean0: float,
     sd0: float,
@@ -251,15 +263,7 @@ def welch_from_summary(
     _validate_open_unit_interval(alpha, "alpha")
     _validate_welch_summary_inputs(mean0, sd0, n0, mean1, sd1, n1)
     if n0 < 2 or n1 < 2:
-        return TestResult(
-            "welch_t",
-            float("nan"),
-            float("nan"),
-            1.0,
-            (float("nan"), float("nan")),
-            False,
-            "need at least 2 per group",
-        )
+        return _insufficient_welch_result()
     v0, v1 = sd0**2 / n0, sd1**2 / n1
     se = math.sqrt(v0 + v1)
     diff = mean1 - mean0
@@ -291,6 +295,8 @@ def welch_t(a: Sequence[float], b: Sequence[float], alpha: float = 0.05) -> Test
     if np.isinf(x).any() or np.isinf(y).any():
         raise ValueError("observations must not contain infinity")
     x, y = x[~np.isnan(x)], y[~np.isnan(y)]
+    if len(x) == 0 or len(y) == 0:
+        return _insufficient_welch_result()
     sd0 = float(x.std(ddof=1)) if len(x) > 1 else 0.0
     sd1 = float(y.std(ddof=1)) if len(y) > 1 else 0.0
     return welch_from_summary(
