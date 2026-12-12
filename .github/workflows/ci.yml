@@ -18,7 +18,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12"]
+        # Keep the supported minimum covered and exercise current stable Python lines.
+        python-version: ["3.11", "3.14", "3.15"]
     steps:
       - uses: actions/checkout@v7
 
