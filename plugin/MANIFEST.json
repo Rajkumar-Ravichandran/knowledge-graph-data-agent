@@ -849,7 +849,7 @@
       "source": "src/spa/analytics/business_review.py"
     },
     "lib/spa/analytics/causal.py": {
-      "sha256": "b2b46a8ec5345daec5645ee650c6b0baba2f28b938de3b37d5f81622fbd3b7fc",
+      "sha256": "5340ada95076ee2a6247f1ca4e60a5593216fe9ca83aab7d9c597caa704fac02",
       "source": "src/spa/analytics/causal.py"
     },
     "lib/spa/analytics/data_quality.py": {

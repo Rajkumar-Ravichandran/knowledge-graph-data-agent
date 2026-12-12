@@ -157,6 +157,184 @@ def staggered_panel(seed=0, n_units=800, n_periods=12):
     return pd.DataFrame(rows, columns=["unit", "t", "cohort", "y"])
 
 
+def calendar_month_panel():
+    """Deterministic staggered panel spanning December 2024 to January 2025."""
+    periods = [202411, 202412, 202501, 202502, 202503]
+    cohorts = [202501, 202502, np.nan]
+    rows = []
+    for cohort_index, cohort in enumerate(cohorts):
+        for unit_in_cohort in range(4):
+            unit = cohort_index * 4 + unit_in_cohort
+            unit_effect = unit * 0.25
+            for period_index, period in enumerate(periods):
+                treated = np.isfinite(cohort) and period >= cohort
+                y = unit_effect + 2.0 * period_index + (5.0 if treated else 0.0)
+                rows.append((unit, period, cohort, y))
+    return pd.DataFrame(rows, columns=["unit", "t", "cohort", "y"])
+
+
+@pytest.mark.parametrize("control", ["never_treated", "not_yet_treated"])
+def test_staggered_did_uses_calendar_months_and_preserves_labels(control):
+    df = calendar_month_panel()
+    original_periods = set(df["t"])
+    r = ca.staggered_did(
+        df,
+        brief=brief("staggered_did"),
+        cohort="cohort",
+        period_format="yyyymm",
+        control_group=control,
+        n_boot=0,
+    )
+
+    post = r.group_time[r.group_time["post"]]
+    assert not post.empty
+    assert post["att"].to_numpy() == pytest.approx(np.full(len(post), 5.0))
+    assert r.overall.estimate == pytest.approx(5.0)
+    assert set(r.group_time["time"]).issubset(original_periods)
+    assert set(r.group_time["cohort"]).issubset({202501.0, 202502.0})
+    assert {202501.0, 202502.0}.issubset(set(r.group_time["time"]))
+
+    dynamic = r.dynamic.set_index("event_time")
+    assert dynamic.loc[0, "att"] == pytest.approx(5.0)
+    assert dynamic.loc[1, "att"] == pytest.approx(5.0)
+
+
+def test_staggered_did_skips_calendar_post_cells_without_required_previous_month():
+    df = calendar_month_panel()
+    df = df[df["t"] != 202412].copy()
+    r = ca.staggered_did(
+        df,
+        brief=brief("staggered_did"),
+        cohort="cohort",
+        period_format="yyyymm",
+        control_group="never_treated",
+        n_boot=0,
+    )
+
+    # November is observed, but January's required December base is absent. It must not
+    # be replaced with the more distant November period.
+    jan_post = r.group_time[(r.group_time["cohort"] == 202501) & (r.group_time["post"])]
+    assert jan_post.empty
+    feb_post = r.group_time[(r.group_time["cohort"] == 202502) & (r.group_time["post"])]
+    assert not feb_post.empty
+    assert feb_post["att"].to_numpy() == pytest.approx(np.full(len(feb_post), 5.0))
+
+
+@pytest.mark.parametrize(("invalid_column", "invalid_label"), [("t", 202413), ("cohort", 202513)])
+def test_staggered_did_rejects_malformed_calendar_month(invalid_column, invalid_label):
+    df = calendar_month_panel()
+    if invalid_column == "t":
+        df.loc[df["t"] == 202412, "t"] = invalid_label
+    else:
+        df.loc[df["cohort"] == 202501, "cohort"] = invalid_label
+
+    with pytest.raises(ValueError, match="YYYYMM"):
+        ca.staggered_did(
+            df,
+            brief=brief("staggered_did"),
+            cohort="cohort",
+            period_format="yyyymm",
+            control_group="never_treated",
+            n_boot=0,
+        )
+
+
+@pytest.mark.parametrize("mixed_column", ["t", "cohort"])
+def test_staggered_did_rejects_mixed_calendar_and_numeric_period_labels(mixed_column):
+    df = calendar_month_panel()
+    if mixed_column == "t":
+        df.loc[df["t"] == 202412, "t"] = 2024
+    else:
+        treated_unit = df["unit"] == 0
+        df.loc[treated_unit, "cohort"] = 2024
+
+    with pytest.raises(ValueError, match="YYYYMM"):
+        ca.staggered_did(
+            df,
+            brief=brief("staggered_did"),
+            cohort="cohort",
+            period_format="yyyymm",
+            control_group="never_treated",
+            n_boot=0,
+        )
+
+
+def test_numeric_period_coordinates_preserve_infinite_labels():
+    assert ca._period_coordinates(np.array([np.inf]), np.array([np.nan]), "numeric") == {
+        np.inf: np.inf
+    }
+
+
+@pytest.mark.parametrize("estimator", ["event_study", "staggered_did"])
+def test_calendar_estimators_reject_nonfinite_time_labels(estimator):
+    df = calendar_month_panel()
+    df["t"] = df["t"].astype(float)
+    df.loc[df["t"] == 202411, "t"] = np.inf
+
+    with pytest.raises(ValueError, match="time labels must be finite"):
+        if estimator == "event_study":
+            ca.event_study(
+                df,
+                brief=brief("event_study"),
+                cohort="cohort",
+                period_format="yyyymm",
+            )
+        else:
+            ca.staggered_did(
+                df,
+                brief=brief("staggered_did"),
+                cohort="cohort",
+                period_format="yyyymm",
+                control_group="never_treated",
+                n_boot=0,
+            )
+
+
+def test_calendar_estimators_treat_infinite_cohort_as_never_treated():
+    df = calendar_month_panel()
+    df["cohort"] = df["cohort"].fillna(np.inf)
+
+    event = ca.event_study(
+        df,
+        brief=brief("event_study"),
+        cohort="cohort",
+        period_format="yyyymm",
+    )
+    did = ca.staggered_did(
+        df,
+        brief=brief("staggered_did"),
+        cohort="cohort",
+        period_format="yyyymm",
+        control_group="never_treated",
+        n_boot=0,
+    )
+
+    assert not event.coefficients.empty
+    assert did.overall.estimate == pytest.approx(5.0)
+
+
+def test_event_study_uses_calendar_month_relative_time_without_mutating_labels():
+    df = calendar_month_panel()
+    original_periods = set(df["t"])
+    original_cohorts = set(df["cohort"].dropna())
+    es = ca.event_study(
+        df,
+        brief=brief("event_study"),
+        cohort="cohort",
+        period_format="yyyymm",
+        leads=2,
+        lags=2,
+    )
+
+    coefficients = es.coefficients.set_index("rel_time")
+    assert coefficients.loc[0, "estimate"] == pytest.approx(5.0, abs=1e-10)
+    assert coefficients.loc[1, "estimate"] == pytest.approx(5.0, abs=1e-10)
+    assert set(df["t"]) == original_periods
+    assert set(df["cohort"].dropna()) == original_cohorts
+    assert original_periods == {202411, 202412, 202501, 202502, 202503}
+    assert original_cohorts == {202501, 202502}
+
+
 @pytest.mark.parametrize("control", ["never_treated", "not_yet_treated"])
 def test_staggered_did_recovers_group_time_effects(control):
     df = staggered_panel()

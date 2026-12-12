@@ -383,6 +383,35 @@ class EventStudyResult:
         return not (self.pretrend_p < 0.05)
 
 
+def _period_coordinates(
+    times: np.ndarray, cohorts: np.ndarray, period_format: str
+) -> dict[float, float]:
+    """Map period labels internally while retaining the original values in results."""
+    if period_format == "numeric":
+        labels = [float(value) for value in (*times, *cohorts) if not np.isnan(value)]
+        return {value: value for value in labels}
+    if period_format != "yyyymm":
+        raise ValueError("period_format must be 'numeric' or 'yyyymm'")
+    if not np.isfinite(times).all():
+        raise ValueError("time labels must be finite when period_format='yyyymm'")
+
+    labels = [float(value) for value in (*times, *cohorts) if np.isfinite(value)]
+
+    def month_ordinal(value: float) -> float:
+        if not value.is_integer() or not 100000 <= value <= 999999:
+            raise ValueError(
+                "time and finite cohort labels must consistently use valid YYYYMM months"
+            )
+        year, month = divmod(int(value), 100)
+        if not 1 <= month <= 12:
+            raise ValueError(
+                "time and finite cohort labels must consistently use valid YYYYMM months"
+            )
+        return float(year * 12 + month - 1)
+
+    return {value: month_ordinal(value) for value in labels}
+
+
 def event_study(
     df: pd.DataFrame,
     *,
@@ -391,6 +420,7 @@ def event_study(
     outcome: str | None = None,
     unit: str | None = None,
     time: str | None = None,
+    period_format: Literal["numeric", "yyyymm"] = "numeric",
     leads: int = 4,
     lags: int = 4,
     reference: int = -1,
@@ -406,6 +436,8 @@ def event_study(
         outcome: Outcome column (defaults to the brief's).
         unit: Unit column (defaults to the brief's).
         time: Numeric period column (defaults to the brief's).
+        period_format: ``"numeric"`` preserves numeric spacing; use ``"yyyymm"`` to treat
+            valid six-digit year-month labels as calendar months for leads/lags.
         leads: Pre-periods estimated separately; earlier ones are binned into ``-leads``.
         lags: Post-periods estimated separately; later ones are binned into ``lags``.
         reference: Relative period normalised to zero.
@@ -418,9 +450,20 @@ def event_study(
     require_confirmed(brief, "event_study", df, [y_col, u_col, t_col, cohort])
 
     data = df[[y_col, u_col, t_col, cohort]].dropna(subset=[y_col, u_col, t_col]).copy()
-    rel = (data[t_col].astype(float) - data[cohort].astype(float)).clip(-leads, lags)
+    time_labels = data[t_col].to_numpy(float)
+    cohort_labels = data[cohort].to_numpy(float)
+    coordinates = _period_coordinates(time_labels, cohort_labels, period_format)
+    relative_time = np.array(
+        [
+            coordinates[time_label] - coordinates[cohort_label]
+            if np.isfinite(cohort_label)
+            else np.nan
+            for time_label, cohort_label in zip(time_labels, cohort_labels, strict=True)
+        ]
+    )
+    rel = pd.Series(relative_time, index=data.index).clip(-leads, lags)
     ks = [k for k in range(-leads, lags + 1) if k != reference]
-    D = np.column_stack([((rel == k) & data[cohort].notna()).to_numpy(float) for k in ks])
+    D = np.column_stack([((rel == k) & np.isfinite(cohort_labels)).to_numpy(float) for k in ks])
     keep = D.std(axis=0) > 0
     ks = [k for k, ok in zip(ks, keep, strict=True) if ok]
     D = D[:, keep]
@@ -480,23 +523,42 @@ class StaggeredDiDResult:
 
 
 def _cs_core(
-    Y: np.ndarray, coh: np.ndarray, times: np.ndarray, control: str, anticipation: int
+    Y: np.ndarray,
+    coh: np.ndarray,
+    times: np.ndarray,
+    control: str,
+    anticipation: int,
+    coordinates: dict[float, float] | None = None,
 ) -> dict[tuple[float, float], tuple[float, int]]:
     out: dict[tuple[float, float], tuple[float, int]] = {}
     pos = {t: i for i, t in enumerate(times)}
+    coordinates = coordinates or {float(value): float(value) for value in times}
+    label_by_coordinate = {coordinates[float(t)]: t for t in times}
+    cohort_coordinates = np.array(
+        [coordinates[float(g)] if np.isfinite(g) else float("inf") for g in coh]
+    )
     for g in np.unique(coh[np.isfinite(coh)]):
         treated = coh == g
         n_g = int(treated.sum())
         if n_g == 0:
             continue
+        cohort_coordinate = coordinates[float(g)]
         for t in times:
-            base = g - 1 - anticipation if t >= g - anticipation else t - 1
-            if base not in pos or t not in pos or base == t:
+            time_coordinate = coordinates[float(t)]
+            base_coordinate = (
+                cohort_coordinate - 1 - anticipation
+                if time_coordinate >= cohort_coordinate - anticipation
+                else time_coordinate - 1
+            )
+            base = label_by_coordinate.get(base_coordinate)
+            if base is None or t not in pos or base == t:
                 continue
             if control == "never_treated":
                 ctrl = ~np.isfinite(coh)
             else:
-                ctrl = (~np.isfinite(coh)) | (coh - anticipation > max(t, base))
+                ctrl = (~np.isfinite(coh)) | (
+                    cohort_coordinates - anticipation > max(time_coordinate, base_coordinate)
+                )
             ctrl &= ~treated
             if ctrl.sum() == 0:
                 continue
@@ -507,12 +569,18 @@ def _cs_core(
 
 def _cs_aggregate(
     gt: dict[tuple[float, float], tuple[float, int]],
+    coordinates: dict[float, float] | None = None,
 ) -> tuple[float, dict[float, float]]:
-    post = [(att, n) for (g, t), (att, n) in gt.items() if t >= g]
+    coordinate = coordinates or {}
+
+    def coord(value: float) -> float:
+        return coordinate.get(float(value), float(value))
+
+    post = [(att, n) for (g, t), (att, n) in gt.items() if coord(t) >= coord(g)]
     overall = (sum(a * n for a, n in post) / sum(n for _, n in post)) if post else float("nan")
     by_e: dict[float, list[tuple[float, int]]] = {}
     for (g, t), (att, n) in gt.items():
-        by_e.setdefault(t - g, []).append((att, n))
+        by_e.setdefault(coord(t) - coord(g), []).append((att, n))
     dyn = {e: sum(a * n for a, n in v) / sum(n for _, n in v) for e, v in by_e.items()}
     return overall, dyn
 
@@ -525,6 +593,7 @@ def staggered_did(
     outcome: str | None = None,
     unit: str | None = None,
     time: str | None = None,
+    period_format: Literal["numeric", "yyyymm"] = "numeric",
     control_group: Literal["never_treated", "not_yet_treated"] = "never_treated",
     anticipation: int = 0,
     n_boot: int = 199,
@@ -537,7 +606,8 @@ def staggered_did(
     change in the outcome from a base period to ``t`` for cohort ``g`` against the same change
     for the control group. Post-treatment cells use the last pre-treatment period ``g - 1`` as
     base; pre-treatment cells use ``t - 1`` (short differences), which gives placebo estimates
-    that should hover around zero under parallel trends.
+    that should hover around zero under parallel trends. Set ``period_format="yyyymm"`` for
+    valid six-digit calendar-month labels; the original labels remain in the results.
 
     Only units observed in every period are used (balanced panel). Standard errors come from a
     unit-level nonparametric bootstrap.
@@ -549,6 +619,8 @@ def staggered_did(
         outcome: Outcome column (defaults to the brief's).
         unit: Unit column (defaults to the brief's).
         time: Numeric period column (defaults to the brief's).
+        period_format: ``"numeric"`` preserves numeric spacing; ``"yyyymm"`` uses calendar
+            months for baseline selection and event-time aggregation.
         control_group: ``never_treated`` or ``not_yet_treated``.
         anticipation: Periods before ``g`` in which units may already react.
         n_boot: Bootstrap replicates (0 disables standard errors).
@@ -574,8 +646,9 @@ def staggered_did(
     if control_group == "never_treated" and np.isfinite(coh).all():
         raise ValueError("no never-treated units; use control_group='not_yet_treated'")
 
-    gt = _cs_core(Y, coh, times, control_group, anticipation)
-    overall, dyn = _cs_aggregate(gt)
+    coordinates = _period_coordinates(times, coh, period_format)
+    gt = _cs_core(Y, coh, times, control_group, anticipation, coordinates)
+    overall, dyn = _cs_aggregate(gt, coordinates)
 
     rng = np.random.default_rng(seed)
     boot_gt: dict[tuple[float, float], list[float]] = {k: [] for k in gt}
@@ -583,8 +656,8 @@ def staggered_did(
     boot_dyn: dict[float, list[float]] = {e: [] for e in dyn}
     for _ in range(n_boot):
         idx = rng.integers(0, len(Y), len(Y))
-        b = _cs_core(Y[idx], coh[idx], times, control_group, anticipation)
-        o, d = _cs_aggregate(b)
+        b = _cs_core(Y[idx], coh[idx], times, control_group, anticipation, coordinates)
+        o, d = _cs_aggregate(b, coordinates)
         for k, (a, _n) in b.items():
             if k in boot_gt:
                 boot_gt[k].append(a)
@@ -606,7 +679,7 @@ def staggered_did(
                 "att": a,
                 "se": _sd(boot_gt[(g, t)]),
                 "n_cohort": n,
-                "post": t >= g,
+                "post": coordinates[float(t)] >= coordinates[float(g)],
             }
             for (g, t), (a, n) in sorted(gt.items())
         ]
