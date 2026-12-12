@@ -744,8 +744,13 @@ def forecast_to_period_end(
         raise ValueError("forecast index must contain valid dates")
     if not np.isfinite(s.to_numpy()).all():
         raise ValueError("forecast values must be finite")
-    end = pd.Timestamp(period_end)
-    start = pd.Timestamp(period_start) if period_start is not None else end.replace(day=1)
+    try:
+        end = pd.Timestamp(period_end)
+        start = pd.Timestamp(period_start) if period_start is not None else end.replace(day=1)
+    except (TypeError, ValueError, OverflowError) as error:
+        raise ValueError("forecast period dates must be valid") from error
+    if pd.isna(start) or pd.isna(end):
+        raise ValueError("forecast period dates must be valid")
     if start > end:
         raise ValueError("period_start must be on or before period_end")
     last = s.index.max()
