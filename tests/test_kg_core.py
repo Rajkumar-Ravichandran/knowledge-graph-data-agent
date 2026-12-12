@@ -225,6 +225,46 @@ def test_review_rejects_invalid_and_conflicting_drafts(mini_kg):
     assert "duplicate" in rejected.read_text() and review.list_drafts(mini_kg) == []
 
 
+def test_staging_never_overwrites_an_existing_draft(mini_kg):
+    meta = {
+        "id": "proposal",
+        "title": "First proposal",
+        "type": "metric",
+        "last_verified": TODAY,
+        "related": [],
+    }
+    first = review.stage(meta, "First body", "core/metrics/proposal.md", "new", "first", mini_kg)
+    original = first.read_bytes()
+
+    with pytest.raises(FileExistsError, match="already staged"):
+        review.stage(
+            {**meta, "title": "Replacement proposal"},
+            "Replacement body",
+            "core/metrics/proposal.md",
+            "new",
+            "replacement",
+            mini_kg,
+        )
+    assert first.read_bytes() == original
+
+    with pytest.raises(FileExistsError, match="already staged"):
+        review.stage(
+            meta,
+            "Different target body",
+            "domains/billing/metrics/proposal.md",
+            "new",
+            "other target",
+            mini_kg,
+        )
+    assert first.read_bytes() == original
+
+    review.reject("proposal", "declined", mini_kg)
+    retry = review.stage(
+        meta, "Revised body", "core/metrics/proposal.md", "new", "revised", mini_kg
+    )
+    assert retry.read_text().find("Revised body") >= 0
+
+
 def test_review_refuses_paths_outside_the_graph(mini_kg):
     for target in ("../evil.md", "/tmp/evil.md", "core/../../evil.md"):
         with pytest.raises(ValueError, match="inside the knowledge graph"):

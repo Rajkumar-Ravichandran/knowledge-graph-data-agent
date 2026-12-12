@@ -24,7 +24,9 @@ node type, see [ONBOARDING.md](ONBOARDING.md#5-authoring-each-node-type); for th
 7. Open a pull request. CI runs the same validation.
 
 Agents follow the same rules but stage drafts instead (`spa kg review`), so a person always
-approves what enters the graph.
+approves what enters the graph. A pending draft ID can only be staged once; edit that draft
+in place or reject it before proposing the same ID again. Staging refuses duplicate IDs
+across KG directories rather than replacing an existing proposal.
 
 ## What good looks like
 
