@@ -75,6 +75,29 @@ def test_bootstrap_ci_covers_mean_and_ratio():
 
 
 @pytest.mark.parametrize(
+    ("options", "field"),
+    [
+        ({"n_boot": 0}, "n_boot"),
+        ({"n_boot": 1}, "n_boot"),
+        ({"n_boot": 2.5}, "n_boot"),
+        ({"n_boot": True}, "n_boot"),
+        ({"confidence": 0}, "confidence"),
+        ({"confidence": 1}, "confidence"),
+        ({"confidence": float("nan")}, "confidence"),
+        ({"confidence": float("inf")}, "confidence"),
+        ({"method": "bca"}, "method"),
+    ],
+)
+def test_bootstrap_helpers_reject_invalid_options(options, field):
+    for run in (
+        lambda: st.bootstrap_ci([1.0, 2.0], **options),
+        lambda: st.bootstrap_diff_ci([1.0, 2.0], [2.0, 3.0], **options),
+    ):
+        with pytest.raises(ValueError, match=field):
+            run()
+
+
+@pytest.mark.parametrize(
     ("direction", "expected"),
     [("higher_better", "worsened"), ("lower_better", "improved"), ("neutral", "decreased")],
 )

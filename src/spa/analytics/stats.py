@@ -304,6 +304,19 @@ def _interval(reps: np.ndarray, est: float, confidence: float, method: str) -> t
     raise ValueError("method must be 'percentile' or 'basic'")
 
 
+def _validate_bootstrap_options(n_boot: int, confidence: float, method: str) -> None:
+    if isinstance(n_boot, bool) or not isinstance(n_boot, (int, np.integer)) or n_boot < 2:
+        raise ValueError("n_boot must be an integer of at least 2")
+    if (
+        not isinstance(confidence, (int, float, np.integer, np.floating))
+        or not math.isfinite(confidence)
+        or not 0 < confidence < 1
+    ):
+        raise ValueError("confidence must be finite and strictly between 0 and 1")
+    if method not in ("percentile", "basic"):
+        raise ValueError("method must be 'percentile' or 'basic'")
+
+
 def bootstrap_ci(
     data: Sequence[float] | np.ndarray,
     statistic: Callable[[np.ndarray], float] = np.mean,
@@ -317,6 +330,7 @@ def bootstrap_ci(
     ``data`` may be 1-D (observations) or 2-D (rows resampled together, for example
     ``[numerator, denominator]`` pairs with ``statistic=lambda x: x[:, 0].sum() / x[:, 1].sum()``).
     """
+    _validate_bootstrap_options(n_boot, confidence, method)
     arr = np.asarray(data, float)
     if len(arr) == 0:
         raise ValueError("bootstrap needs at least one observation")
@@ -344,6 +358,7 @@ def bootstrap_diff_ci(
     seed: int | None = 0,
 ) -> BootstrapResult:
     """Bootstrap CI for ``statistic(b) - statistic(a)``, resampling each group independently."""
+    _validate_bootstrap_options(n_boot, confidence, method)
     x, y = np.asarray(a, float), np.asarray(b, float)
     if len(x) == 0 or len(y) == 0:
         raise ValueError("both groups need observations")
