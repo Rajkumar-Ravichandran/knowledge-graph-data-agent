@@ -277,6 +277,11 @@ def stage(
         raise ValueError(f"node id {meta.get('id')!r} is not a valid id")
     if type_for_path(target_node) in {"table", "metric"} and (bad := table_field_errors(meta)):
         raise ValueError("unsafe SQL fields: " + "; ".join(bad))
+    root = Path(root or KG_ROOT)
+    node_id = str(meta["id"])
+    for draft in list_drafts(root):
+        if draft.id == node_id:
+            raise FileExistsError(f"Draft {node_id!r} is already staged at {draft.path}")
     full = {
         **{k: v for k, v in meta.items() if k != STAGING_KEY},
         STAGING_KEY: {
@@ -287,7 +292,11 @@ def stage(
         },
     }
     folder = Path(target_node).parent.name or "misc"
-    path = staged_dir(root) / folder / f"{meta['id']}.md"
+    path = staged_dir(root) / folder / f"{node_id}.md"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(render(full, body.strip() + "\n"), encoding="utf-8")
+    try:
+        with path.open("x", encoding="utf-8") as draft_file:
+            draft_file.write(render(full, body.strip() + "\n"))
+    except FileExistsError as e:
+        raise FileExistsError(f"Draft path {path} already exists") from e
     return path
