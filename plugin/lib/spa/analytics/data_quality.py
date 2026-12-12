@@ -93,6 +93,18 @@ def _ident(name: str) -> str:
     return name
 
 
+def _validate_rate(value: float, name: str) -> float:
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, Real)
+        or not math.isfinite(value)
+        or value < 0
+        or value > 1
+    ):
+        raise ValueError(f"{name} must be a finite number between 0 and 1")
+    return float(value)
+
+
 def _source(table: str, graph: Any | None) -> tuple[str, str, str]:
     """``(FROM clause, WHERE clause or "", column prefix)`` for ``table``: the KG's alias and
     mandatory filters when the table is documented, the bare table otherwise."""
@@ -199,8 +211,11 @@ def null_rates(
 
     ``warn_rate`` defaults to ``max_rate``, so by default anything above ``max_rate`` fails.
     """
+    max_rate = _validate_rate(max_rate, "max_rate")
+    warn_at = max_rate if warn_rate is None else _validate_rate(warn_rate, "warn_rate")
+    if warn_at > max_rate:
+        raise ValueError("warn_rate must be less than or equal to max_rate")
     cols = list(columns) if columns is not None else list(df.columns)
-    warn_at = max_rate if warn_rate is None else warn_rate
     out = []
     n = len(df)
     for c in cols:
@@ -352,6 +367,7 @@ def test_record_leakage(
     (default: every string column) matches one of ``patterns`` (case-insensitive). Fails when
     the leaked share exceeds ``max_rate``.
     """
+    max_rate = _validate_rate(max_rate, "max_rate")
     n = len(df)
     mask = pd.Series(False, index=df.index)
     reasons = []
