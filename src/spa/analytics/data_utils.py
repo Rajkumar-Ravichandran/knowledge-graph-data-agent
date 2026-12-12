@@ -172,15 +172,16 @@ def forward_looking_outcome(
         raise ValueError("min_gap must be non-negative and shorter than window")
 
     t = pd.to_datetime(events[time_column])
+    valid = events[entity_column].notna().to_numpy() & t.notna().to_numpy()
     work = pd.DataFrame(
         {
-            "entity": events[entity_column].to_numpy(),
-            "t": t.to_numpy(),
-            "pos": np.arange(len(events)),
+            "entity": events[entity_column].to_numpy()[valid],
+            "t": t.to_numpy()[valid],
+            "pos": np.flatnonzero(valid),
         }
     )
     work = work.sort_values(["entity", "t"], kind="stable")
-    result = np.zeros(len(work), dtype="int8")
+    result = np.zeros(len(events), dtype="int8")
     for _, grp in work.groupby("entity", sort=False):
         times = grp["t"].to_numpy()
         lo = times + max(gap, pd.Timedelta(1, "ns"))
@@ -189,6 +190,7 @@ def forward_looking_outcome(
         right = np.searchsorted(times, hi, side="right")
         result[grp["pos"].to_numpy()] = (right > left).astype("int8")
     out = pd.Series(result, index=events.index).astype("Int8")
+    out[~valid] = pd.NA
     if data_max_time is not None:
         unobserved = (t + win) > pd.Timestamp(data_max_time)
         out[unobserved.to_numpy()] = pd.NA

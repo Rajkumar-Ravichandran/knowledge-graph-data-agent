@@ -112,6 +112,21 @@ def test_forward_looking_outcome():
         du.forward_looking_outcome(ev, "cust", "t", window="1h", min_gap="2h")
 
 
+def test_forward_looking_outcome_marks_missing_entity_or_time_unknown():
+    ev = pd.DataFrame(
+        {
+            "cust": ["a", "a", None, "b", "c"],
+            "t": pd.to_datetime(["2025-06-01", "2025-06-02", "2025-06-01", None, "2025-06-01"]),
+        }
+    )
+
+    out = du.forward_looking_outcome(ev, "cust", "t", data_max_time="2025-06-10")
+
+    assert out.tolist() == [1, 0, pd.NA, pd.NA, 0]
+    assert out.dtype == "Int8"
+    assert du.repeat_rate(ev, "cust", "t", data_max_time="2025-06-10") == pytest.approx(1 / 3)
+
+
 def test_repeat_rate_excludes_unobservable_events():
     ev = pd.DataFrame(
         {
