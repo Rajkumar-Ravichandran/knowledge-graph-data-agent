@@ -290,6 +290,44 @@ def test_calendar_estimators_reject_nonfinite_time_labels(estimator):
             )
 
 
+@pytest.mark.parametrize("estimator", ["event_study", "staggered_did"])
+@pytest.mark.parametrize("invalid_time", [np.inf, -np.inf])
+def test_numeric_estimators_reject_nonfinite_time_labels(estimator, invalid_time):
+    df = panel(n_units=60, n_periods=8, start=4)
+    df["t"] = df["t"].astype(float)
+    df.loc[df.index[0], "t"] = invalid_time
+
+    with pytest.raises(ValueError, match="time labels must be finite"):
+        if estimator == "event_study":
+            ca.event_study(df, brief=brief("event_study"), cohort="cohort")
+        else:
+            ca.staggered_did(
+                df,
+                brief=brief("staggered_did"),
+                cohort="cohort",
+                control_group="not_yet_treated",
+                n_boot=0,
+            )
+
+
+@pytest.mark.parametrize("estimator", ["event_study", "staggered_did"])
+def test_estimators_reject_negative_infinity_cohort(estimator):
+    df = panel(n_units=60, n_periods=8, start=4)
+    never_treated_unit = df.loc[df["cohort"].isna(), "unit"].iloc[0]
+    df.loc[df["unit"] == never_treated_unit, "cohort"] = -np.inf
+
+    with pytest.raises(ValueError, match="cohort labels must not be negative infinity"):
+        if estimator == "event_study":
+            ca.event_study(df, brief=brief("event_study"), cohort="cohort")
+        else:
+            ca.staggered_did(
+                df,
+                brief=brief("staggered_did"),
+                cohort="cohort",
+                n_boot=0,
+            )
+
+
 def test_calendar_estimators_treat_infinite_cohort_as_never_treated():
     df = calendar_month_panel()
     df["cohort"] = df["cohort"].fillna(np.inf)

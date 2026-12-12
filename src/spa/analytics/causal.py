@@ -207,6 +207,14 @@ def _validate_unit_constant(df: pd.DataFrame, unit: str, column: str, label: str
         raise ValueError(f"each unit must have one consistent {label}")
 
 
+def _validate_period_labels(times: np.ndarray, cohorts: np.ndarray) -> None:
+    """Reject invalid infinities while allowing +inf to mark never-treated units."""
+    if not np.isfinite(times).all():
+        raise ValueError("time labels must be finite")
+    if np.isneginf(cohorts).any():
+        raise ValueError("cohort labels must not be negative infinity; use NaN or positive infinity")
+
+
 # ---------------------------------------------------------------------------
 # Results
 # ---------------------------------------------------------------------------
@@ -470,6 +478,7 @@ def event_study(
     data = df[[y_col, u_col, t_col, cohort]].dropna(subset=[y_col, u_col, t_col]).copy()
     time_labels = data[t_col].to_numpy(float)
     cohort_labels = data[cohort].to_numpy(float)
+    _validate_period_labels(time_labels, cohort_labels)
     coordinates = _period_coordinates(time_labels, cohort_labels, period_format)
     relative_time = np.array(
         [
@@ -656,6 +665,8 @@ def staggered_did(
 
     _validate_panel_keys(df, u_col, t_col)
     _validate_unit_constant(df, u_col, cohort, "treatment cohort")
+
+    _validate_period_labels(df[t_col].to_numpy(float), df[cohort].to_numpy(float))
 
     wide = df.pivot_table(index=u_col, columns=t_col, values=y_col, aggfunc="mean")
     wide = wide.dropna()
