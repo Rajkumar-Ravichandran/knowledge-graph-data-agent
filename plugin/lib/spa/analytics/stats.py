@@ -149,13 +149,20 @@ class TestResult:
     note: str = ""
 
 
+def _validate_binomial_counts(k: int, n: int) -> None:
+    if any(isinstance(value, bool) or not isinstance(value, (int, np.integer)) for value in (k, n)):
+        raise ValueError("counts must be non-negative integers")
+    if n < 0 or k < 0 or k > n:
+        raise ValueError("need 0 <= k <= n")
+
+
 def wilson_interval(k: int, n: int, confidence: float = 0.95) -> tuple[float, float]:
     """Wilson score interval for a binomial proportion ``k / n``.
 
     Well behaved at ``k = 0`` and ``k = n``. Returns ``(nan, nan)`` when ``n == 0``.
     """
-    if n < 0 or k < 0 or k > n:
-        raise ValueError("need 0 <= k <= n")
+    _validate_open_unit_interval(confidence, "confidence")
+    _validate_binomial_counts(k, n)
     if n == 0:
         return (float("nan"), float("nan"))
     z = z_critical(confidence)
@@ -183,9 +190,8 @@ def two_proportion_z(
     zero-width interval.
     """
     _validate_open_unit_interval(alpha, "alpha")
-    for k, n in ((k0, n0), (k1, n1)):
-        if n < 0 or k < 0 or k > n:
-            raise ValueError("need 0 <= k <= n for both groups")
+    _validate_binomial_counts(k0, n0)
+    _validate_binomial_counts(k1, n1)
     if n0 == 0 or n1 == 0:
         return TestResult(
             "two_proportion_z",
