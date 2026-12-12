@@ -713,8 +713,8 @@ def forecast_to_period_end(
     """Project a daily series (for example contact volume) to ``period_end``.
 
     Args:
-        series: Daily values indexed by date; missing days inside the range are treated as
-            zero only if the series is explicitly reindexed by the caller.
+        series: Daily values indexed by date; observations after ``period_end`` are ignored,
+            and missing days inside the range are treated as zero only if explicitly reindexed.
         period_end: Last day of the reporting period (inclusive).
         period_start: First day of the period; defaults to the first of ``period_end``'s month.
         method: ``seasonal_naive`` (repeat the last full season), ``ses`` (simple exponential
@@ -753,6 +753,9 @@ def forecast_to_period_end(
         raise ValueError("forecast period dates must be valid")
     if start > end:
         raise ValueError("period_start must be on or before period_end")
+    s = s[s.index <= end]
+    if s.empty:
+        raise ValueError("forecast has no observations on or before period_end")
     last = s.index.max()
     horizon_idx = pd.date_range(last + pd.Timedelta(days=1), end, freq="D")
     h = len(horizon_idx)
