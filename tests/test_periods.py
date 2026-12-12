@@ -3,7 +3,24 @@ from datetime import date
 import pandas as pd
 import pytest
 
-from spa.periods import complete_period_window, period_end, period_start, week_start_series
+from spa.periods import (
+    complete_period_window,
+    period_end,
+    period_start,
+    week_start,
+    week_start_series,
+)
+
+
+@pytest.mark.parametrize("missing", [pd.NaT, None, pd.NA, float("nan"), "NaT"])
+@pytest.mark.parametrize(
+    "period_function",
+    [lambda value: period_start(value, "month"), week_start],
+    ids=["period_start", "week_start"],
+)
+def test_period_functions_reject_missing_dates(missing, period_function) -> None:
+    with pytest.raises(ValueError, match="date value must not be missing"):
+        period_function(missing)
 
 
 def test_complete_week_window_uses_sunday_through_saturday() -> None:

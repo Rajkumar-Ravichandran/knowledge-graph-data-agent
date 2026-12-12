@@ -22,8 +22,11 @@ PANDAS_WEEK_START_FREQ = "W-" + WEEK_START_NAME[:3].upper()  # date_range of wee
 GRAINS = ("day", "week", "month", "quarter", "year")
 
 
-def _d(value: date | str | pd.Timestamp) -> date:
-    return pd.Timestamp(value).date()
+def _d(value: date | str | pd.Timestamp | None) -> date:
+    timestamp = pd.Timestamp(value)
+    if pd.isna(timestamp):
+        raise ValueError("date value must not be missing")
+    return timestamp.date()
 
 
 def week_start(day: date | str | pd.Timestamp) -> date:

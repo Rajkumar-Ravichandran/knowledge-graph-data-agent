@@ -997,7 +997,7 @@
       "source": "src/spa/paths.py"
     },
     "lib/spa/periods.py": {
-      "sha256": "17238e6548e2adb0c74de741ef97847ba0c96c51885a34297006b01aa45d1326",
+      "sha256": "605a06e3add6e47364f4d3d0ebd8392eb2ca9b28da5fa8508de547903f682cb7",
       "source": "src/spa/periods.py"
     },
     "lib/spa/rca.py": {
