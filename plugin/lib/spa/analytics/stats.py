@@ -573,9 +573,24 @@ def wow_change(
         raise ValueError(f"unknown direction {direction!r}")
     _validate_open_unit_interval(alpha, "alpha")
     _validate_min_n(min_n)
+    try:
+        raw_counts = weekly[[numerator, denominator]].to_numpy(dtype=float)
+    except (TypeError, ValueError) as error:
+        raise ValueError("weekly counts must be finite non-negative integers") from error
+    if (
+        not np.isfinite(raw_counts).all()
+        or np.any(raw_counts < 0)
+        or np.any(raw_counts != np.floor(raw_counts))
+    ):
+        raise ValueError("weekly counts must be finite non-negative integers")
     agg = weekly.groupby(week_col)[[numerator, denominator]].sum().sort_index()
-    for successes, trials in agg[[numerator, denominator]].itertuples(index=False, name=None):
-        _validate_binomial_counts(successes, trials)
+    aggregate_counts = agg[[numerator, denominator]].to_numpy(dtype=float)
+    if (
+        not np.isfinite(aggregate_counts).all()
+        or np.any(aggregate_counts < 0)
+        or np.any(aggregate_counts != np.floor(aggregate_counts))
+    ):
+        raise ValueError("weekly counts must be finite non-negative integers")
     if len(agg) < 2:
         return ChangeResult(
             metric,
@@ -588,10 +603,10 @@ def wow_change(
         )
     prior, cur = agg.iloc[-2], agg.iloc[-1]
     return proportion_change(
-        prior[numerator],
-        prior[denominator],
-        cur[numerator],
-        cur[denominator],
+        int(prior[numerator]),
+        int(prior[denominator]),
+        int(cur[numerator]),
+        int(cur[denominator]),
         direction,
         metric,
         alpha,
