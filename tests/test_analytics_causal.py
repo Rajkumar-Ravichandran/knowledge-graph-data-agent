@@ -139,6 +139,38 @@ def test_event_study_flags_pretrend():
     assert es.pretrend_p < 0.01 and not es.pretrends_ok
 
 
+@pytest.mark.parametrize(
+    ("arguments", "message"),
+    [
+        ({"leads": 0}, "leads must be a positive integer"),
+        ({"leads": 1.5}, "leads must be a positive integer"),
+        ({"lags": -1}, "lags must be a nonnegative integer"),
+        ({"reference": 2.5}, "reference must be an integer"),
+        ({"reference": 5}, "reference must lie within the event-time window"),
+        ({"reference": -5}, "reference must lie within the event-time window"),
+    ],
+)
+def test_event_study_rejects_invalid_window_parameters(arguments, message):
+    with pytest.raises(ValueError, match=message):
+        ca.event_study(
+            panel(n_units=60, n_periods=8, start=4),
+            brief=brief("event_study"),
+            cohort="cohort",
+            **arguments,
+        )
+
+
+def test_event_study_requires_observed_treated_reference_period():
+    df = panel(n_units=60, n_periods=8, start=4)
+    treated_units = df.loc[df["cohort"].notna(), "unit"].unique()
+    df = df.loc[~(df["unit"].isin(treated_units) & df["t"].eq(3))]
+
+    with pytest.raises(
+        ValueError, match="reference period must include at least one treated observation"
+    ):
+        ca.event_study(df, brief=brief("event_study"), cohort="cohort")
+
+
 # --- staggered DiD ------------------------------------------------------------
 
 
