@@ -102,7 +102,9 @@ def cmd_kg(a: argparse.Namespace) -> int:
         return 0
     if a.kg_cmd == "show":
         node = load_graph().require(a.node_id)
-        print(node.path.read_text(encoding="utf-8"), end="")
+        if node.raw_markdown is None:
+            raise SpaError(f"Source text is unavailable for node: {node.id}")
+        print(node.raw_markdown, end="")
         return 0
     if a.kg_cmd == "review":
         from spa.kg import review
