@@ -57,11 +57,7 @@ def test_clip_and_week_column():
 
 def test_clip_to_complete_weeks_accepts_timezone_aware_dates_across_dst():
     df = pd.DataFrame(
-        {
-            "d": pd.date_range(
-                "2026-03-01", "2026-03-20", freq="D", tz="America/Los_Angeles"
-            )
-        }
+        {"d": pd.date_range("2026-03-01", "2026-03-20", freq="D", tz="America/Los_Angeles")}
     )
 
     clipped = du.clip_to_complete_weeks(df, "d", "2026-03-20")

@@ -46,9 +46,7 @@ def test_week_start_series_preserves_local_midnight_across_dst(dates, expected) 
 
 
 def test_week_start_series_shifts_nonexistent_midnight_to_first_valid_time() -> None:
-    series = pd.Series(
-        pd.date_range("2018-11-05 12:00", periods=1, tz="America/Sao_Paulo")
-    )
+    series = pd.Series(pd.date_range("2018-11-05 12:00", periods=1, tz="America/Sao_Paulo"))
 
     actual = week_start_series(series).iloc[0]
 
