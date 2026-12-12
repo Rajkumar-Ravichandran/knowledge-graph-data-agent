@@ -656,14 +656,31 @@ def forecast_to_period_end(
         confidence: Coverage of the forecast intervals.
 
     Raises:
-        ValueError: If the series is too short for the method.
+        ValueError: If the input period or series is invalid, or the series is too short for
+            the selected method.
         MissingDependency: If ``method="ets"`` and statsmodels is not installed.
     """
+    if method not in ("seasonal_naive", "ses", "ets"):
+        raise ValueError("method must be 'seasonal_naive', 'ses' or 'ets'")
+    if (
+        isinstance(season_length, bool)
+        or not isinstance(season_length, (int, np.integer))
+        or season_length <= 0
+    ):
+        raise ValueError("season_length must be a positive integer")
+    if series.empty:
+        raise ValueError("forecast needs at least one observation")
     s = series.copy()
     s.index = pd.to_datetime(s.index)
     s = s.sort_index().astype(float)
+    if s.index.hasnans:
+        raise ValueError("forecast index must contain valid dates")
+    if not np.isfinite(s.to_numpy()).all():
+        raise ValueError("forecast values must be finite")
     end = pd.Timestamp(period_end)
     start = pd.Timestamp(period_start) if period_start is not None else end.replace(day=1)
+    if start > end:
+        raise ValueError("period_start must be on or before period_end")
     last = s.index.max()
     horizon_idx = pd.date_range(last + pd.Timedelta(days=1), end, freq="D")
     h = len(horizon_idx)
@@ -697,9 +714,6 @@ def forecast_to_period_end(
         fc = np.asarray(model.forecast(h), float)
         sigma = float(np.std(np.asarray(model.resid, float), ddof=1))
         sd = sigma * np.sqrt(1 + np.arange(h) * 0.25)
-    else:
-        raise ValueError("method must be 'seasonal_naive', 'ses' or 'ets'")
-
     # Days between the last observation and `start` are forecast (the season must continue
     # through them) but are outside the period, so they count towards nothing.
     keep = np.asarray(horizon_idx >= start, bool)
