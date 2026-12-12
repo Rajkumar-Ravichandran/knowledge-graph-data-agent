@@ -83,6 +83,61 @@ def test_cache_ignores_corrupt_entries(tmp_path):
     assert cache.get("select 1", "duckdb") is None
 
 
+def test_configured_dialect_uses_backend_selection_without_connecting(tmp_path, monkeypatch):
+    config_path = tmp_path / "warehouse.yaml"
+    config_path.write_text("backend: postgres\npostgres:\n  dsn: ${POSTGRES_DSN}\n")
+    monkeypatch.setenv("SPA_WAREHOUSE_CONFIG", str(config_path))
+    monkeypatch.delenv("SPA_BACKEND", raising=False)
+
+    assert backends.configured_dialect() == "postgres"
+
+    monkeypatch.setenv("SPA_BACKEND", "bigquery")
+    assert backends.configured_dialect() == "bigquery"
+
+
+def test_configured_dialect_uses_registered_factory_metadata_without_instantiation(monkeypatch):
+    class CustomBackend:
+        dialect = "postgres"
+
+        def __init__(self, _settings):
+            raise AssertionError("dialect lookup must not instantiate the backend")
+
+    monkeypatch.setitem(backends._REGISTERED, "test-custom", CustomBackend)
+
+    assert (
+        backends.configured_dialect(
+            name="test-custom", config={"backend": "test-custom", "test-custom": {}}
+        )
+        == "postgres"
+    )
+    assert (
+        backends.configured_dialect(
+            name="test-custom",
+            config={"backend": "test-custom", "test-custom": {"dialect": "bigquery"}},
+        )
+        == "bigquery"
+    )
+
+
+def test_registered_backend_requires_a_dialect_for_validation(monkeypatch):
+    monkeypatch.setitem(backends._REGISTERED, "test-custom", object())
+
+    with pytest.raises(BackendNotConfigured, match="must expose a `dialect`"):
+        backends.configured_dialect(name="test-custom", config={"backend": "test-custom"})
+
+
+def test_configured_dialect_rejects_unknown_backends_and_dialects(monkeypatch):
+    with pytest.raises(BackendNotConfigured, match="Unknown backend"):
+        backends.configured_dialect(name="missing", config={"backend": "missing"})
+
+    monkeypatch.setitem(backends._REGISTERED, "test-custom", object())
+    with pytest.raises(BackendNotConfigured, match="unsupported SQL dialect"):
+        backends.configured_dialect(
+            name="test-custom",
+            config={"backend": "test-custom", "test-custom": {"dialect": "not-a-dialect"}},
+        )
+
+
 def test_unsafe_and_contract_failures_never_reach_the_backend(graph):
     class Exploding:
         name, dialect = "boom", "duckdb"

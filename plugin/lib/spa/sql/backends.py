@@ -137,6 +137,44 @@ BACKENDS = ("duckdb", *_STUBS)
 _REGISTERED: dict[str, Any] = {}
 
 
+def configured_dialect(name: str | None = None, config: dict[str, Any] | None = None) -> str:
+    """Return the configured SQL dialect without constructing or connecting a backend.
+
+    Built-in adapters have fixed dialects. Registered factories may expose a class-level
+    ``dialect`` or provide one in their backend settings when it depends on runtime values.
+    """
+    config = config if config is not None else load_config()
+    name = (name or os.environ.get("SPA_BACKEND") or config.get("backend") or "duckdb").lower()
+    section = config.get(name)
+    settings = section if isinstance(section, dict) else {}
+
+    if name in _REGISTERED:
+        dialect = settings.get("dialect") or getattr(_REGISTERED[name], "dialect", None)
+        if not isinstance(dialect, str) or not dialect.strip():
+            raise BackendNotConfigured(
+                f"Registered backend {name!r} must expose a `dialect` or set "
+                f"`{name}.dialect` in the warehouse config."
+            )
+        dialect = dialect.strip()
+    elif name == "duckdb":
+        dialect = "duckdb"
+    elif name in _STUBS:
+        dialect = _STUBS[name][0]
+    else:
+        known = sorted({*BACKENDS, *_REGISTERED})
+        raise BackendNotConfigured(f"Unknown backend {name!r}. Choose from {known}.")
+
+    try:
+        import sqlglot
+
+        sqlglot.Dialect.get_or_raise(dialect)
+    except (TypeError, ValueError) as exc:
+        raise BackendNotConfigured(
+            f"Backend {name!r} has an unsupported SQL dialect {dialect!r}."
+        ) from exc
+    return dialect
+
+
 def register_backend(name: str, factory: Any) -> None:
     """Make `factory(settings: dict) -> Backend` available as `backend: <name>`. Call it from
     your own module (for example `my_pkg/warehouse.py`) and import that module before use."""

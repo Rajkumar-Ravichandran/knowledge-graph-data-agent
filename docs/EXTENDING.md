@@ -35,6 +35,10 @@ it, with your own data. Keep `make check` green after each step.
    register_backend("snowflake", SnowflakeBackend)
    ```
 
+   `spa kg validate` reads this class-level `dialect` without constructing the backend or
+   connecting to the warehouse. If a factory cannot expose a class-level dialect, set
+   `snowflake.dialect` in `config/warehouse.yaml`.
+
    The registration happens on import. Import the module from your agent's entry point,
    and for the command line use a two-line wrapper that imports it and then calls
    `spa.cli.main()` (shown in [SETUP_WAREHOUSE.md](SETUP_WAREHOUSE.md)). The alternative is

@@ -196,9 +196,12 @@ always re-reads the live schema and stores it under `$SPA_HOME/cache/schemas/`;
 - **Function denylist.** The guard rejects functions that read files, URLs or settings, with
   names for DuckDB, Postgres, Spark/Databricks, Snowflake and BigQuery. It is a denylist:
   review `_DENIED_FUNCTIONS` in `src/spa/sql/guard.py` for your warehouse.
-- **SQL in the graph.** `spa kg validate` checks SQL patterns with the DuckDB dialect, and the
-  builder writes portable SQL (`DATE 'YYYY-MM-DD'`, `DATE_TRUNC`, `NULLIF`, `CASE`). If your
-  warehouse needs other syntax, check `spa metric <id> --show-sql` output against it.
+- **SQL in the graph.** `spa kg validate` checks SQL patterns and mandatory-filter predicates
+  with the configured backend's dialect. Built-in adapters provide their dialect without
+  opening a warehouse connection. A registered adapter must expose a class-level `dialect` or
+  set `<backend>.dialect` in `config/warehouse.yaml`. The builder writes portable SQL (`DATE
+  'YYYY-MM-DD'`, `DATE_TRUNC`, `NULLIF`, `CASE`); check `spa metric <id> --show-sql` output
+  against your warehouse too.
 - **Tests and evals.** `tests/conftest.py` pins the DuckDB demo and clears `SPA_*` variables,
   so `make check` passes whatever backend you configure. The golden prompts check values
   from the demo data; add your own (see [EXTENDING.md](EXTENDING.md)).
