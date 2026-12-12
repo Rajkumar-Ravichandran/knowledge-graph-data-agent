@@ -973,7 +973,7 @@
       "source": "src/spa/kg/loader.py"
     },
     "lib/spa/kg/resolve.py": {
-      "sha256": "c50c00084d66fe41b54f19ac1d06d294993baebe7a30d4d37e68a254c20e4b04",
+      "sha256": "4d518e92cffa8727a87333cc49be77d99670d6ea2d47a929b476e76e08c2628c",
       "source": "src/spa/kg/resolve.py"
     },
     "lib/spa/kg/review.py": {
@@ -1165,7 +1165,7 @@
       "source": "skills/judge/SKILL.md"
     },
     "skills/kg-resolver/SKILL.md": {
-      "sha256": "4a351c12abdab88a8197b1c59b1bc83699ef5cd0be5d9f85096ceb1a396537e7",
+      "sha256": "bec03086f7f5c5f5dee26a1557e3aa1f18ef7876ca472e87c1f1e0d3858376ec",
       "source": "skills/kg-resolver/SKILL.md"
     },
     "skills/metrics/SKILL.md": {
