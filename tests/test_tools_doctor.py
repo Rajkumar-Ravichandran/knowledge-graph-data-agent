@@ -101,25 +101,46 @@ def test_git_hooks_check(monkeypatch, tmp_path):
     assert doctor.check_git_hooks(tmp_path).status == "ok"
 
 
-def test_git_hooks_check_resolves_worktree_common_git_dir(monkeypatch, tmp_path):
-    repo = tmp_path / "worktree"
-    repo.mkdir()
-    (repo / ".git").write_text("gitdir: /shared/repo/.git/worktrees/worktree\n")
+def test_git_hooks_check_on_real_linked_worktree_with_configured_hooks_path(tmp_path):
+    repo = tmp_path / "repo"
+    worktree = tmp_path / "linked-worktree"
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+
     scripts = repo / "scripts" / "git_hooks"
     scripts.mkdir(parents=True)
     target = scripts / "pre-commit"
-    target.write_text("#!/bin/sh\n")
-    shared_hook = tmp_path / "shared" / ".git" / "hooks" / "pre-commit"
-    shared_hook.parent.mkdir(parents=True)
-    shared_hook.symlink_to(target)
+    target.write_text("#!/bin/sh\nexit 0\n")
+    target.chmod(0o755)
+    subprocess.run(
+        ["git", "-C", str(repo), "config", "core.hooksPath", "scripts/git_hooks"], check=True
+    )
+    (repo / "README.md").write_text("temporary doctor hook test\n")
+    subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repo),
+            "-c",
+            "user.name=Doctor test",
+            "-c",
+            "user.email=doctor-test@example.invalid",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "-m",
+            "temporary test commit",
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    subprocess.run(
+        ["git", "-C", str(repo), "worktree", "add", "-q", "-b", "doctor-linked", str(worktree)],
+        check=True,
+    )
 
-    def git_path(args, **kwargs):
-        assert args == ["git", "-C", str(repo), "rev-parse", "--git-path", "hooks/pre-commit"]
-        return subprocess.CompletedProcess(args, 0, str(shared_hook), "")
-
-    monkeypatch.setattr(doctor.subprocess, "run", git_path)
-
-    check = doctor.check_git_hooks(repo)
+    check = doctor.check_git_hooks(worktree)
 
     assert check.status == "ok"
     assert check.detail == "pre-commit hook installed"

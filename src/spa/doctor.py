@@ -217,12 +217,19 @@ def check_git_hooks(repo: Path | None = None) -> Check:
     if not (repo / ".git").exists():
         return Check("git hooks", "ok", "not a git checkout; skipped")
     try:
-        hook_path = subprocess.run(
-            ["git", "-C", str(repo), "rev-parse", "--git-path", "hooks/pre-commit"],
-            check=True,
+        configured = subprocess.run(
+            ["git", "-C", str(repo), "config", "--path", "--get", "core.hooksPath"],
             capture_output=True,
             text=True,
-        ).stdout.strip()
+        )
+        hook_path = configured.stdout.strip()
+        if not hook_path:
+            hook_path = subprocess.run(
+                ["git", "-C", str(repo), "rev-parse", "--git-path", "hooks/pre-commit"],
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         return Check("git hooks", "warn", "could not locate pre-commit hook")
     hook = Path(hook_path)

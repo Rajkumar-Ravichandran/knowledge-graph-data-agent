@@ -917,7 +917,7 @@
       "source": "src/spa/data/transcripts.py"
     },
     "lib/spa/doctor.py": {
-      "sha256": "72f8d7582dcb03226022870bdd5b74149c4e2b5aec93d0f60f83ab314e3a29e0",
+      "sha256": "7a28eb95ddb32c44718aaf64c965f52532437860a8e66e6d3e6afe121b9c3897",
       "source": "src/spa/doctor.py"
     },
     "lib/spa/errors.py": {
