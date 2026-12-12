@@ -330,6 +330,72 @@ def test_list_drafts_refuses_symlinked_draft(mini_kg, tmp_path):
     assert outside.read_text(encoding="utf-8") == "private draft contents"
 
 
+def test_list_drafts_refuses_symlinked_staged_root(mini_kg, tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "draft.md").write_text("private draft contents", encoding="utf-8")
+    (mini_kg / "_staged").symlink_to(outside, target_is_directory=True)
+
+    with pytest.raises(ValueError, match="staged directory.*symlink"):
+        review.list_drafts(mini_kg)
+
+
+def test_list_drafts_does_not_follow_symlinked_intermediate_directory(mini_kg, tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "draft.md").write_text("private draft contents", encoding="utf-8")
+    staged = mini_kg / "_staged"
+    staged.mkdir()
+    (staged / "metrics").symlink_to(outside, target_is_directory=True)
+
+    assert review.list_drafts(mini_kg) == []
+    assert (outside / "draft.md").read_text(encoding="utf-8") == "private draft contents"
+
+
+def test_approve_write_stays_on_open_directory_during_replacement(mini_kg, tmp_path, monkeypatch):
+    review.stage(
+        {
+            "id": "race_escape",
+            "title": "Race escape",
+            "type": "metric",
+            "last_verified": TODAY,
+            "related": [],
+            "table": "events",
+            "numerator": "COUNT(*)",
+            "unit": "count",
+            "direction": "neutral",
+            "valid_range": [0, 1000000],
+            "date_column": "e.event_date",
+        },
+        "## Definition\n\nSafe.\n",
+        "core/metrics/race_escape.md",
+        "new",
+        "race test",
+        mini_kg,
+    )
+    parent = mini_kg / "core" / "metrics"
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    original_open_dir_at = review._open_dir_at
+    replaced = False
+
+    def replace_after_open(root, parts, *, create=False):
+        nonlocal replaced
+        fd = original_open_dir_at(root, parts, create=create)
+        if parts == ("core", "metrics") and not replaced:
+            parent.rename(parent.with_name("metrics-opened"))
+            parent.symlink_to(outside, target_is_directory=True)
+            replaced = True
+        return fd
+
+    monkeypatch.setattr(review, "_open_dir_at", replace_after_open)
+    review.approve("race_escape", mini_kg)
+
+    assert replaced
+    assert not (outside / "race_escape.md").exists()
+    assert (parent.with_name("metrics-opened") / "race_escape.md").is_file()
+
+
 def test_stage_refuses_symlinked_staged_subfolder(mini_kg, tmp_path):
     outside = tmp_path / "outside"
     outside.mkdir()

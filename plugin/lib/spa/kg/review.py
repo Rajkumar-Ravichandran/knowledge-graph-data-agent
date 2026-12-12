@@ -18,8 +18,10 @@ from __future__ import annotations
 
 import datetime as dt
 import difflib
+import errno
 import os
 import re
+import stat
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
@@ -108,42 +110,194 @@ def staged_dir(root: Path | None = None) -> Path:
     return Path(root or KG_ROOT) / "_staged"
 
 
-def _safe_staged_path(root: Path, relative: Path | str) -> Path | None:
-    """Resolve a staged path only when it stays inside the KG without symlinks."""
-    graph_root = Path(root).resolve()
-    rel = PurePosixPath(relative.as_posix() if isinstance(relative, Path) else str(relative))
-    if rel.is_absolute() or ".." in rel.parts or "\\" in str(relative):
-        return None
-    candidate = graph_root / "_staged" / Path(*rel.parts)
+def _is_path_redirect_error(error: OSError) -> bool:
+    return error.errno in {
+        errno.ELOOP,
+        errno.ENOTDIR,
+        getattr(errno, "ENOTSUP", errno.EINVAL),
+    }
+
+
+def _open_root_fd(root: Path, *, create: bool = False) -> int:
+    """Open the resolved KG root by walking from `/`, refusing symlinks at each step."""
+    dir_fd_operations = {os.open, os.mkdir, os.unlink, os.stat}
+    if not hasattr(os, "O_NOFOLLOW") or not dir_fd_operations.issubset(os.supports_dir_fd):
+        raise OSError(errno.ENOTSUP, "descriptor-anchored KG operations are unavailable")
+    resolved_root = Path(root).resolve()
+    if create:
+        resolved_root.mkdir(parents=True, exist_ok=True)
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | os.O_NOFOLLOW
+    fd = os.open("/", flags)
     try:
-        resolved = candidate.resolve(strict=False)
-        resolved.relative_to(graph_root)
-    except (OSError, RuntimeError, ValueError):
-        return None
-    return candidate if resolved == candidate else None
+        for part in resolved_root.parts[1:]:
+            child = os.open(part, flags, dir_fd=fd)
+            os.close(fd)
+            fd = child
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def _open_dir_at(root: Path, parts: tuple[str, ...], *, create: bool = False) -> int:
+    """Open a directory beneath the resolved KG root without following path symlinks."""
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    fd = _open_root_fd(root, create=create)
+    try:
+        for part in parts:
+            if part in {"", ".", ".."} or "/" in part or "\\" in part:
+                raise ValueError("invalid relative directory path")
+            try:
+                child = os.open(part, flags, dir_fd=fd)
+            except FileNotFoundError:
+                if not create:
+                    raise
+                try:
+                    os.mkdir(part, dir_fd=fd)
+                except FileExistsError:
+                    pass
+                child = os.open(part, flags, dir_fd=fd)
+            os.close(fd)
+            fd = child
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def _open_relative_file(root: Path, relative: Path, flags: int, *, mode: int = 0o666) -> int:
+    """Open the final component relative to an anchored, no-follow parent directory."""
+    if relative.is_absolute() or not relative.parts or ".." in relative.parts:
+        raise ValueError("invalid relative file path")
+    parent_fd = _open_dir_at(root, relative.parts[:-1])
+    try:
+        return os.open(
+            relative.parts[-1],
+            flags | getattr(os, "O_NOFOLLOW", 0),
+            mode,
+            dir_fd=parent_fd,
+        )
+    finally:
+        os.close(parent_fd)
+
+
+def _read_relative_file(root: Path, relative: Path) -> str:
+    fd = _open_relative_file(root, relative, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        os.close(fd)
+        raise OSError(errno.EINVAL, "KG review files must be regular files")
+    with os.fdopen(fd, "r", encoding="utf-8") as stream:
+        return stream.read()
+
+
+def _write_relative_file(root: Path, relative: Path, text: str, *, exclusive: bool = False) -> None:
+    parent_fd = _open_dir_at(root, relative.parts[:-1], create=True)
+    flags = os.O_WRONLY | os.O_CREAT | (os.O_EXCL if exclusive else os.O_TRUNC)
+    flags |= getattr(os, "O_NONBLOCK", 0)
+    try:
+        fd = os.open(
+            relative.parts[-1],
+            flags | getattr(os, "O_NOFOLLOW", 0),
+            0o666,
+            dir_fd=parent_fd,
+        )
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                raise OSError(errno.EINVAL, "KG review files must be regular files")
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                fd = -1
+                stream.write(text)
+        finally:
+            if fd >= 0:
+                os.close(fd)
+    finally:
+        os.close(parent_fd)
+
+
+def _unlink_relative_file(root: Path, relative: Path) -> None:
+    parent_fd = _open_dir_at(root, relative.parts[:-1])
+    try:
+        os.unlink(relative.parts[-1], dir_fd=parent_fd)
+    finally:
+        os.close(parent_fd)
+
+
+def _staged_relative(path: Path, root: Path) -> Path:
+    return path.relative_to(staged_dir(root))
 
 
 def list_drafts(root: Path | None = None) -> list[Draft]:
     root = Path(root or KG_ROOT)
-    base = _safe_staged_path(root, ".")
-    if base is None:
-        raise ValueError("staged directory must not resolve through a symlink")
-    if not base.exists():
-        return []
+    base = staged_dir(root)
     drafts = []
-    for p in sorted(base.rglob("*.md")):
-        relative = p.relative_to(base)
-        if _safe_staged_path(root, relative) is None:
-            raise ValueError("staged draft must not resolve through a symlink")
-        if "_rejected" in p.parts or p.name.startswith("_"):
-            continue
-        try:
-            fd = os.open(p, os.O_RDONLY | os.O_NOFOLLOW)
-        except OSError as e:
-            raise ValueError("staged draft must not resolve through a symlink") from e
-        with os.fdopen(fd, "r", encoding="utf-8") as draft_file:
-            meta, body = parse_markdown(draft_file.read())
-        drafts.append(Draft(p, meta, body))
+    try:
+        staged_fd = _open_dir_at(root, ("_staged",))
+    except FileNotFoundError:
+        return []
+    except OSError as e:
+        if _is_path_redirect_error(e):
+            raise ValueError("staged directory must not resolve through a symlink") from e
+        raise
+
+    def visit(directory_fd: int, relative_dir: Path) -> None:
+        with os.scandir(directory_fd) as entries:
+            names = sorted(entry.name for entry in entries)
+        for name in names:
+            relative = relative_dir / name
+            try:
+                entry_stat = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+            except FileNotFoundError:
+                continue
+            if stat.S_ISLNK(entry_stat.st_mode):
+                if name.endswith(".md") and "_rejected" not in relative.parts:
+                    raise ValueError("staged draft must not resolve through a symlink")
+                continue
+            try:
+                child_fd = os.open(
+                    name,
+                    os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0),
+                    dir_fd=directory_fd,
+                )
+            except OSError as e:
+                if e.errno not in {errno.ENOTDIR, errno.ELOOP, errno.ENOENT}:
+                    raise
+                if not name.endswith(".md"):
+                    if e.errno == errno.ELOOP:
+                        raise ValueError(
+                            "staged draft directory must not resolve through a symlink"
+                        ) from e
+                    continue
+                if "_rejected" in relative.parts or name.startswith("_"):
+                    continue
+                try:
+                    file_fd = _open_relative_file(
+                        root,
+                        Path("_staged") / relative,
+                        os.O_RDONLY | getattr(os, "O_NONBLOCK", 0),
+                    )
+                except OSError as file_error:
+                    if _is_path_redirect_error(file_error):
+                        raise ValueError(
+                            "staged draft must not resolve through a symlink"
+                        ) from file_error
+                    raise
+                if not stat.S_ISREG(os.fstat(file_fd).st_mode):
+                    os.close(file_fd)
+                    raise ValueError("staged draft must be a regular file") from None
+                with os.fdopen(file_fd, "r", encoding="utf-8") as draft_file:
+                    meta, body = parse_markdown(draft_file.read())
+                drafts.append(Draft(base / relative, meta, body))
+            else:
+                try:
+                    visit(child_fd, relative)
+                finally:
+                    os.close(child_fd)
+
+    try:
+        visit(staged_fd, Path())
+    finally:
+        os.close(staged_fd)
+    drafts.sort(key=lambda draft: draft.path.as_posix())
     return drafts
 
 
@@ -166,7 +320,16 @@ def diff(node_id: str, root: Path | None = None) -> str:
     target = _safe_target_path(root, d.target)
     if target is None:
         raise ValueError("Draft target resolves through a symlink or outside the knowledge graph")
-    live = target.read_text(encoding="utf-8") if target.exists() else ""
+    try:
+        live = _read_relative_file(root, Path(d.target))
+    except FileNotFoundError:
+        live = ""
+    except OSError as e:
+        if _is_path_redirect_error(e) or e.errno == errno.EINVAL:
+            raise ValueError(
+                "Draft target resolves through a symlink or outside the knowledge graph"
+            ) from e
+        raise
     return "".join(
         difflib.unified_diff(
             live.splitlines(keepends=True),
@@ -250,37 +413,38 @@ def approve(node_id: str, root: Path | None = None) -> Path:
     target = _safe_target_path(root, d.target)
     if target is None:
         raise ValueError("Draft target resolves through a symlink or outside the knowledge graph")
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target = _safe_target_path(root, d.target)
-    if target is None:
-        raise ValueError("Draft target resolves through a symlink or outside the knowledge graph")
-    target.write_text(render(d.node_meta(), d.body), encoding="utf-8")
-    d.path.unlink()
+    try:
+        _write_relative_file(root, Path(d.target), render(d.node_meta(), d.body))
+    except OSError as e:
+        if _is_path_redirect_error(e) or e.errno == errno.EINVAL:
+            raise ValueError(
+                "Draft target resolves through a symlink or outside the knowledge graph"
+            ) from e
+        raise
+    _unlink_relative_file(root, Path("_staged") / _staged_relative(d.path, root))
     return target
 
 
 def reject(node_id: str, note: str, root: Path | None = None) -> Path:
     root = Path(root or KG_ROOT)
     d = find_draft(node_id, root)
-    relative = Path("_rejected") / d.path.name
-    dest = _safe_staged_path(root, relative)
-    if dest is None:
-        raise ValueError("rejected draft path must not resolve through a symlink")
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    dest = _safe_staged_path(root, relative)
-    if dest is None:
-        raise ValueError("rejected draft path must not resolve through a symlink")
+    draft_relative = _staged_relative(d.path, root)
+    relative = Path("_staged") / "_rejected" / d.path.name
     n = 1
-    while dest.exists():  # keep every rejection, never overwrite an earlier one
-        n += 1
-        relative = Path("_rejected") / f"{d.path.stem}.{n}.md"
-        dest = _safe_staged_path(root, relative)
-        if dest is None:
-            raise ValueError("rejected draft path must not resolve through a symlink")
     meta = {**d.meta, "rejected": {"date": dt.date.today().isoformat(), "note": note}}
-    dest.write_text(render(meta, d.body), encoding="utf-8")
-    d.path.unlink()
-    return dest
+    while True:
+        try:
+            _write_relative_file(root, relative, render(meta, d.body), exclusive=True)
+            break
+        except FileExistsError:
+            n += 1
+            relative = Path("_staged") / "_rejected" / f"{d.path.stem}.{n}.md"
+        except OSError as e:
+            if _is_path_redirect_error(e) or e.errno == errno.EINVAL:
+                raise ValueError("rejected draft path must not resolve through a symlink") from e
+            raise
+    _unlink_relative_file(root, Path("_staged") / draft_relative)
+    return root / relative
 
 
 PENDING_HEADER = """# Pending knowledge graph changes
@@ -354,16 +518,18 @@ def stage(
     }
     folder = Path(target_node).parent.name or "misc"
     relative = Path(folder) / f"{node_id}.md"
-    path = _safe_staged_path(root, relative)
-    if path is None:
-        raise ValueError("staged draft path must not resolve through a symlink")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path = _safe_staged_path(root, relative)
-    if path is None:
-        raise ValueError("staged draft path must not resolve through a symlink")
+    path = staged_dir(root) / relative
     try:
-        with path.open("x", encoding="utf-8") as draft_file:
-            draft_file.write(render(full, body.strip() + "\n"))
+        _write_relative_file(
+            root,
+            Path("_staged") / relative,
+            render(full, body.strip() + "\n"),
+            exclusive=True,
+        )
     except FileExistsError as e:
         raise FileExistsError(f"Draft path {path} already exists") from e
+    except OSError as e:
+        if _is_path_redirect_error(e) or e.errno == errno.EINVAL:
+            raise ValueError("staged draft path must not resolve through a symlink") from e
+        raise
     return path
