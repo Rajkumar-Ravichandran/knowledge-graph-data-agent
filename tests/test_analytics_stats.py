@@ -443,3 +443,13 @@ def test_forecast_validates_method_period_and_input_index_before_short_circuitin
 def test_forecast_rejects_nat_period_bounds(period_end, period_start):
     with pytest.raises(ValueError, match="forecast period dates must be valid"):
         st.forecast_to_period_end(_daily(), period_end, period_start=period_start)
+
+
+def test_forecast_rejects_series_with_no_observations_by_period_end():
+    future_only = pd.Series(
+        [10.0] * 30,
+        index=pd.date_range("2025-05-01", periods=30),
+    )
+
+    with pytest.raises(ValueError, match="no observations on or before period_end"):
+        st.forecast_to_period_end(future_only, "2025-04-30", period_start="2025-04-01")
