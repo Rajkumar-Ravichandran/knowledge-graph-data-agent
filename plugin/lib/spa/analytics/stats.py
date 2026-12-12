@@ -227,6 +227,17 @@ def two_proportion_z(
     return TestResult("two_proportion_z", diff, z, p, (lo, hi), p < alpha)
 
 
+def _validate_welch_summary_inputs(
+    mean0: float, sd0: float, n0: int, mean1: float, sd1: float, n1: int
+) -> None:
+    if any(isinstance(n, bool) or not isinstance(n, (int, np.integer)) or n < 0 for n in (n0, n1)):
+        raise ValueError("sample sizes must be non-negative integers")
+    if not all(math.isfinite(value) for value in (mean0, sd0, mean1, sd1)):
+        raise ValueError("means and standard deviations must be finite")
+    if sd0 < 0 or sd1 < 0:
+        raise ValueError("standard deviations must be non-negative")
+
+
 def welch_from_summary(
     mean0: float,
     sd0: float,
@@ -238,12 +249,7 @@ def welch_from_summary(
 ) -> TestResult:
     """Welch's unequal-variance t-test from finite summary stats and integer sample sizes."""
     _validate_open_unit_interval(alpha, "alpha")
-    if any(isinstance(n, bool) or not isinstance(n, (int, np.integer)) or n < 0 for n in (n0, n1)):
-        raise ValueError("sample sizes must be non-negative integers")
-    if not all(math.isfinite(value) for value in (mean0, sd0, mean1, sd1)):
-        raise ValueError("means and standard deviations must be finite")
-    if sd0 < 0 or sd1 < 0:
-        raise ValueError("standard deviations must be non-negative")
+    _validate_welch_summary_inputs(mean0, sd0, n0, mean1, sd1, n1)
     if n0 < 2 or n1 < 2:
         return TestResult(
             "welch_t",
@@ -465,6 +471,11 @@ def _verdict(diff: float, significant: bool, direction: Direction) -> Verdict:
     return "improved" if good else "worsened"
 
 
+def _validate_min_n(min_n: int) -> None:
+    if isinstance(min_n, bool) or not isinstance(min_n, (int, np.integer)) or min_n < 0:
+        raise ValueError("min_n must be a non-negative integer")
+
+
 def proportion_change(
     k_prior: int,
     n_prior: int,
@@ -490,6 +501,7 @@ def proportion_change(
     if direction not in ("higher_better", "lower_better", "neutral"):
         raise ValueError(f"unknown direction {direction!r}")
     _validate_open_unit_interval(alpha, "alpha")
+    _validate_min_n(min_n)
     _validate_binomial_counts(k_prior, n_prior)
     _validate_binomial_counts(k_current, n_current)
     p0 = k_prior / n_prior if n_prior else float("nan")
@@ -520,6 +532,10 @@ def mean_change(
     if direction not in ("higher_better", "lower_better", "neutral"):
         raise ValueError(f"unknown direction {direction!r}")
     _validate_open_unit_interval(alpha, "alpha")
+    _validate_min_n(min_n)
+    _validate_welch_summary_inputs(
+        mean_prior, sd_prior, n_prior, mean_current, sd_current, n_current
+    )
     diff = mean_current - mean_prior
     rel = diff / abs(mean_prior) if mean_prior else float("nan")
     if n_prior < min_n or n_current < min_n:
@@ -556,9 +572,25 @@ def wow_change(
     if direction not in ("higher_better", "lower_better", "neutral"):
         raise ValueError(f"unknown direction {direction!r}")
     _validate_open_unit_interval(alpha, "alpha")
+    _validate_min_n(min_n)
+    try:
+        raw_counts = weekly[[numerator, denominator]].to_numpy(dtype=float)
+    except (TypeError, ValueError) as error:
+        raise ValueError("weekly counts must be finite non-negative integers") from error
+    if (
+        not np.isfinite(raw_counts).all()
+        or np.any(raw_counts < 0)
+        or np.any(raw_counts != np.floor(raw_counts))
+    ):
+        raise ValueError("weekly counts must be finite non-negative integers")
     agg = weekly.groupby(week_col)[[numerator, denominator]].sum().sort_index()
-    for successes, trials in agg[[numerator, denominator]].itertuples(index=False, name=None):
-        _validate_binomial_counts(successes, trials)
+    aggregate_counts = agg[[numerator, denominator]].to_numpy(dtype=float)
+    if (
+        not np.isfinite(aggregate_counts).all()
+        or np.any(aggregate_counts < 0)
+        or np.any(aggregate_counts != np.floor(aggregate_counts))
+    ):
+        raise ValueError("weekly counts must be finite non-negative integers")
     if len(agg) < 2:
         return ChangeResult(
             metric,
@@ -571,10 +603,10 @@ def wow_change(
         )
     prior, cur = agg.iloc[-2], agg.iloc[-1]
     return proportion_change(
-        prior[numerator],
-        prior[denominator],
-        cur[numerator],
-        cur[denominator],
+        int(prior[numerator]),
+        int(prior[denominator]),
+        int(cur[numerator]),
+        int(cur[denominator]),
         direction,
         metric,
         alpha,
