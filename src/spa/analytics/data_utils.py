@@ -130,12 +130,19 @@ def observable_mask(
     data_max_date: DateLike,
 ) -> pd.Series:
     """True where an event's follow-up window ``(event, event + window_days]`` is fully
-    covered by data loaded through ``data_max_date``."""
+    covered by data loaded through ``data_max_date``. The comparison uses calendar dates;
+    an aware cutoff contributes the date in its own timezone."""
     if window_days <= 0:
         raise ValueError("window_days must be positive")
-    d = pd.to_datetime(event_dates).dt.normalize()
+    d = pd.to_datetime(event_dates)
     data_max = _timestamp(data_max_date, "data_max_date")
-    return d + pd.Timedelta(days=window_days) <= data_max
+    # This is a calendar-day window, so compare dates rather than elapsed 24-hour
+    # durations. Keep each value's own date: aware cutoffs follow the same
+    # calendar-date semantics as last_observable_event_date. Extracting dates
+    # directly also avoids ambiguous or nonexistent local-midnight localization.
+    event_days = d.dt.date
+    cutoff_day = data_max.date()
+    return event_days + timedelta(days=window_days) <= cutoff_day
 
 
 def last_observable_event_date(window_days: int, data_max_date: DateLike) -> date:

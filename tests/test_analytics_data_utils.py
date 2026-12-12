@@ -106,6 +106,64 @@ def test_window_guards():
         du.observable_mask(s, 0, "2025-06-27")
 
 
+def test_observable_mask_aligns_naive_cutoff_to_event_timezone():
+    event_dates = pd.Series(
+        pd.date_range("2025-06-01", periods=2, freq="D", tz="America/Los_Angeles")
+    )
+
+    mask = du.observable_mask(event_dates, 1, "2025-06-02 12:00:00")
+
+    assert mask.tolist() == [True, False]
+
+
+def test_observable_mask_aligns_naive_event_dates_to_cutoff_timezone():
+    event_dates = pd.Series(pd.to_datetime(["2025-06-01", "2025-06-02"]))
+
+    mask = du.observable_mask(event_dates, 1, "2025-06-02 12:00:00-07:00")
+
+    assert mask.tolist() == [True, False]
+
+
+def test_observable_mask_uses_calendar_days_across_spring_forward():
+    event_dates = pd.Series(
+        pd.date_range("2026-03-08", periods=2, freq="D", tz="America/Los_Angeles")
+    )
+
+    mask = du.observable_mask(event_dates, 1, "2026-03-09")
+
+    assert mask.tolist() == [True, False]
+
+
+def test_observable_mask_does_not_localize_ambiguous_date_only_midnight():
+    event_dates = pd.Series(pd.to_datetime(["2025-11-02"]))
+
+    mask = du.observable_mask(event_dates, 1, "2025-11-03T12:00:00-05:00")
+
+    assert mask.tolist() == [True]
+
+
+def test_observable_mask_uses_cutoff_calendar_date_consistent_with_window_helper():
+    event_dates = pd.Series(
+        pd.date_range("2025-06-01", periods=3, freq="D", tz="America/Los_Angeles")
+    )
+    cutoff = "2025-06-03T01:00:00Z"
+
+    mask = du.observable_mask(event_dates, 1, cutoff)
+
+    assert mask.tolist() == [True, True, False]
+    assert max(event_dates[mask].dt.date) == du.last_observable_event_date(1, cutoff)
+
+
+def test_observable_mask_accepts_aware_event_on_ambiguous_local_midnight_day():
+    event_dates = pd.Series(
+        pd.to_datetime(["2025-11-02 12:00:00"]).tz_localize("America/Havana")
+    )
+
+    mask = du.observable_mask(event_dates, 1, "2025-11-03")
+
+    assert mask.tolist() == [True]
+
+
 def test_window_guards_reject_nat_reference_dates():
     dates = pd.Series(pd.to_datetime(["2025-06-01", "2025-06-20"]))
     with pytest.raises(ValueError, match="data_max_date must be a valid date"):
