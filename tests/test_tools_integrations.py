@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
+import io
 
 import pytest
 
@@ -44,19 +46,36 @@ class ClientError(Exception):
         self.response = {"Error": {"Code": code}}
 
 
+class CloseFailingBody(io.BytesIO):
+    def close(self):
+        raise OSError("fake close failure")
+
+
 class FakeS3:
-    def __init__(self, size_override=None):
+    def __init__(self, size_override=None, uploaded_override=None, close_error=False):
         self.objects, self.size_override = {}, size_override
+        self.uploaded_override = uploaded_override
+        self.close_error = close_error
 
     def head_object(self, Bucket, Key):  # noqa: N803 - boto3 keyword names
         if (Bucket, Key) not in self.objects:
             raise ClientError("404")
-        return {"ContentLength": self.size_override or self.objects[(Bucket, Key)]}
+        return {"ContentLength": self.size_override or len(self.objects[(Bucket, Key)])}
+
+    def get_object(self, Bucket, Key):  # noqa: N803
+        if (Bucket, Key) not in self.objects:
+            raise ClientError("404")
+        body = self.objects[(Bucket, Key)]
+        stream = CloseFailingBody(body) if self.close_error else io.BytesIO(body)
+        return {"Body": stream}
 
     def put_object(self, Bucket, Key, Body, IfNoneMatch=None):  # noqa: N803
         if IfNoneMatch == "*" and (Bucket, Key) in self.objects:
             raise ClientError("PreconditionFailed")
-        self.objects[(Bucket, Key)] = len(Body.read())
+        uploaded = Body.read()
+        if self.uploaded_override is not None:
+            uploaded = self.uploaded_override
+        self.objects[(Bucket, Key)] = uploaded
 
 
 def test_s3_archive_with_mock_client(report):
@@ -64,6 +83,10 @@ def test_s3_archive_with_mock_client(report):
     backend = archive.S3Backend(bucket="example-bucket", prefix="agent", client=s3)
     res = archive.archive_output(report, "rca", backend=backend, today=DAY)
     assert res.location == "s3://example-bucket/agent/rca/2026-01-10/rca.md"
+    assert (
+        res.sha256
+        == hashlib.sha256(s3.objects[("example-bucket", "agent/rca/2026-01-10/rca.md")]).hexdigest()
+    )
     with pytest.raises(archive.ArchiveError, match="exists"):
         archive.archive_output(report, "rca", backend=backend, today=DAY)
 
@@ -71,6 +94,23 @@ def test_s3_archive_with_mock_client(report):
 def test_s3_size_mismatch_fails_verification(report):
     backend = archive.S3Backend(bucket="b", prefix="", client=FakeS3(size_override=1))
     with pytest.raises(archive.ArchiveError, match="verification failed"):
+        archive.archive_output(report, "rca", backend=backend, today=DAY)
+
+
+def test_s3_same_size_uploaded_byte_mutation_fails_checksum_verification(report):
+    original = report.read_bytes()
+    mutated = bytes([original[0] ^ 1]) + original[1:]
+    assert len(mutated) == len(original)
+    backend = archive.S3Backend(bucket="b", client=FakeS3(uploaded_override=mutated))
+
+    with pytest.raises(archive.ArchiveError, match="checksum differs"):
+        archive.archive_output(report, "rca", backend=backend, today=DAY)
+
+
+def test_s3_readback_close_error_is_wrapped_as_archive_error(report):
+    backend = archive.S3Backend(bucket="b", client=FakeS3(close_error=True))
+
+    with pytest.raises(archive.ArchiveError, match="cannot verify archived object"):
         archive.archive_output(report, "rca", backend=backend, today=DAY)
 
 

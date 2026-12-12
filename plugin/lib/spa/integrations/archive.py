@@ -6,7 +6,7 @@ Outputs are ephemeral and never committed. Two backends:
   `<kind>/<YYYY-MM-DD>/<filename>` and checks size and sha256.
 - `s3` (optional): uploads with boto3 (`pip install boto3`) to `$SPA_ARCHIVE_BUCKET` under
   `$SPA_ARCHIVE_PREFIX/<kind>/<YYYY-MM-DD>/<filename>`, using the normal AWS credential chain
-  (or `$SPA_ARCHIVE_AWS_PROFILE`), then checks the stored object's size.
+  (or `$SPA_ARCHIVE_AWS_PROFILE`), then checks the stored object's size and SHA-256.
 
 Pick the backend with `$SPA_ARCHIVE_BACKEND` or `backend=`. Existing objects are never
 overwritten unless `overwrite=True`: local files are created with O_EXCL|O_NOFOLLOW (so a
@@ -336,6 +336,36 @@ class S3Backend:
                 f"cannot verify archived object at {location}: {type(e).__name__}"
             ) from None
         return int(head["ContentLength"])
+
+    def sha256(self, key: str) -> str:
+        """Hash the bytes read back from S3, rather than trusting upload metadata."""
+        location = f"s3://{self.bucket}/{self._key(key)}"
+        body = None
+        try:
+            response = self.client.get_object(Bucket=self.bucket, Key=self._key(key))
+            body = response["Body"]
+            digest = hashlib.sha256()
+            for chunk in iter(lambda: body.read(1 << 20), b""):
+                digest.update(chunk)
+            checksum = digest.hexdigest()
+            close = getattr(body, "close", None)
+            if close is not None:
+                close()
+            body = None
+            return checksum
+        except Exception as e:
+            raise ArchiveError(
+                f"cannot verify archived object at {location}: {type(e).__name__}"
+            ) from None
+        finally:
+            if body is not None:
+                close = getattr(body, "close", None)
+                if close is not None:
+                    try:
+                        close()
+                    except Exception:
+                        # Preserve the read/verification error if cleanup also fails.
+                        pass
 
 
 def get_backend(name: str | None = None) -> Backend:
