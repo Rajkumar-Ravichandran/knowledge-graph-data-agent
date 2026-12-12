@@ -250,3 +250,34 @@ def test_forecast_ignores_gap_days_before_period_start():
     assert june.days_remaining == 30 and june.days_observed == 0
     assert june.forecast["date"].min() == pd.Timestamp("2025-06-01")
     assert june.projected_total == pytest.approx(30 * 600 / 7, rel=0.03)
+
+
+@pytest.mark.parametrize("position", [-1, -8])
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), -float("inf")])
+def test_forecast_rejects_non_finite_observations(position, value):
+    s = _daily()
+    s.iloc[position] = value
+
+    with pytest.raises(ValueError, match="forecast values must be finite"):
+        st.forecast_to_period_end(s, "2025-05-31")
+
+
+@pytest.mark.parametrize("season_length", [0, -1, 1.5, True])
+def test_forecast_rejects_invalid_season_length(season_length):
+    with pytest.raises(ValueError, match="season_length must be a positive integer"):
+        st.forecast_to_period_end(_daily(), "2025-05-31", season_length=season_length)
+
+
+def test_forecast_validates_method_period_and_input_index_before_short_circuiting():
+    s = _daily()
+    with pytest.raises(ValueError, match="method must be"):
+        st.forecast_to_period_end(s, "2025-05-09", method="unknown")
+    with pytest.raises(ValueError, match="period_start must be on or before period_end"):
+        st.forecast_to_period_end(s, "2025-05-09", period_start="2025-05-10")
+    with pytest.raises(ValueError, match="at least one observation"):
+        st.forecast_to_period_end(pd.Series(dtype=float), "2025-05-31")
+    with pytest.raises(ValueError, match="valid dates"):
+        st.forecast_to_period_end(
+            pd.Series([1.0, 2.0], index=[pd.Timestamp("2025-05-01"), pd.NaT]),
+            "2025-05-31",
+        )
