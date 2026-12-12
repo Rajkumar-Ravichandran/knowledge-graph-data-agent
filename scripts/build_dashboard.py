@@ -137,15 +137,20 @@ def render(kg: dict, crawls: list[dict], today: dt.date) -> str:
 <style>
 body{{font:15px/1.5 system-ui,sans-serif;color:#1d2433;max-width:1080px;margin:0 auto;padding:24px}}
 h1{{margin:0}} h2{{margin-top:32px;border-bottom:1px solid #e3e6ec;padding-bottom:4px}}
-.muted{{color:#6b7385}} .cards{{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}}
-.card{{flex:1 1 150px;border:1px solid #e3e6ec;border-radius:8px;padding:12px}}
+.muted{{color:#6b7385}} .cards{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:12px;margin:16px 0}}
+.card{{min-width:0;border:1px solid #e3e6ec;border-radius:8px;padding:12px}}
 .card b{{display:block;font-size:26px}} .card span{{color:#6b7385;font-size:13px}}
 .card.warn{{border-color:#e8a33d;background:#fff8ec}}
 table{{border-collapse:collapse;width:100%}} td,th{{padding:6px 8px;border-bottom:1px solid #eef0f4;text-align:left}}
 .num{{text-align:right;font-variant-numeric:tabular-nums}}
 .bar{{display:inline-block;width:140px;height:8px;background:#eef0f4;border-radius:4px;margin-right:6px}}
 .bar span{{display:block;height:8px;background:#4e79a7;border-radius:4px}}
-.grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}}
+.coverage-table{{table-layout:fixed}}
+.coverage-table th:first-child,.coverage-table td:first-child{{width:34%;overflow-wrap:anywhere}}
+.coverage-table th:nth-child(2),.coverage-table td:nth-child(2){{width:14%}}
+.coverage-table th:nth-child(3),.coverage-table td:nth-child(3){{width:52%;overflow-wrap:anywhere}}
+.coverage-table .bar{{display:block;width:min(140px,100%);margin-right:0}}
+.grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:16px}}
 code{{font-size:13px}}
 </style></head><body>
 <h1>Knowledge graph dashboard</h1>
@@ -158,7 +163,7 @@ code{{font-size:13px}}
 {_card("crawls", len(crawls))}
 </div>
 <h2>Coverage by type</h2>
-<table><tr><th>type</th><th>nodes</th><th>canonical headings present</th></tr>{"".join(type_rows)}</table>
+<table class='coverage-table'><tr><th>type</th><th>nodes</th><th>canonical headings present</th></tr>{"".join(type_rows)}</table>
 <h2>Quality gaps</h2>
 <div class="grid">
 <div><h3>Stale nodes</h3>{_list([f"{s.id} ({s.reason})" for s in kg["stale"]])}</div>
