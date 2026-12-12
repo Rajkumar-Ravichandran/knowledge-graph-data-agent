@@ -225,7 +225,7 @@ def duplicate_keys(df: pd.DataFrame, keys: Sequence[str], sample: int = 10) -> C
         return CheckResult(f"duplicates:{'+'.join(keys)}", "pass", "keys are unique", 0)
     counts = (
         df[dup_mask]
-        .groupby(list(keys))
+        .groupby(list(keys), dropna=False)
         .size()
         .rename("rows")
         .sort_values(ascending=False)

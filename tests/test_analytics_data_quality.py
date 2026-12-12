@@ -56,6 +56,18 @@ def test_duplicate_keys():
     assert dq.duplicate_keys(df.drop_duplicates("id"), ["id"]).ok
 
 
+def test_duplicate_keys_reports_groups_with_missing_key_values():
+    df = pd.DataFrame({"id": [None, None], "value": ["first", "second"]})
+
+    result = dq.duplicate_keys(df, ["id"])
+
+    assert result.status == "fail"
+    assert result.value == 1
+    assert len(result.data) == 1
+    assert pd.isna(result.data.iloc[0]["id"])
+    assert result.data.iloc[0]["rows"] == 2
+
+
 def test_volume_detects_planted_outage_spike_and_survey_gap(demo_tables):
     contacts = demo_tables["contacts"]
     r = dq.volume_anomalies(contacts, "contact_date")
