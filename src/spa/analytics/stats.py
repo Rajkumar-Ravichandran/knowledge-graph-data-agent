@@ -564,11 +564,15 @@ def adjust_pvalues(p_values: Sequence[float], method: str = "holm") -> np.ndarra
         Adjusted p-values in the input order, capped at 1.
     """
     p = np.asarray(p_values, float)
+    if p.ndim != 1:
+        raise ValueError("p-values must be a one-dimensional sequence")
+    if method not in ("bonferroni", "holm", "fdr_bh"):
+        raise ValueError("method must be 'bonferroni', 'holm' or 'fdr_bh'")
     m = len(p)
     if m == 0:
         return p
-    if np.any((p < 0) | (p > 1)):
-        raise ValueError("p-values must lie in [0, 1]")
+    if np.any(~np.isfinite(p)) or np.any((p < 0) | (p > 1)):
+        raise ValueError("p-values must be finite and lie in [0, 1]")
     order = np.argsort(p)
     ranked = p[order]
     if method == "bonferroni":
@@ -578,8 +582,6 @@ def adjust_pvalues(p_values: Sequence[float], method: str = "holm") -> np.ndarra
     elif method == "fdr_bh":
         raw = m / np.arange(1, m + 1) * ranked
         stepped = np.minimum.accumulate(raw[::-1])[::-1]
-    else:
-        raise ValueError("method must be 'bonferroni', 'holm' or 'fdr_bh'")
     out = np.empty(m)
     out[order] = np.minimum(stepped, 1.0)
     return out
@@ -587,6 +589,7 @@ def adjust_pvalues(p_values: Sequence[float], method: str = "holm") -> np.ndarra
 
 def reject(p_values: Sequence[float], alpha: float = 0.05, method: str = "holm") -> np.ndarray:
     """Boolean mask of hypotheses rejected after :func:`adjust_pvalues`."""
+    _validate_open_unit_interval(alpha, "alpha")
     return adjust_pvalues(p_values, method) < alpha
 
 

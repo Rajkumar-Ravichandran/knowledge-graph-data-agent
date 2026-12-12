@@ -182,6 +182,28 @@ def test_adjust_pvalues_known_values():
         st.adjust_pvalues([0.5], "nope")
 
 
+@pytest.mark.parametrize(
+    "p_values",
+    [[float("nan")], [float("inf")], [-float("inf")], [-0.01], [1.01]],
+)
+def test_adjust_pvalues_rejects_non_finite_or_out_of_range_inputs(p_values):
+    with pytest.raises(ValueError, match="p-values must be finite"):
+        st.adjust_pvalues(p_values)
+
+
+def test_adjust_pvalues_requires_one_dimension_and_valid_method_even_when_empty():
+    with pytest.raises(ValueError, match="one-dimensional"):
+        st.adjust_pvalues([[0.01, 0.02]])
+    with pytest.raises(ValueError, match="method"):
+        st.adjust_pvalues([], "nope")
+
+
+@pytest.mark.parametrize("alpha", [0, 1, -0.1, float("nan"), float("inf")])
+def test_reject_requires_valid_alpha(alpha):
+    with pytest.raises(ValueError, match="alpha"):
+        st.reject([0.01, 0.05], alpha=alpha)
+
+
 def _daily(days=70, seed=0):
     rng = np.random.default_rng(seed)
     idx = pd.date_range("2025-03-01", periods=days, freq="D")
