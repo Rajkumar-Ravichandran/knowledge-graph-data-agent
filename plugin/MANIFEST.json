@@ -857,7 +857,7 @@
       "source": "src/spa/analytics/data_quality.py"
     },
     "lib/spa/analytics/data_utils.py": {
-      "sha256": "597cb03a9510a10a9bde100db3991df5eb6d1fd157ddcf901eb1621627a4b83c",
+      "sha256": "bc2a954f9b491726207a21f4acfdc0203edc4328041cb56979a11853db769cb0",
       "source": "src/spa/analytics/data_utils.py"
     },
     "lib/spa/analytics/drift.py": {
@@ -997,7 +997,7 @@
       "source": "src/spa/paths.py"
     },
     "lib/spa/periods.py": {
-      "sha256": "d9b596c9ff31c7078247f852926ed5326e057c70669316aec891ceb3df8b35a9",
+      "sha256": "17238e6548e2adb0c74de741ef97847ba0c96c51885a34297006b01aa45d1326",
       "source": "src/spa/periods.py"
     },
     "lib/spa/rca.py": {
