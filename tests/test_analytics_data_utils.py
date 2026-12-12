@@ -84,6 +84,16 @@ def test_window_guards():
         du.observable_mask(s, 0, "2025-06-27")
 
 
+def test_window_guards_reject_nat_reference_dates():
+    dates = pd.Series(pd.to_datetime(["2025-06-01", "2025-06-20"]))
+    with pytest.raises(ValueError, match="data_max_date must be a valid date"):
+        du.observable_mask(dates, 7, pd.NaT)
+    with pytest.raises(ValueError, match="data_max_date must be a valid date"):
+        du.last_observable_event_date(7, pd.NaT)
+    with pytest.raises(ValueError, match="data_max_date must be a valid date"):
+        du.assert_window_observed("2025-06-20", 7, pd.NaT)
+
+
 def test_forward_looking_outcome():
     ev = pd.DataFrame(
         {
@@ -125,6 +135,9 @@ def test_forward_looking_outcome_marks_missing_entity_or_time_unknown():
     assert out.tolist() == [1, 0, pd.NA, pd.NA, 0]
     assert out.dtype == "Int8"
     assert du.repeat_rate(ev, "cust", "t", data_max_time="2025-06-10") == pytest.approx(1 / 3)
+
+    with pytest.raises(ValueError, match="data_max_time must be a valid date"):
+        du.forward_looking_outcome(ev, "cust", "t", data_max_time=pd.NaT)
 
 
 def test_repeat_rate_excludes_unobservable_events():
