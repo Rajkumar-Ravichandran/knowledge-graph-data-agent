@@ -200,8 +200,44 @@ def test_topic_counts_and_trending_find_outage(transcripts):
     t = detect_trending(transcripts, by="topic", current_period="2025-10-05")
     top = t.iloc[0]
     assert top["value"] == "login" and top["trending"] and top["lift"] > 2
+    midweek = detect_trending(transcripts, by="topic", current_period="2025-10-08")
+    pd.testing.assert_frame_equal(midweek, t)
+    weekly_timestamp = detect_trending(
+        transcripts, by="topic", current_period=pd.Timestamp("2025-10-08 12:00")
+    )
+    pd.testing.assert_frame_equal(weekly_timestamp, t)
+    daily_start = detect_trending(transcripts, by="topic", grain="D", current_period="2025-10-08")
+    daily_timestamp = detect_trending(
+        transcripts, by="topic", grain="D", current_period=pd.Timestamp("2025-10-08 12:00")
+    )
+    pd.testing.assert_frame_equal(daily_timestamp, daily_start)
+    monthly_start = detect_trending(transcripts, by="topic", grain="M", current_period="2025-10-01")
+    midmonth = detect_trending(transcripts, by="topic", grain="M", current_period="2025-10-17")
+    pd.testing.assert_frame_equal(midmonth, monthly_start)
+    monthly_timestamp = detect_trending(
+        transcripts, by="topic", grain="M", current_period=pd.Timestamp("2025-10-17 12:00")
+    )
+    pd.testing.assert_frame_equal(monthly_timestamp, monthly_start)
     quiet = detect_trending(transcripts, by="topic", current_period="2025-06-01")
     assert not quiet["trending"].any()
+
+
+def test_detect_trending_aligns_current_period_to_date_column_timezone():
+    dates = pd.date_range("2025-09-01", "2025-10-31", freq="D")
+    naive = pd.DataFrame(
+        {"contact_date": dates, "topic": ["login" if d.month == 10 else "other" for d in dates]}
+    )
+    naive_daily = detect_trending(naive, grain="D", current_period="2025-10-08")
+    aware_cutoff_daily = detect_trending(
+        naive, grain="D", current_period=pd.Timestamp("2025-10-08T20:00:00-07:00")
+    )
+    pd.testing.assert_frame_equal(aware_cutoff_daily, naive_daily)
+
+    aware = naive.copy()
+    aware["contact_date"] = aware["contact_date"].dt.tz_localize("America/Los_Angeles")
+    local_week = detect_trending(aware, grain="W", current_period="2025-10-04")
+    utc_cutoff_week = detect_trending(aware, grain="W", current_period="2025-10-05T00:30:00+00:00")
+    pd.testing.assert_frame_equal(utc_cutoff_week, local_week)
 
 
 def test_friction_monitor_flags_outage_only_during_window(transcripts):

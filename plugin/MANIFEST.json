@@ -1077,7 +1077,7 @@
       "source": "src/spa/voc/store.py"
     },
     "lib/spa/voc/trending.py": {
-      "sha256": "36346b999468b4716a693e765c2190a10c46ad0055a5c6635a5e43d8a4a9e052",
+      "sha256": "7cc730713eb1494c69ae7c40719fd11728fe09da3b553aa53b7ccb8ada041632",
       "source": "src/spa/voc/trending.py"
     },
     "plugin-extended-metadata.json": {
