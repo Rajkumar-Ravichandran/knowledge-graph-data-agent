@@ -230,8 +230,14 @@ def welch_from_summary(
     n1: int,
     alpha: float = 0.05,
 ) -> TestResult:
-    """Welch's unequal-variance t-test from summary statistics (Welch-Satterthwaite dof)."""
+    """Welch's unequal-variance t-test from finite summary stats and integer sample sizes."""
     _validate_open_unit_interval(alpha, "alpha")
+    if any(isinstance(n, bool) or not isinstance(n, (int, np.integer)) or n < 0 for n in (n0, n1)):
+        raise ValueError("sample sizes must be non-negative integers")
+    if not all(math.isfinite(value) for value in (mean0, sd0, mean1, sd1)):
+        raise ValueError("means and standard deviations must be finite")
+    if sd0 < 0 or sd1 < 0:
+        raise ValueError("standard deviations must be non-negative")
     if n0 < 2 or n1 < 2:
         return TestResult(
             "welch_t",
@@ -264,10 +270,14 @@ def welch_from_summary(
 
 
 def welch_t(a: Sequence[float], b: Sequence[float], alpha: float = 0.05) -> TestResult:
-    """Welch's t-test of mean(b) against mean(a) on raw observations (NaNs dropped)."""
+    """Welch's t-test of mean(b) against mean(a); drops NaNs and rejects infinities."""
     _validate_open_unit_interval(alpha, "alpha")
     x = np.asarray(a, float)
     y = np.asarray(b, float)
+    if x.ndim != 1 or y.ndim != 1:
+        raise ValueError("observations must be one-dimensional")
+    if np.isinf(x).any() or np.isinf(y).any():
+        raise ValueError("observations must not contain infinity")
     x, y = x[~np.isnan(x)], y[~np.isnan(y)]
     sd0 = float(x.std(ddof=1)) if len(x) > 1 else 0.0
     sd1 = float(y.std(ddof=1)) if len(y) > 1 else 0.0
