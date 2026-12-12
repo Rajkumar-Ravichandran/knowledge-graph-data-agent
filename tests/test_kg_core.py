@@ -1,4 +1,5 @@
 import datetime as dt
+from pathlib import Path
 
 import pytest
 
@@ -354,6 +355,100 @@ def test_review_round_trip_new_node(mini_kg):
     assert target.exists() and not draft.exists()
     assert "staging" not in target.read_text()
     assert validate(mini_kg).ok(strict=True)
+
+
+def test_approve_recovers_after_node_commit_before_draft_removal(mini_kg, monkeypatch):
+    review.stage(
+        {
+            "id": "interrupted",
+            "title": "Interrupted approval",
+            "type": "metric",
+            "last_verified": TODAY,
+            "related": [],
+            "table": "events",
+            "numerator": "COUNT(*)",
+            "unit": "count",
+            "direction": "neutral",
+            "valid_range": [0, 1000000],
+            "date_column": "e.event_date",
+        },
+        "## Definition\n\nCommitted safely.\n",
+        "core/metrics/interrupted.md",
+        "new",
+        "interruption test",
+        mini_kg,
+    )
+    original_unlink = review._unlink_relative_file
+    interrupted = False
+
+    def stop_before_draft_removal(root, relative):
+        nonlocal interrupted
+        if relative.parts[0] == "_staged" and not interrupted:
+            interrupted = True
+            raise RuntimeError("simulated process interruption")
+        return original_unlink(root, relative)
+
+    monkeypatch.setattr(review, "_unlink_relative_file", stop_before_draft_removal)
+    with pytest.raises(RuntimeError, match="simulated process interruption"):
+        review.approve("interrupted", mini_kg)
+
+    target = mini_kg / "core/metrics/interrupted.md"
+    assert target.is_file()
+    assert review.list_drafts(mini_kg)[0].id == "interrupted"
+
+    assert review.approve("interrupted", mini_kg) == target
+    assert target.is_file() and review.list_drafts(mini_kg) == []
+
+
+def test_approve_atomic_replace_failure_preserves_live_node(mini_kg, monkeypatch):
+    target = mini_kg / "core/metrics/event_count.md"
+    original = target.read_bytes()
+
+    def fail_replace(*args, **kwargs):
+        raise OSError("simulated replace failure")
+
+    monkeypatch.setattr(review.os, "rename", fail_replace)
+    with pytest.raises(OSError, match="simulated replace failure"):
+        review._replace_relative_file(mini_kg, Path("core/metrics/event_count.md"), "partial")
+
+    assert target.read_bytes() == original
+    assert not list(target.parent.glob(".event_count.md.*.tmp"))
+
+
+def test_approve_new_node_does_not_overwrite_concurrent_target(mini_kg, monkeypatch):
+    review.stage(
+        {
+            "id": "concurrent_new",
+            "title": "Concurrent new node",
+            "type": "metric",
+            "last_verified": TODAY,
+            "related": [],
+            "table": "events",
+            "numerator": "COUNT(*)",
+            "unit": "count",
+            "direction": "neutral",
+            "valid_range": [0, 1000000],
+            "date_column": "e.event_date",
+        },
+        "## Definition\n\nStaged safely.\n",
+        "core/metrics/concurrent_new.md",
+        "new",
+        "concurrency test",
+        mini_kg,
+    )
+    target = mini_kg / "core/metrics/concurrent_new.md"
+    original_replace = review._replace_relative_file
+
+    def create_concurrent_target(root, relative, text, *, exclusive=False):
+        target.write_text("Concurrent writer owns this node.\n")
+        return original_replace(root, relative, text, exclusive=exclusive)
+
+    monkeypatch.setattr(review, "_replace_relative_file", create_concurrent_target)
+    with pytest.raises(FileExistsError):
+        review.approve("concurrent_new", mini_kg)
+
+    assert target.read_text() == "Concurrent writer owns this node.\n"
+    assert review.list_drafts(mini_kg)[0].id == "concurrent_new"
 
 
 def test_review_rejects_invalid_and_conflicting_drafts(mini_kg):

@@ -21,6 +21,7 @@ import difflib
 import errno
 import os
 import re
+import secrets
 import stat
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -210,6 +211,47 @@ def _write_relative_file(root: Path, relative: Path, text: str, *, exclusive: bo
         finally:
             if fd >= 0:
                 os.close(fd)
+    finally:
+        os.close(parent_fd)
+
+
+def _replace_relative_file(
+    root: Path, relative: Path, text: str, *, exclusive: bool = False
+) -> None:
+    """Atomically install or replace a KG node without exposing partial content."""
+    parent_fd = _open_dir_at(root, relative.parts[:-1], create=True)
+    name = relative.parts[-1]
+    temporary = f".{name}.{secrets.token_hex(8)}.tmp"
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(temporary, flags, 0o666, dir_fd=parent_fd)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                fd = -1
+                stream.write(text)
+                stream.flush()
+                os.fsync(stream.fileno())
+        finally:
+            if fd >= 0:
+                os.close(fd)
+        if exclusive:
+            os.link(
+                temporary,
+                name,
+                src_dir_fd=parent_fd,
+                dst_dir_fd=parent_fd,
+                follow_symlinks=False,
+            )
+            os.unlink(temporary, dir_fd=parent_fd)
+        else:
+            os.rename(temporary, name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
+        os.fsync(parent_fd)
+    except BaseException:
+        try:
+            os.unlink(temporary, dir_fd=parent_fd)
+        except FileNotFoundError:
+            pass
+        raise
     finally:
         os.close(parent_fd)
 
@@ -407,14 +449,37 @@ def check_draft(d: Draft, root: Path) -> list[Issue]:
 def approve(node_id: str, root: Path | None = None) -> Path:
     root = Path(root or KG_ROOT)
     d = find_draft(node_id, root)
+    target = _safe_target_path(root, d.target)
+    approved_text = render(d.node_meta(), d.body)
+
+    # A prior attempt may have atomically installed the node and then stopped before
+    # removing its draft. Treat that exact state as a completed approval on retry.
+    if target is not None and target.exists():
+        try:
+            if _read_relative_file(root, Path(d.target)) == approved_text:
+                _unlink_relative_file(root, Path("_staged") / _staged_relative(d.path, root))
+                return target
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            if _is_path_redirect_error(e) or e.errno == errno.EINVAL:
+                raise ValueError(
+                    "Draft target resolves through a symlink or outside the knowledge graph"
+                ) from e
+            raise
+
     problems = check_draft(d, root)
     if problems:
         raise ValueError("Draft does not validate:\n" + "\n".join(str(p) for p in problems))
-    target = _safe_target_path(root, d.target)
     if target is None:
         raise ValueError("Draft target resolves through a symlink or outside the knowledge graph")
     try:
-        _write_relative_file(root, Path(d.target), render(d.node_meta(), d.body))
+        _replace_relative_file(
+            root,
+            Path(d.target),
+            approved_text,
+            exclusive=d.change_type == "new",
+        )
     except OSError as e:
         if _is_path_redirect_error(e) or e.errno == errno.EINVAL:
             raise ValueError(
