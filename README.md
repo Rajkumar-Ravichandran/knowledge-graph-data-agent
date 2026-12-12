@@ -63,8 +63,10 @@ calendar quarter), rolling windows such as `last 7 days`, `past 30 days`, or `la
 inclusive days ending today; `N weeks` means `7 × N` days; standalone `previous N days/weeks` ends
 yesterday, and in a comparison it immediately precedes the other window), plus week, month, quarter,
 or year to date. Rolling windows can be compared, for example `last 7 days vs previous 7 days` or
-`last 2 weeks vs previous 2 weeks`. It writes the resolved ISO date window into the artifact so
-downstream analysis uses explicit dates.
+`last 2 weeks vs previous 2 weeks`. Counted completed calendar months are available as
+`previous 3 months` (1–12 months ending with the last complete month); when compared with a
+dated period, that window is aligned to immediately precede it. It writes the resolved ISO date
+window into the artifact so downstream analysis uses explicit dates.
 Year-over-year questions such as `FCR 2025 vs 2024` also resolve to separate full-year windows.
 
 ## What happens when it answers a question

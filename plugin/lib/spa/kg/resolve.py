@@ -203,6 +203,13 @@ def _month_end(y: int, mon: int) -> dt.date:
     return dt.date(y + (mon == 12), mon % 12 + 1, 1) - dt.timedelta(days=1)
 
 
+def _month_start(month: dt.date, months_back: int = 0) -> dt.date:
+    """Return the first day of the month `months_back` months before `month`."""
+    index = month.year * 12 + month.month - 1 - months_back
+    year, month_index = divmod(index, 12)
+    return dt.date(year, month_index + 1, 1)
+
+
 def _windows(
     text: str, as_of: dt.date | None = None
 ) -> tuple[list[tuple[int, str, str]], list[str]]:
@@ -251,6 +258,14 @@ def _windows(
     for m in re.finditer(r"\b(?:last|previous)\s+month\b", text, re.I):
         end = reference.replace(day=1) - dt.timedelta(days=1)
         start = end.replace(day=1)
+        found.append((m.start(), start.isoformat(), end.isoformat()))
+    for m in re.finditer(r"\bprevious\s+(\d+)\s+months?\b", text, re.I):
+        count = int(m.group(1))
+        if not 1 <= count <= 12:
+            problems.append("Previous calendar month windows must be between 1 and 12 months.")
+            continue
+        end = reference.replace(day=1) - dt.timedelta(days=1)
+        start = _month_start(end, count - 1)
         found.append((m.start(), start.isoformat(), end.isoformat()))
     for m in re.finditer(r"\b(?:last|previous)\s+week\b", text, re.I):
         end = periods.week_start(reference) - dt.timedelta(days=1)
@@ -319,12 +334,20 @@ def _periods(
                 (left_text, left, right),
                 (right_text, right, left),
             ):
-                previous = re.search(r"\bprevious\s+(\d+)\s+(days?|weeks?)\b", period_text, re.I)
+                previous = re.search(
+                    r"\bprevious\s+(\d+)\s+(days?|weeks?|months?)\b", period_text, re.I
+                )
                 if previous:
-                    count = int(previous.group(1)) * (
-                        7 if previous.group(2).lower().startswith("week") else 1
-                    )
-                    if 1 <= count <= 366:
+                    unit = previous.group(2).lower()
+                    count = int(previous.group(1))
+                    if unit.startswith("month") and 1 <= count <= 12:
+                        other_start = dt.date.fromisoformat(min(w[1] for w in other))
+                        end = other_start.replace(day=1) - dt.timedelta(days=1)
+                        start = _month_start(end, count - 1)
+                        period[:] = [(previous.start(), start.isoformat(), end.isoformat())]
+                    else:
+                        count *= 7 if unit.startswith("week") else 1
+                    if not unit.startswith("month") and 1 <= count <= 366:
                         end = dt.date.fromisoformat(min(w[1] for w in other)) - dt.timedelta(days=1)
                         start = end - dt.timedelta(days=count - 1)
                         period[:] = [(previous.start(), start.isoformat(), end.isoformat())]
