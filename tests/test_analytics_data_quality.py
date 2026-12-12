@@ -87,6 +87,44 @@ def test_volume_empty_input_needs_explicit_date_range():
     assert bounded.value == 0
 
 
+def test_volume_anomalies_normalizes_time_in_date_bounds():
+    dates = pd.date_range("2025-01-01", periods=35, freq="D")
+    df = pd.DataFrame({"d": dates.repeat(10)})
+
+    result = dq.volume_anomalies(df, "d", start="2025-01-29T18:30:00", end="2025-02-04T23:59:00")
+
+    assert result.status == "pass"
+    assert result.value == 0
+
+
+@pytest.mark.parametrize("window", [True, False, 0, 1, 2, 3.5])
+def test_volume_anomalies_rejects_invalid_windows(window):
+    with pytest.raises(ValueError, match="window must be an integer of at least 3"):
+        dq.volume_anomalies(pd.DataFrame({"d": ["2025-01-01"]}), "d", window=window)
+
+
+@pytest.mark.parametrize("threshold", [0, -1, np.inf, np.nan, True])
+def test_volume_anomalies_rejects_invalid_z_thresholds(threshold):
+    with pytest.raises(ValueError, match="z_threshold must be a finite positive number"):
+        dq.volume_anomalies(pd.DataFrame({"d": ["2025-01-01"]}), "d", z_threshold=threshold)
+
+
+@pytest.mark.parametrize("minimum", [-1, np.inf, np.nan, True])
+def test_volume_anomalies_rejects_invalid_gap_expectations(minimum):
+    with pytest.raises(
+        ValueError, match="min_expected_for_gap must be a finite non-negative number"
+    ):
+        dq.volume_anomalies(pd.DataFrame({"d": ["2025-01-01"]}), "d", min_expected_for_gap=minimum)
+
+
+def test_volume_anomalies_rejects_invalid_date_ranges():
+    df = pd.DataFrame({"d": ["2025-01-01"]})
+    with pytest.raises(ValueError, match="start and end must be valid calendar dates"):
+        dq.volume_anomalies(df, "d", start="not-a-date", end="2025-01-02")
+    with pytest.raises(ValueError, match="start must be on or before end"):
+        dq.volume_anomalies(df, "d", start="2025-01-03", end="2025-01-02")
+
+
 def test_test_record_leakage(demo_tables):
     contacts = demo_tables["contacts"]
     leaked = dq.test_record_leakage(contacts, text_columns=[])

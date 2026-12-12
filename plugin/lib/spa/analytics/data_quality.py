@@ -11,10 +11,12 @@ contract and the checks see the same rows an analysis would.
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date
+from numbers import Integral, Real
 from typing import Any, Literal
 
 import numpy as np
@@ -265,11 +267,37 @@ def volume_anomalies(
     ``min_expected_for_gap`` rows were expected, are returned in ``data`` with columns
     ``date``, ``count``, ``expected``, ``z``, ``kind`` (``spike``, ``drop`` or ``gap``).
     """
+    if date_column not in df.columns:
+        raise ValueError(f"date_column {date_column!r} is missing from the data")
+    if isinstance(window, bool) or not isinstance(window, Integral) or window < 3:
+        raise ValueError("window must be an integer of at least 3 comparable days")
+    if (
+        isinstance(z_threshold, bool)
+        or not isinstance(z_threshold, Real)
+        or not math.isfinite(z_threshold)
+        or z_threshold <= 0
+    ):
+        raise ValueError("z_threshold must be a finite positive number")
+    if (
+        isinstance(min_expected_for_gap, bool)
+        or not isinstance(min_expected_for_gap, Real)
+        or not math.isfinite(min_expected_for_gap)
+        or min_expected_for_gap < 0
+    ):
+        raise ValueError("min_expected_for_gap must be a finite non-negative number")
+
     dates = pd.to_datetime(df[date_column]).dt.normalize()
     if dates.empty and (start is None or end is None):
         return CheckResult(f"volume:{date_column}", "warn", "no rows or date range available", 0)
-    lo = pd.Timestamp(start) if start is not None else dates.min()
-    hi = pd.Timestamp(end) if end is not None else dates.max()
+    try:
+        lo = pd.Timestamp(start).normalize() if start is not None else dates.min()
+        hi = pd.Timestamp(end).normalize() if end is not None else dates.max()
+    except (TypeError, ValueError) as exc:
+        raise ValueError("start and end must be valid calendar dates") from exc
+    if pd.isna(lo) or pd.isna(hi):
+        raise ValueError("start and end must be valid calendar dates")
+    if lo > hi:
+        raise ValueError("start must be on or before end")
     idx = pd.date_range(lo, hi, freq="D")
     counts = dates.value_counts().reindex(idx, fill_value=0).astype(float)
 
