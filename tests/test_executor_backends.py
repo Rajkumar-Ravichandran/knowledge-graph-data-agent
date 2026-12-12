@@ -69,6 +69,37 @@ def test_backend_without_cache_identity_cannot_reuse_another_source_result(graph
     assert second.df["n"].tolist() == [2]
 
 
+def test_result_cache_isolated_by_sql_dialect(graph, tmp_path):
+    class DialectBackend:
+        name = "warehouse"
+
+        def __init__(self, dialect, value):
+            self.dialect = dialect
+            self.value = value
+            self.calls = 0
+
+        def cache_token(self):
+            return "same-snapshot"
+
+        def query(self, sql):
+            self.calls += 1
+            return pd.DataFrame({"value": [self.value]})
+
+    cache = QueryCache(tmp_path / "q")
+    sql = "SELECT 1 / 2 AS value"
+    duckdb = DialectBackend("duckdb", 0.5)
+    postgres = DialectBackend("postgres", 0)
+
+    duckdb_result = run_sql(sql, graph, backend=duckdb, cache=cache)
+    postgres_result = run_sql(sql, graph, backend=postgres, cache=cache)
+
+    assert not duckdb_result.cached
+    assert not postgres_result.cached
+    assert duckdb_result.df["value"].tolist() == [0.5]
+    assert postgres_result.df["value"].tolist() == [0]
+    assert duckdb.calls == postgres.calls == 1
+
+
 def test_disabling_cache_skips_backend_cache_identity(graph, tmp_path):
     class Backend:
         name, dialect = "warehouse", "duckdb"
@@ -203,7 +234,7 @@ def test_duckdb_backend_rejects_results_over_row_limit(spa_env):
 def test_executor_rejects_oversized_cached_and_custom_backend_results(graph, tmp_path):
     oversized = pd.DataFrame({"n": range(backends.MAX_RESULT_ROWS + 1)})
     cache = QueryCache(tmp_path / "q")
-    cache.put(OK_SQL, "custom|snapshot", oversized)
+    cache.put(OK_SQL, "custom|duckdb|snapshot", oversized)
 
     class CachedBackend:
         name, dialect = "custom", "duckdb"
