@@ -226,6 +226,32 @@ def test_change_noise_and_insufficient_data():
     assert m.verdict == "improved"
 
 
+@pytest.mark.parametrize(
+    ("values", "message"),
+    [
+        ((float("nan"), 1.0, 10, 2.0, 1.0, 10), "means and standard deviations must be finite"),
+        ((1.0, -1.0, 10, 2.0, 1.0, 10), "standard deviations must be non-negative"),
+        ((1.0, 1.0, -1, 2.0, 1.0, 10), "sample sizes must be non-negative integers"),
+    ],
+)
+def test_mean_change_rejects_invalid_summaries_even_below_minimum_volume(values, message):
+    with pytest.raises(ValueError, match=message):
+        st.mean_change(*values)
+
+
+@pytest.mark.parametrize("min_n", [-1, 1.5, True])
+def test_change_helpers_reject_invalid_minimum_sample_size(min_n):
+    weekly = pd.DataFrame({"week": ["2025-01-05"], "k": [1], "n": [10]})
+    calls = (
+        lambda: st.proportion_change(1, 10, 2, 10, min_n=min_n),
+        lambda: st.mean_change(1.0, 1.0, 10, 2.0, 1.0, 10, min_n=min_n),
+        lambda: st.wow_change(weekly, "k", "n", min_n=min_n),
+    )
+    for run in calls:
+        with pytest.raises(ValueError, match="min_n must be a non-negative integer"):
+            run()
+
+
 def test_rate_change_helpers_reject_fractional_counts_before_insufficient_data():
     with pytest.raises(ValueError, match="counts must be non-negative integers"):
         st.proportion_change(1.5, 10, 2, 10)
