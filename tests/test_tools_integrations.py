@@ -142,6 +142,34 @@ def test_local_archive_refuses_planted_symlink(report, tmp_path, monkeypatch):
     assert not (tmp_path / "created-through-link.txt").exists()
 
 
+def test_local_archive_does_not_follow_source_symlink_swapped_after_validation(
+    report, tmp_path, monkeypatch
+):
+    arch = tmp_path / "arch"
+    monkeypatch.setenv("SPA_ARCHIVE_DIR", str(arch))
+    victim = tmp_path / "private.txt"
+    victim.write_text("private data")
+    original_hash = archive._sha256
+    swapped = False
+
+    def swap_source_after_hash(path):
+        nonlocal swapped
+        digest = original_hash(path)
+        if path == report and not swapped:
+            report.unlink()
+            report.symlink_to(victim)
+            swapped = True
+        return digest
+
+    monkeypatch.setattr(archive, "_sha256", swap_source_after_hash)
+    with pytest.raises(archive.ArchiveError, match="not a regular file"):
+        archive.archive_output(report, "rca", today=DAY)
+
+    assert swapped
+    assert victim.read_text() == "private data"
+    assert not (arch / "rca" / DAY.isoformat() / "rca.md").exists()
+
+
 def test_archive_only_takes_regular_files_from_the_output_dir(report, tmp_path, monkeypatch):
     monkeypatch.setenv("SPA_ARCHIVE_DIR", str(tmp_path / "arch"))
     secret = tmp_path / "id_rsa"

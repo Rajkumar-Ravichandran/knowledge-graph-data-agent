@@ -24,6 +24,7 @@ import datetime as dt
 import hashlib
 import os
 import re
+import stat
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -79,23 +80,33 @@ class LocalBackend:
         dest.parent.mkdir(parents=True, exist_ok=True)
         if dest.parent.resolve() != (self.root.resolve() / key).parent:
             raise ArchiveError(f"{dest.parent} is redirected by a symlink; refusing to write")
+        try:
+            source_fd = os.open(src, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        except OSError:
+            raise ArchiveError(f"{src} is not a regular file") from None
+        if not stat.S_ISREG(os.fstat(source_fd).st_mode):
+            os.close(source_fd)
+            raise ArchiveError(f"{src} is not a regular file")
         target = dest.with_name(f".{dest.name}.partial") if overwrite else dest
         flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
         try:
             fd = os.open(target, flags, 0o600)
         except FileExistsError:
+            os.close(source_fd)
             raise ArchiveError(
                 f"{target} already exists; pass overwrite=True to replace it"
             ) from None
         try:
-            with os.fdopen(fd, "wb") as out, src.open("rb") as inp:
+            with os.fdopen(fd, "wb") as out, os.fdopen(source_fd, "rb") as inp:
+                source_fd = -1
                 for chunk in iter(lambda: inp.read(1 << 20), b""):
                     out.write(chunk)
             if overwrite:
                 os.replace(target, dest)  # replaces a symlink itself, never its target
         except BaseException:
-            if overwrite:
-                target.unlink(missing_ok=True)
+            if source_fd >= 0:
+                os.close(source_fd)
+            target.unlink(missing_ok=True)
             raise
         return str(dest)
 
