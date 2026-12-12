@@ -149,13 +149,20 @@ class TestResult:
     note: str = ""
 
 
+def _validate_binomial_counts(k: int, n: int) -> None:
+    if any(isinstance(value, bool) or not isinstance(value, (int, np.integer)) for value in (k, n)):
+        raise ValueError("counts must be non-negative integers")
+    if n < 0 or k < 0 or k > n:
+        raise ValueError("need 0 <= k <= n")
+
+
 def wilson_interval(k: int, n: int, confidence: float = 0.95) -> tuple[float, float]:
     """Wilson score interval for a binomial proportion ``k / n``.
 
     Well behaved at ``k = 0`` and ``k = n``. Returns ``(nan, nan)`` when ``n == 0``.
     """
-    if n < 0 or k < 0 or k > n:
-        raise ValueError("need 0 <= k <= n")
+    _validate_open_unit_interval(confidence, "confidence")
+    _validate_binomial_counts(k, n)
     if n == 0:
         return (float("nan"), float("nan"))
     z = z_critical(confidence)
@@ -183,9 +190,8 @@ def two_proportion_z(
     zero-width interval.
     """
     _validate_open_unit_interval(alpha, "alpha")
-    for k, n in ((k0, n0), (k1, n1)):
-        if n < 0 or k < 0 or k > n:
-            raise ValueError("need 0 <= k <= n for both groups")
+    _validate_binomial_counts(k0, n0)
+    _validate_binomial_counts(k1, n1)
     if n0 == 0 or n1 == 0:
         return TestResult(
             "two_proportion_z",
@@ -484,6 +490,8 @@ def proportion_change(
     if direction not in ("higher_better", "lower_better", "neutral"):
         raise ValueError(f"unknown direction {direction!r}")
     _validate_open_unit_interval(alpha, "alpha")
+    _validate_binomial_counts(k_prior, n_prior)
+    _validate_binomial_counts(k_current, n_current)
     p0 = k_prior / n_prior if n_prior else float("nan")
     p1 = k_current / n_current if n_current else float("nan")
     diff = p1 - p0
@@ -549,6 +557,8 @@ def wow_change(
         raise ValueError(f"unknown direction {direction!r}")
     _validate_open_unit_interval(alpha, "alpha")
     agg = weekly.groupby(week_col)[[numerator, denominator]].sum().sort_index()
+    for successes, trials in agg[[numerator, denominator]].itertuples(index=False, name=None):
+        _validate_binomial_counts(successes, trials)
     if len(agg) < 2:
         return ChangeResult(
             metric,
@@ -561,10 +571,10 @@ def wow_change(
         )
     prior, cur = agg.iloc[-2], agg.iloc[-1]
     return proportion_change(
-        int(prior[numerator]),
-        int(prior[denominator]),
-        int(cur[numerator]),
-        int(cur[denominator]),
+        prior[numerator],
+        prior[denominator],
+        cur[numerator],
+        cur[denominator],
         direction,
         metric,
         alpha,

@@ -42,6 +42,19 @@ def test_wilson_matches_reference_and_handles_edges():
         st.wilson_interval(5, 3)
 
 
+@pytest.mark.parametrize("count", [1.5, 1.0, True, float("nan"), float("inf")])
+def test_binomial_helpers_reject_non_integer_counts(count):
+    with pytest.raises(ValueError, match="counts must be non-negative integers"):
+        st.wilson_interval(count, 10)
+    with pytest.raises(ValueError, match="counts must be non-negative integers"):
+        st.two_proportion_z(count, 10, 2, 10)
+
+
+def test_wilson_validates_confidence_even_when_sample_is_empty():
+    with pytest.raises(ValueError, match="confidence"):
+        st.wilson_interval(0, 0, float("nan"))
+
+
 def test_two_proportion_detects_large_move():
     r = st.two_proportion_z(1760, 2000, 1700, 2000)
     assert r.significant and r.estimate == pytest.approx(-0.03)
@@ -211,6 +224,17 @@ def test_change_noise_and_insufficient_data():
     assert st.proportion_change(5, 10, 9, 10).verdict == "insufficient_data"
     m = st.mean_change(10.0, 3.0, 500, 9.0, 3.0, 500, direction="lower_better")
     assert m.verdict == "improved"
+
+
+def test_rate_change_helpers_reject_fractional_counts_before_insufficient_data():
+    with pytest.raises(ValueError, match="counts must be non-negative integers"):
+        st.proportion_change(1.5, 10, 2, 10)
+
+    weekly = pd.DataFrame(
+        {"week": ["2025-01-05", "2025-01-12"], "k": [1.5, 2.0], "n": [10.0, 10.0]}
+    )
+    with pytest.raises(ValueError, match="counts must be non-negative integers"):
+        st.wow_change(weekly, "k", "n")
 
 
 def test_change_helpers_reject_unknown_direction_even_without_enough_data():
