@@ -170,7 +170,8 @@ def forward_looking_outcome(
         min_gap: Follow-ups closer than this are treated as the same event (duplicate rows).
             A follow-up must be strictly later than the event even when ``min_gap`` is zero.
         data_max_time: When given, events whose window is not fully observed get ``NA``
-            instead of a misleading ``0``.
+            instead of a misleading ``0``. If only one timestamp is timezone-aware, naive
+            timestamps are interpreted in that timestamp's timezone.
 
     Returns:
         A nullable ``Int8`` Series aligned to ``events.index`` with 1, 0 or ``<NA>``.
@@ -183,6 +184,15 @@ def forward_looking_outcome(
         raise ValueError("min_gap must be non-negative and shorter than window")
 
     t = pd.to_datetime(events[time_column])
+    data_max = _timestamp(data_max_time, "data_max_time") if data_max_time is not None else None
+    event_tz = t.dt.tz
+    if data_max is not None:
+        if event_tz is not None and data_max.tzinfo is None:
+            # A naive cutoff accompanying zoned event data is in that data's local timezone.
+            data_max = data_max.tz_localize(event_tz)
+        elif event_tz is None and data_max.tzinfo is not None:
+            # Likewise, interpret naive event timestamps in the cutoff's timezone.
+            t = t.dt.tz_localize(data_max.tzinfo)
     valid = events[entity_column].notna().to_numpy() & t.notna().to_numpy()
     work = pd.DataFrame(
         {
@@ -202,8 +212,7 @@ def forward_looking_outcome(
         result[grp["pos"].to_numpy()] = (right > left).astype("int8")
     out = pd.Series(result, index=events.index).astype("Int8")
     out[~valid] = pd.NA
-    if data_max_time is not None:
-        data_max = _timestamp(data_max_time, "data_max_time")
+    if data_max is not None:
         unobserved = (t + win) > data_max
         out[unobserved.to_numpy()] = pd.NA
     return out
