@@ -472,6 +472,15 @@ def event_study(
         alpha: Significance level for intervals.
     """
     require_confirmed(brief, "event_study")
+    if isinstance(leads, bool) or not isinstance(leads, (int, np.integer)) or leads < 1:
+        raise ValueError("leads must be a positive integer")
+    if isinstance(lags, bool) or not isinstance(lags, (int, np.integer)) or lags < 0:
+        raise ValueError("lags must be a nonnegative integer")
+    if isinstance(reference, bool) or not isinstance(reference, (int, np.integer)):
+        raise ValueError("reference must be an integer")
+    if not -leads <= reference <= lags:
+        raise ValueError("reference must lie within the event-time window")
+
     y_col = _pick("outcome", outcome, brief.outcome if brief else None)
     u_col = _pick("unit", unit, brief.unit if brief else None)
     t_col = _pick("time", time, brief.time if brief else None)
@@ -493,6 +502,10 @@ def event_study(
         ]
     )
     rel = pd.Series(relative_time, index=data.index).clip(-leads, lags)
+    if not np.isfinite(cohort_labels).any():
+        raise ValueError("at least one treated unit is required")
+    if not ((rel.to_numpy() == reference) & np.isfinite(cohort_labels)).any():
+        raise ValueError("reference period must include at least one treated observation")
     ks = [k for k in range(-leads, lags + 1) if k != reference]
     D = np.column_stack([((rel == k) & np.isfinite(cohort_labels)).to_numpy(float) for k in ks])
     keep = D.std(axis=0) > 0
