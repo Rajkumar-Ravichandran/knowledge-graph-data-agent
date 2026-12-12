@@ -124,9 +124,26 @@ def _aggregate(frame: pd.DataFrame, slice_col: str, num: str, den: str) -> pd.Da
     missing = {slice_col, num, den} - set(frame.columns)
     if missing:
         raise KeyError(f"rate/mix input is missing columns: {sorted(missing)}")
-    out = frame.groupby(slice_col, dropna=False)[[num, den]].sum().astype(float)
-    if (out[den] < 0).any():
+    if len({slice_col, num, den}) != 3:
+        raise ValueError("slice, numerator and denominator columns must be distinct")
+
+    values = frame[[slice_col, num, den]].copy()
+    try:
+        values[num] = pd.to_numeric(values[num], errors="raise").astype(float)
+        values[den] = pd.to_numeric(values[den], errors="raise").astype(float)
+    except (TypeError, ValueError):
+        raise ValueError("numerators and denominators must be numeric") from None
+    counts = values[[num, den]].to_numpy(dtype=float)
+    if not np.isfinite(counts).all():
+        raise ValueError("numerators and denominators must be present and finite")
+    if (values[den] < 0).any():
         raise ValueError("denominators must be non-negative")
+    if ((values[den] == 0) & (values[num] != 0)).any():
+        raise ValueError("numerators must be zero when denominators are zero")
+
+    out = values.groupby(slice_col, dropna=False)[[num, den]].sum().astype(float)
+    if not np.isfinite(out[[num, den]].to_numpy(dtype=float)).all():
+        raise ValueError("aggregated numerators and denominators must be finite")
     return out.rename(columns={num: "num", den: "den"})
 
 
@@ -154,7 +171,8 @@ def decompose_frames(
         A :class:`RateMixResult`.
 
     Raises:
-        ValueError: If either period has a zero total denominator or ``method`` is unknown.
+        ValueError: If either period has a zero total denominator, input counts are invalid,
+            or ``method`` is unknown.
     """
     if method not in ("midpoint", "base"):
         raise ValueError(f"unknown method {method!r}; use 'midpoint' or 'base'")

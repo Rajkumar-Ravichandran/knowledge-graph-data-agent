@@ -88,3 +88,41 @@ def test_zero_denominator_period_rejected():
         decompose_frames(_frame([("a", 0, 0)]), _frame([("a", 1, 2)]))
     with pytest.raises(ValueError):
         decompose_frames(_frame([("a", 1, 2)]), _frame([("a", 1, 2)]), method="nope")
+
+
+@pytest.mark.parametrize(
+    ("column", "value", "message"),
+    [
+        ("numerator", np.nan, "present and finite"),
+        ("denominator", np.nan, "present and finite"),
+        ("numerator", np.inf, "present and finite"),
+        ("denominator", -np.inf, "present and finite"),
+        ("denominator", -1, "non-negative"),
+    ],
+)
+def test_invalid_count_rows_are_rejected_even_when_the_slice_sum_looks_valid(
+    column, value, message
+):
+    base = _frame([("a", 10, 10), ("a", 5, 5)])
+    base[["numerator", "denominator"]] = base[["numerator", "denominator"]].astype(float)
+    base.loc[0, column] = value
+    comparison = _frame([("a", 12, 20)])
+
+    with pytest.raises(ValueError, match=message):
+        decompose_frames(base, comparison)
+
+
+def test_missing_numerator_is_not_silently_counted_as_zero():
+    base = _frame([("a", np.nan, 100)])
+    comparison = _frame([("a", 50, 100)])
+
+    with pytest.raises(ValueError, match="present and finite"):
+        decompose_frames(base, comparison)
+
+
+def test_nonzero_numerator_with_zero_denominator_is_rejected():
+    base = _frame([("a", 10, 0), ("a", 5, 10)])
+    comparison = _frame([("a", 12, 20)])
+
+    with pytest.raises(ValueError, match="denominators are zero"):
+        decompose_frames(base, comparison)
