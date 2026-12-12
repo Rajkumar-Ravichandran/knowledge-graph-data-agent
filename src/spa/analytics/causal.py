@@ -197,7 +197,9 @@ def _validate_panel_keys(df: pd.DataFrame, unit: str, time: str) -> None:
     if df[[unit, time]].isna().any().any():
         raise ValueError("unit and time identifiers must not be missing")
     if df.duplicated([unit, time]).any():
-        raise ValueError("panel estimators require one row per unit-period; aggregate duplicates first")
+        raise ValueError(
+            "panel estimators require one row per unit-period; aggregate duplicates first"
+        )
 
 
 def _validate_unit_constant(df: pd.DataFrame, unit: str, column: str, label: str) -> None:
@@ -212,7 +214,9 @@ def _validate_period_labels(times: np.ndarray, cohorts: np.ndarray) -> None:
     if not np.isfinite(times).all():
         raise ValueError("time labels must be finite")
     if np.isneginf(cohorts).any():
-        raise ValueError("cohort labels must not be negative infinity; use NaN or positive infinity")
+        raise ValueError(
+            "cohort labels must not be negative infinity; use NaN or positive infinity"
+        )
 
 
 # ---------------------------------------------------------------------------
