@@ -356,6 +356,29 @@ def volume_anomalies(
 # ---------------------------------------------------------------------------
 
 
+def _parse_test_flag(value: Any) -> bool:
+    """Interpret common warehouse boolean encodings without Python truthiness."""
+    try:
+        missing = pd.isna(value)
+    except (TypeError, ValueError):
+        missing = False
+    if isinstance(missing, (bool, np.bool_)) and missing:
+        return False
+    if isinstance(value, (bool, np.bool_)):
+        return bool(value)
+    if isinstance(value, Real):
+        if math.isfinite(value) and value in (0, 1):
+            return bool(value)
+        raise ValueError("test flag values must use boolean, 0/1, or true/false encodings")
+    if isinstance(value, str):
+        normalized = value.strip().casefold()
+        if normalized in {"true", "1", "yes", "y", "on"}:
+            return True
+        if normalized in {"false", "0", "no", "n", "off", ""}:
+            return False
+    raise ValueError("test flag values must use boolean, 0/1, or true/false encodings")
+
+
 def test_record_leakage(
     df: pd.DataFrame,
     flag_column: str | None = "is_test",
@@ -365,16 +388,17 @@ def test_record_leakage(
 ) -> CheckResult:
     """Detect test or synthetic-QA records that should have been filtered out.
 
-    Counts rows where ``flag_column`` is truthy, plus rows where any of ``text_columns``
-    (default: every string column) matches one of ``patterns`` (case-insensitive). Fails when
-    the leaked share exceeds ``max_rate``.
+    Counts rows where ``flag_column`` is true (accepting booleans, 0/1, and common textual
+    boolean encodings), plus rows where any of ``text_columns`` (default: every string column)
+    matches one of ``patterns`` (case-insensitive). Missing flag values count as false; invalid
+    non-missing flag values raise ``ValueError``. Fails when the leaked share exceeds ``max_rate``.
     """
     max_rate = _validate_rate(max_rate, "max_rate")
     n = len(df)
     mask = pd.Series(False, index=df.index)
     reasons = []
     if flag_column and flag_column in df.columns:
-        flagged = df[flag_column].fillna(False).astype(bool)
+        flagged = df[flag_column].map(_parse_test_flag).astype(bool)
         if flagged.any():
             reasons.append(f"{int(flagged.sum())} flagged by {flag_column}")
         mask |= flagged
