@@ -92,9 +92,9 @@ _DENIED_FUNCTIONS = {
     "http_post_form",
     "http_post_multipart",
 }
-# Whole families of DuckDB functions that read files, catalogs, secrets or settings.
+# Whole function families that read external data or state, or have side effects.
 _DENIED_PREFIXES = ("read_", "duckdb_", "pragma_", "sqlite_", "postgres_", "mysql_", "iceberg_")
-_DENIED_PREFIXES += ("delta_", "parquet_", "glob")
+_DENIED_PREFIXES += ("delta_", "parquet_", "glob", "pg_advisory_", "pg_try_advisory_")
 _DENIED_SUFFIXES = ("_scan", "_metadata", "_attach")
 
 # The only functions allowed where a table goes (`FROM f(...)`). They generate rows and read
