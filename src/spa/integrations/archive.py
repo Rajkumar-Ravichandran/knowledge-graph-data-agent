@@ -27,7 +27,7 @@ import re
 import stat
 import sys
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Protocol
 
 from spa.paths import output_dir, spa_home
@@ -72,8 +72,22 @@ def _sha256_fd(fd: int) -> str:
     return digest.hexdigest()
 
 
-def _open_directory_path(path: Path) -> int:
-    """Open an absolute directory by walking from / without following symlinks."""
+def _open_child_directory(parent_fd: int, name: str, create: bool) -> int:
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    try:
+        return os.open(name, flags, dir_fd=parent_fd)
+    except FileNotFoundError:
+        if not create:
+            raise
+    try:
+        os.mkdir(name, 0o700, dir_fd=parent_fd)
+    except FileExistsError:
+        pass
+    return os.open(name, flags, dir_fd=parent_fd)
+
+
+def _open_directory_path(path: Path, create: bool = False) -> int:
+    """Open a directory by walking from /, optionally creating missing components."""
     if not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
         raise ArchiveError("local archiving requires directory no-follow support")
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
@@ -81,13 +95,58 @@ def _open_directory_path(path: Path) -> int:
     fd = os.open(os.sep, flags)
     try:
         for part in absolute.parts[1:]:
-            next_fd = os.open(part, flags, dir_fd=fd)
+            next_fd = _open_child_directory(fd, part, create)
             os.close(fd)
             fd = next_fd
         return fd
     except BaseException:
         os.close(fd)
         raise
+
+
+def _archive_key_parts(key: str) -> tuple[str, ...]:
+    parts = PurePosixPath(key).parts
+    if (
+        not parts
+        or PurePosixPath(key).is_absolute()
+        or any(part in {".", ".."} for part in parts)
+        or "/".join(parts) != key
+        or "\\" in key
+    ):
+        raise ArchiveError("archive key must be a normalized relative path")
+    return parts
+
+
+def _open_key_parent(root_fd: int, key: str, create: bool) -> tuple[int, str]:
+    parts = _archive_key_parts(key)
+    directory_fd = os.dup(root_fd)
+    try:
+        for part in parts[:-1]:
+            next_fd = _open_child_directory(directory_fd, part, create)
+            os.close(directory_fd)
+            directory_fd = next_fd
+        return directory_fd, parts[-1]
+    except BaseException:
+        os.close(directory_fd)
+        raise
+
+
+def _open_archive_file(root: Path, key: str) -> int:
+    root_fd = _open_directory_path(root)
+    parent_fd = -1
+    try:
+        parent_fd, name = _open_key_parent(root_fd, key, create=False)
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=parent_fd)
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            os.close(fd)
+            raise ArchiveError("archived output is not a regular file")
+        return fd
+    except OSError:
+        raise ArchiveError("cannot access archived output without following symlinks") from None
+    finally:
+        if parent_fd >= 0:
+            os.close(parent_fd)
+        os.close(root_fd)
 
 
 def _open_source_beneath(root: Path, src: Path) -> int:
@@ -134,53 +193,92 @@ class LocalBackend:
     name = "local"
 
     def __init__(self, root: Path | None = None):
-        self.root = Path(root or os.environ.get("SPA_ARCHIVE_DIR") or spa_home() / "archive")
+        self.root = Path(
+            root or os.environ.get("SPA_ARCHIVE_DIR") or spa_home() / "archive"
+        ).expanduser()
 
     def store(self, src: Path, key: str, overwrite: bool, source_root: Path | None = None) -> str:
         source_fd = _open_source_beneath(source_root or src.parent, src)
         return self.store_fd(source_fd, key, overwrite)
 
     def store_fd(self, source_fd: int, key: str, overwrite: bool) -> str:
+        root_fd = -1
+        parent_fd = -1
+        target_fd = -1
+        target_name = ""
         try:
-            dest = self.root / key
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            if dest.parent.resolve() != (self.root.resolve() / key).parent:
-                raise ArchiveError(f"{dest.parent} is redirected by a symlink; refusing to write")
-            target = dest.with_name(f".{dest.name}.partial") if overwrite else dest
-            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
-        except BaseException:
-            os.close(source_fd)
-            raise
-        try:
-            fd = os.open(target, flags, 0o600)
+            root_fd = _open_directory_path(self.root, create=True)
+            parent_fd, name = _open_key_parent(root_fd, key, create=True)
+            target_name = f".{name}.partial" if overwrite else name
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+            target_fd = os.open(target_name, flags, 0o600, dir_fd=parent_fd)
         except FileExistsError:
             os.close(source_fd)
+            if parent_fd >= 0:
+                os.close(parent_fd)
+            if root_fd >= 0:
+                os.close(root_fd)
             raise ArchiveError(
-                f"{target} already exists; pass overwrite=True to replace it"
+                f"{target_name} already exists; pass overwrite=True to replace it"
             ) from None
         except BaseException:
             os.close(source_fd)
+            if parent_fd >= 0:
+                os.close(parent_fd)
+            if root_fd >= 0:
+                os.close(root_fd)
             raise
+        out_stream = None
+        inp_stream = None
         try:
-            inp = os.fdopen(source_fd, "rb")
+            out_stream = os.fdopen(target_fd, "wb")
+            target_fd = -1
+            inp_stream = os.fdopen(source_fd, "rb")
             source_fd = -1
-            with os.fdopen(fd, "wb") as out, inp:
-                for chunk in iter(lambda: inp.read(1 << 20), b""):
-                    out.write(chunk)
+            with out_stream, inp_stream:
+                for chunk in iter(lambda: inp_stream.read(1 << 20), b""):
+                    out_stream.write(chunk)
             if overwrite:
-                os.replace(target, dest)  # replaces a symlink itself, never its target
+                os.replace(
+                    target_name,
+                    name,
+                    src_dir_fd=parent_fd,
+                    dst_dir_fd=parent_fd,
+                )
         except BaseException:
+            if inp_stream is not None:
+                inp_stream.close()
+            if out_stream is not None:
+                out_stream.close()
             if source_fd >= 0:
                 os.close(source_fd)
-            target.unlink(missing_ok=True)
+            if target_fd >= 0:
+                os.close(target_fd)
+            try:
+                os.unlink(target_name, dir_fd=parent_fd)
+            except FileNotFoundError:
+                pass
             raise
-        return str(dest)
+        finally:
+            if parent_fd >= 0:
+                os.close(parent_fd)
+            if root_fd >= 0:
+                os.close(root_fd)
+        return str(self.root / key)
 
     def size(self, key: str) -> int:
-        return (self.root / key).stat().st_size
+        fd = _open_archive_file(self.root, key)
+        try:
+            return os.fstat(fd).st_size
+        finally:
+            os.close(fd)
 
     def sha256(self, key: str) -> str:
-        return _sha256(self.root / key)
+        fd = _open_archive_file(self.root, key)
+        try:
+            return _sha256_fd(fd)
+        finally:
+            os.close(fd)
 
 
 class S3Backend:

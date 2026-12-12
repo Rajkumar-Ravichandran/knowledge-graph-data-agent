@@ -203,15 +203,14 @@ def test_local_archive_closes_source_fd_when_destination_open_fails(report, tmp_
     monkeypatch.setenv("SPA_ARCHIVE_DIR", str(arch))
     original_open = archive.os.open
     source_fds = []
-    destination = arch / "rca" / DAY.isoformat() / report.name
 
     def fail_destination_open(path, flags, *args, **kwargs):
+        if kwargs.get("dir_fd") is not None and flags & archive.os.O_CREAT:
+            raise PermissionError("synthetic destination-open failure")
         if kwargs.get("dir_fd") is not None and not flags & archive.os.O_DIRECTORY:
             fd = original_open(path, flags, *args, **kwargs)
             source_fds.append(fd)
             return fd
-        if path == destination:
-            raise PermissionError("synthetic destination-open failure")
         return original_open(path, flags, *args, **kwargs)
 
     monkeypatch.setattr(archive.os, "open", fail_destination_open)
@@ -221,6 +220,48 @@ def test_local_archive_closes_source_fd_when_destination_open_fails(report, tmp_
     assert len(source_fds) == 1
     with pytest.raises(OSError):
         archive.os.fstat(source_fds[0])
+
+
+@pytest.mark.parametrize("overwrite", [False, True])
+def test_local_archive_destination_parent_swap_cannot_redirect_write(
+    report, tmp_path, monkeypatch, overwrite
+):
+    arch = tmp_path / "arch"
+    monkeypatch.setenv("SPA_ARCHIVE_DIR", str(arch))
+    private_dir = tmp_path / "outside"
+    private_dir.mkdir()
+    private = private_dir / report.name
+    private.write_text("private data")
+    if overwrite:
+        archive.archive_output(report, "rca", today=DAY)
+
+    destination_parent = arch / "rca" / DAY.isoformat()
+    moved_parent = tmp_path / "moved-archive-parent"
+    target_name = f".{report.name}.partial" if overwrite else report.name
+    original_open = archive.os.open
+    swapped = False
+
+    def swap_parent_before_destination_open(path, flags, *args, **kwargs):
+        nonlocal swapped
+        if (
+            kwargs.get("dir_fd") is not None
+            and flags & archive.os.O_CREAT
+            and path == target_name
+            and not swapped
+        ):
+            destination_parent.rename(moved_parent)
+            destination_parent.symlink_to(private_dir, target_is_directory=True)
+            swapped = True
+        return original_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(archive.os, "open", swap_parent_before_destination_open)
+    with pytest.raises(archive.ArchiveError, match="without following symlinks"):
+        archive.archive_output(report, "rca", today=DAY, overwrite=overwrite)
+
+    assert swapped
+    assert private.read_text() == "private data"
+    assert (moved_parent / report.name).read_text() == report.read_text()
+    assert not (moved_parent / f".{report.name}.partial").exists()
 
 
 def test_archive_only_takes_regular_files_from_the_output_dir(report, tmp_path, monkeypatch):
