@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 
 import duckdb
 import pytest
@@ -83,15 +84,45 @@ def test_kg_checks(tmp_path):
     assert checks["staged drafts"].detail.startswith("1 awaiting")
 
 
-def test_git_hooks_check(tmp_path):
+def test_git_hooks_check(monkeypatch, tmp_path):
     assert doctor.check_git_hooks(tmp_path).detail.startswith("not a git checkout")
     (tmp_path / ".git" / "hooks").mkdir(parents=True)
+    hook = tmp_path / ".git" / "hooks" / "pre-commit"
+    monkeypatch.setattr(
+        doctor.subprocess,
+        "run",
+        lambda args, **kwargs: subprocess.CompletedProcess(args, 0, str(hook), ""),
+    )
     assert doctor.check_git_hooks(tmp_path).status == "warn"
     target = tmp_path / "scripts" / "git_hooks" / "pre-commit"
     target.parent.mkdir(parents=True)
     target.write_text("#!/bin/sh\n")
-    (tmp_path / ".git" / "hooks" / "pre-commit").symlink_to(target)
+    hook.symlink_to(target)
     assert doctor.check_git_hooks(tmp_path).status == "ok"
+
+
+def test_git_hooks_check_resolves_worktree_common_git_dir(monkeypatch, tmp_path):
+    repo = tmp_path / "worktree"
+    repo.mkdir()
+    (repo / ".git").write_text("gitdir: /shared/repo/.git/worktrees/worktree\n")
+    scripts = repo / "scripts" / "git_hooks"
+    scripts.mkdir(parents=True)
+    target = scripts / "pre-commit"
+    target.write_text("#!/bin/sh\n")
+    shared_hook = tmp_path / "shared" / ".git" / "hooks" / "pre-commit"
+    shared_hook.parent.mkdir(parents=True)
+    shared_hook.symlink_to(target)
+
+    def git_path(args, **kwargs):
+        assert args == ["git", "-C", str(repo), "rev-parse", "--git-path", "hooks/pre-commit"]
+        return subprocess.CompletedProcess(args, 0, str(shared_hook), "")
+
+    monkeypatch.setattr(doctor.subprocess, "run", git_path)
+
+    check = doctor.check_git_hooks(repo)
+
+    assert check.status == "ok"
+    assert check.detail == "pre-commit hook installed"
 
 
 def test_adapter_checks(monkeypatch):
