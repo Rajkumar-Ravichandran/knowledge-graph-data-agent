@@ -14,6 +14,8 @@ All notable changes to this project are recorded here. The format follows
 - `AGENT_QUICKSTART.md` and `docs/TEMPLATE_PARITY.md` (public vs internal workflow map).
 - `docs/PUBLISH.md`, `scripts/verify_publish_ready.py`, and `make publish-check` for the
   pre-push gate.
+- Codex project-skill packaging generated from the shared `skills/` sources, with CI parity
+  checks alongside the Claude plugin bundle.
 - `.claude/settings.json` so Claude Code loads repo hooks without the plugin bundle.
 - `docs/MAINTAINER_SCOPE.md` for optional planned-work references in parity checks.
 - Weekly scheduled KG freshness validation with a manual GitHub Actions trigger.

@@ -124,6 +124,7 @@ flowchart LR
 | Voice of customer: TF-IDF search, trending, friction points | `src/spa/voc/`, `scripts/voc_query.py` | `scripts/voc_setup.sh` |
 | Repository crawler that stages table and SQL-pattern drafts | `src/spa/crawler/`, `scripts/crawl_github.py` | `python scripts/crawl_github.py crawl <path>` |
 | Agent layer: routing core, 24 skills, 2 subagents, 5 commands, hooks | `AGENTS.md`, `skills/`, `agents/`, `commands/`, `hooks/` | open the repo in your agent |
+| Codex project skills generated from the shared skill sources | `.agents/skills/`, `scripts/build_codex_skills.py` | automatically discovered when Codex opens the repo |
 | MCP server over the graph (markdown default, optional Neo4j) | `mcp_server/` | `python -m mcp_server --list-tools` |
 | Graph export and offline HTML view | `graph/` | `python graph/visualize.py --out ~/.spa/output/kg.html` |
 | Evals: golden SQL, trap queries, resolver and RCA suites | `eval/`, `src/spa/evals/` | `spa eval`, `spa eval-agent` |
@@ -139,6 +140,10 @@ matter which agent is driving.
 - **Claude Code, from a clone.** Open the repository. `CLAUDE.md` points the agent at
   `AGENTS.md`, the routing core (tiers, skills, policies). Skills in `skills/` call `spa`
   commands; the `analyst` and `specialist` subagents live in `agents/`.
+- **Codex.** Open the repository in Codex. Project skills are available from
+  `.agents/skills/` and are generated from `skills/` with
+  `python scripts/build_codex_skills.py`. The repository `AGENTS.md` remains the shared
+  routing and safety policy.
 - **Claude Code, as a plugin.** The repository root is a plugin marketplace
   (`.claude-plugin/marketplace.json`) that installs the bundle in `plugin/`. The bundle
   carries the skills, commands, hooks, the knowledge graph and the library, and creates its
@@ -209,13 +214,14 @@ automated production gate.
 | `knowledge_graph/` | The graph: `SCHEMA.md`, `INDEX.md`, `TARGETS.md`, `SOURCES.md`, typed node folders, `_templates/`, `_staged/` |
 | `src/spa/` | The library and CLI: `kg/`, `sql/`, `analytics/`, `voc/`, `crawler/`, `integrations/`, `evals/`, `data/`, `rca.py`, `judge.py`, `doctor.py`, `cli.py` |
 | `AGENTS.md`, `CLAUDE.md` | Routing core for every agent, and the Claude Code pointer to it |
-| `skills/`, `agents/`, `commands/`, `hooks/` | Skills, subagents, slash commands, hooks |
+| `skills/`, `agents/`, `commands/`, `hooks/` | Shared skills, subagents, slash commands, hooks |
+| `.agents/skills/` | Generated Codex project-skill bundle; rebuild from `skills/` |
 | `.claude-plugin/`, `plugin/` | Plugin manifest and marketplace; `plugin/` is generated, never hand-edited |
 | `.cursor/rules/` | Cursor rules |
 | `mcp_server/`, `graph/` | MCP server over the graph; graph export and visualisation |
 | `eval/` | Golden prompts, trap queries, runner, scorecards |
 | `config/` | `warehouse.yaml` (backend selection with `${ENV}` placeholders), `palette.yaml` (chart colours) |
-| `scripts/` | Maintainer tools: plugin build and parity check, scanner, crawler, freshness, VOC, Slack bridge, PR sweep, git hooks, setup |
+| `scripts/` | Maintainer tools: Claude plugin and Codex skill builds/parity checks, scanner, crawler, freshness, VOC, Slack bridge, PR sweep, git hooks, setup |
 | `tests/` | pytest suite, including a frozen copy of the demo graph in `tests/fixtures/kg/` |
 | `docs/` | Guides (below) and the GitHub Pages site (`docs/index.html`) |
 
@@ -260,9 +266,10 @@ tools that do not read `pyproject.toml`.
 ## Contributing
 
 1. Branch from `main`, and install the git hooks once: `bash scripts/git_hooks/install.sh`.
-2. Make the change. Follow [STYLE_GUIDE.md](STYLE_GUIDE.md). If you change anything that the
-   plugin bundles (skills, commands, hooks, `src/spa/`, the graph, `AGENTS.md`), rebuild it
-   with `.venv/bin/python scripts/build_plugin.py`.
+2. Make the change. Follow [STYLE_GUIDE.md](STYLE_GUIDE.md). If you change `skills/`, rebuild
+   both the Codex bundle (`.venv/bin/python scripts/build_codex_skills.py`) and the Claude
+   plugin (`.venv/bin/python scripts/build_plugin.py`). Rebuild the Claude plugin for changes
+   to commands, hooks, `src/spa/`, the graph or `AGENTS.md`.
 3. Run `make check`. It must pass, and `spa scan` must report 0 findings.
 4. Add a line to [CHANGELOG.md](CHANGELOG.md) under "Unreleased", and open a pull request.
 
