@@ -49,6 +49,8 @@ def test_date_parsing(text, window):
         ("rolling 2 weeks", ("2025-12-19", "2026-01-01")),
         ("past 2 weeks", ("2025-12-19", "2026-01-01")),
         ("previous 2 weeks", ("2025-12-18", "2025-12-31")),
+        ("previous 1 month", ("2025-12-01", "2025-12-31")),
+        ("previous 3 months", ("2025-10-01", "2025-12-31")),
         ("month to date", ("2026-01-01", "2026-01-01")),
         ("quarter-to-date", ("2026-01-01", "2026-01-01")),
         ("year to date", ("2026-01-01", "2026-01-01")),
@@ -181,6 +183,21 @@ def test_relative_periods_handle_calendar_boundaries_and_comparisons():
         "2026-01-04",
     )
     assert _dates("last 7 days", as_of) == ("2025-12-29", "2026-01-04")
+    assert _dates("previous 12 months", dt.date(2025, 1, 15)) == (
+        "2024-01-01",
+        "2024-12-31",
+    )
+    assert _dates("previous 1 month", dt.date(2024, 3, 15)) == (
+        "2024-02-01",
+        "2024-02-29",
+    )
+
+
+@pytest.mark.parametrize("text", ["previous 0 months", "previous 13 months"])
+def test_previous_calendar_month_window_rejects_out_of_range_counts(text):
+    _, _, problems = _periods(text, as_of=dt.date(2026, 1, 4))
+
+    assert problems == ["Previous calendar month windows must be between 1 and 12 months."]
 
 
 def test_last_quarter_compares_with_quarter_to_date(graph):
@@ -215,6 +232,19 @@ def test_rolling_week_windows_compare_as_independent_periods(graph):
         "2025-12-08",
         "2025-12-21",
     )
+    assert not any("Which period?" in item for item in r.needs_clarification)
+
+
+def test_previous_calendar_months_compare_with_window_before_other_period(graph):
+    r = resolve("FCR for previous 2 months vs Q1 2025", graph, as_of=dt.date(2026, 1, 4))
+
+    assert (r.start, r.end, r.compare_start, r.compare_end) == (
+        "2024-11-01",
+        "2024-12-31",
+        "2025-01-01",
+        "2025-03-31",
+    )
+    assert r.tier == 3
     assert not any("Which period?" in item for item in r.needs_clarification)
 
 
