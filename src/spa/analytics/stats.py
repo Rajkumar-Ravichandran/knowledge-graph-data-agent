@@ -33,6 +33,15 @@ Verdict = Literal[
 # ---------------------------------------------------------------------------
 
 
+def _validate_open_unit_interval(value: float, name: str) -> None:
+    if (
+        not isinstance(value, (int, float, np.integer, np.floating))
+        or not math.isfinite(value)
+        or not 0 < value < 1
+    ):
+        raise ValueError(f"{name} must be finite and strictly between 0 and 1")
+
+
 def normal_sf(z: float) -> float:
     """Upper-tail probability ``P(Z > z)`` of the standard normal."""
     return 0.5 * math.erfc(z / math.sqrt(2.0))
@@ -85,6 +94,7 @@ def normal_ppf(p: float) -> float:
 
 def z_critical(confidence: float = 0.95) -> float:
     """Two-sided critical value of the standard normal for ``confidence``."""
+    _validate_open_unit_interval(confidence, "confidence")
     return normal_ppf(1 - (1 - confidence) / 2)
 
 
@@ -101,6 +111,7 @@ def t_sf(t: float, dof: float) -> float:
 
 def t_critical(confidence: float, dof: float) -> float:
     """Two-sided Student-t critical value; normal critical value without SciPy."""
+    _validate_open_unit_interval(confidence, "confidence")
     if has_module("scipy") and math.isfinite(dof) and dof > 0:
         from scipy import stats as sps
 
@@ -171,6 +182,7 @@ def two_proportion_z(
     hybrid when either proportion sits at 0 or 1 so that zero-count cells do not produce a
     zero-width interval.
     """
+    _validate_open_unit_interval(alpha, "alpha")
     for k, n in ((k0, n0), (k1, n1)):
         if n < 0 or k < 0 or k > n:
             raise ValueError("need 0 <= k <= n for both groups")
@@ -219,6 +231,7 @@ def welch_from_summary(
     alpha: float = 0.05,
 ) -> TestResult:
     """Welch's unequal-variance t-test from summary statistics (Welch-Satterthwaite dof)."""
+    _validate_open_unit_interval(alpha, "alpha")
     if n0 < 2 or n1 < 2:
         return TestResult(
             "welch_t",
@@ -252,6 +265,7 @@ def welch_from_summary(
 
 def welch_t(a: Sequence[float], b: Sequence[float], alpha: float = 0.05) -> TestResult:
     """Welch's t-test of mean(b) against mean(a) on raw observations (NaNs dropped)."""
+    _validate_open_unit_interval(alpha, "alpha")
     x = np.asarray(a, float)
     y = np.asarray(b, float)
     x, y = x[~np.isnan(x)], y[~np.isnan(y)]
@@ -307,12 +321,7 @@ def _interval(reps: np.ndarray, est: float, confidence: float, method: str) -> t
 def _validate_bootstrap_options(n_boot: int, confidence: float, method: str) -> None:
     if isinstance(n_boot, bool) or not isinstance(n_boot, (int, np.integer)) or n_boot < 2:
         raise ValueError("n_boot must be an integer of at least 2")
-    if (
-        not isinstance(confidence, (int, float, np.integer, np.floating))
-        or not math.isfinite(confidence)
-        or not 0 < confidence < 1
-    ):
-        raise ValueError("confidence must be finite and strictly between 0 and 1")
+    _validate_open_unit_interval(confidence, "confidence")
     if method not in ("percentile", "basic"):
         raise ValueError("method must be 'percentile' or 'basic'")
 
@@ -449,6 +458,7 @@ def proportion_change(
     """
     if direction not in ("higher_better", "lower_better", "neutral"):
         raise ValueError(f"unknown direction {direction!r}")
+    _validate_open_unit_interval(alpha, "alpha")
     p0 = k_prior / n_prior if n_prior else float("nan")
     p1 = k_current / n_current if n_current else float("nan")
     diff = p1 - p0
@@ -476,6 +486,7 @@ def mean_change(
     """Direction-aware Welch test for a change in a mean metric (for example handle time)."""
     if direction not in ("higher_better", "lower_better", "neutral"):
         raise ValueError(f"unknown direction {direction!r}")
+    _validate_open_unit_interval(alpha, "alpha")
     diff = mean_current - mean_prior
     rel = diff / abs(mean_prior) if mean_prior else float("nan")
     if n_prior < min_n or n_current < min_n:
@@ -511,6 +522,7 @@ def wow_change(
     """
     if direction not in ("higher_better", "lower_better", "neutral"):
         raise ValueError(f"unknown direction {direction!r}")
+    _validate_open_unit_interval(alpha, "alpha")
     agg = weekly.groupby(week_col)[[numerator, denominator]].sum().sort_index()
     if len(agg) < 2:
         return ChangeResult(

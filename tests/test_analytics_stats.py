@@ -19,6 +19,17 @@ def test_normal_ppf_inverts_sf():
     assert st.z_critical(0.95) == pytest.approx(1.959964, abs=1e-5)
 
 
+@pytest.mark.parametrize("confidence", [0, 1, -0.1, float("nan"), float("inf")])
+def test_critical_values_and_intervals_reject_invalid_confidence(confidence):
+    for run in (
+        lambda: st.z_critical(confidence),
+        lambda: st.t_critical(confidence, 10),
+        lambda: st.wilson_interval(5, 10, confidence),
+    ):
+        with pytest.raises(ValueError, match="confidence"):
+            run()
+
+
 def test_wilson_matches_reference_and_handles_edges():
     lo, hi = st.wilson_interval(81, 263)
     assert (lo, hi) == pytest.approx((0.2553, 0.3662), abs=1e-3)
@@ -45,6 +56,22 @@ def test_two_proportion_zero_counts():
     assert one_zero.ci[0] > 0  # hybrid interval stays informative at a zero cell
     empty = st.two_proportion_z(0, 0, 5, 10)
     assert empty.p_value == 1.0 and not empty.significant
+
+
+@pytest.mark.parametrize("alpha", [0, 1, -0.1, float("nan"), float("inf")])
+def test_inference_helpers_reject_invalid_alpha_even_with_insufficient_data(alpha):
+    weekly = pd.DataFrame({"week": ["2025-01-05"], "k": [1], "n": [10]})
+    calls = (
+        lambda: st.two_proportion_z(60, 100, 50, 100, alpha),
+        lambda: st.welch_from_summary(10, 2, 10, 11, 2, 10, alpha),
+        lambda: st.welch_t([1, 2], [2, 3], alpha),
+        lambda: st.proportion_change(1, 10, 2, 10, alpha=alpha),
+        lambda: st.mean_change(1, 1, 10, 2, 1, 10, alpha=alpha),
+        lambda: st.wow_change(weekly, "k", "n", alpha=alpha),
+    )
+    for run in calls:
+        with pytest.raises(ValueError, match="alpha"):
+            run()
 
 
 def test_welch_summary_and_raw_agree():
