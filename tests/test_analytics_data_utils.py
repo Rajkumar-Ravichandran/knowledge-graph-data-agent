@@ -155,9 +155,7 @@ def test_observable_mask_uses_cutoff_calendar_date_consistent_with_window_helper
 
 
 def test_observable_mask_accepts_aware_event_on_ambiguous_local_midnight_day():
-    event_dates = pd.Series(
-        pd.to_datetime(["2025-11-02 12:00:00"]).tz_localize("America/Havana")
-    )
+    event_dates = pd.Series(pd.to_datetime(["2025-11-02 12:00:00"]).tz_localize("America/Havana"))
 
     mask = du.observable_mask(event_dates, 1, "2025-11-03")
 
