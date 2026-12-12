@@ -149,25 +149,78 @@ def test_local_archive_does_not_follow_source_symlink_swapped_after_validation(
     monkeypatch.setenv("SPA_ARCHIVE_DIR", str(arch))
     victim = tmp_path / "private.txt"
     victim.write_text("private data")
-    original_hash = archive._sha256
+    open_source = archive._open_source_beneath
     swapped = False
 
-    def swap_source_after_hash(path):
+    def swap_source_before_descriptor_walk(root, path):
         nonlocal swapped
-        digest = original_hash(path)
         if path == report and not swapped:
             report.unlink()
             report.symlink_to(victim)
             swapped = True
-        return digest
+        return open_source(root, path)
 
-    monkeypatch.setattr(archive, "_sha256", swap_source_after_hash)
+    monkeypatch.setattr(archive, "_open_source_beneath", swap_source_before_descriptor_walk)
     with pytest.raises(archive.ArchiveError, match="not a regular file"):
         archive.archive_output(report, "rca", today=DAY)
 
     assert swapped
     assert victim.read_text() == "private data"
     assert not (arch / "rca" / DAY.isoformat() / "rca.md").exists()
+
+
+def test_local_archive_rejects_parent_symlink_swapped_after_validation(
+    report, tmp_path, monkeypatch
+):
+    arch = tmp_path / "arch"
+    monkeypatch.setenv("SPA_ARCHIVE_DIR", str(arch))
+    parent = report.parent / "nested"
+    parent.mkdir()
+    nested_report = parent / "report.md"
+    nested_report.write_text("approved output")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    private = outside / "report.md"
+    private.write_text("private data")
+    moved_parent = tmp_path / "original-nested"
+    open_source = archive._open_source_beneath
+
+    def swap_parent_before_descriptor_walk(root, src):
+        parent.rename(moved_parent)
+        parent.symlink_to(outside, target_is_directory=True)
+        return open_source(root, src)
+
+    monkeypatch.setattr(archive, "_open_source_beneath", swap_parent_before_descriptor_walk)
+    with pytest.raises(archive.ArchiveError, match="not a regular file"):
+        archive.archive_output(nested_report, "rca", today=DAY)
+
+    assert private.read_text() == "private data"
+    assert not (arch / "rca" / DAY.isoformat() / "report.md").exists()
+
+
+def test_local_archive_closes_source_fd_when_destination_open_fails(report, tmp_path, monkeypatch):
+    arch = tmp_path / "arch"
+    monkeypatch.setenv("SPA_ARCHIVE_DIR", str(arch))
+    original_open = archive.os.open
+    source_fds = []
+    destination = arch / "rca" / DAY.isoformat() / report.name
+
+    def fail_destination_open(path, flags, *args, **kwargs):
+        if kwargs.get("dir_fd") is not None and not flags & archive.os.O_DIRECTORY:
+            fd = original_open(path, flags, *args, **kwargs)
+            source_fds.append(fd)
+            return fd
+        if path == destination:
+            raise PermissionError("synthetic destination-open failure")
+        return original_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(archive.os, "open", fail_destination_open)
+    with pytest.raises(PermissionError, match="destination-open failure"):
+        archive.archive_output(report, "rca", today=DAY)
+
+    assert len(source_fds) == 1
+    with pytest.raises(OSError):
+        archive.os.fstat(source_fds[0])
 
 
 def test_archive_only_takes_regular_files_from_the_output_dir(report, tmp_path, monkeypatch):

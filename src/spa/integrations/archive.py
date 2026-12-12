@@ -63,6 +63,67 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def _sha256_fd(fd: int) -> str:
+    digest = hashlib.sha256()
+    os.lseek(fd, 0, os.SEEK_SET)
+    with os.fdopen(os.dup(fd), "rb") as source:
+        for chunk in iter(lambda: source.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _open_directory_path(path: Path) -> int:
+    """Open an absolute directory by walking from / without following symlinks."""
+    if not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
+        raise ArchiveError("local archiving requires directory no-follow support")
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    absolute = Path(os.path.abspath(path))
+    fd = os.open(os.sep, flags)
+    try:
+        for part in absolute.parts[1:]:
+            next_fd = os.open(part, flags, dir_fd=fd)
+            os.close(fd)
+            fd = next_fd
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def _open_source_beneath(root: Path, src: Path) -> int:
+    """Open a regular file beneath root using no-follow directory descriptors."""
+    root = Path(os.path.abspath(root))
+    src = Path(os.path.abspath(src))
+    try:
+        relative = src.relative_to(root)
+    except ValueError:
+        raise ArchiveError(f"{src} is outside {root}; only agent outputs can be archived") from None
+    if not relative.parts or any(part in {".", ".."} for part in relative.parts):
+        raise ArchiveError(f"{src} is not a file beneath {root}")
+
+    directory_fd = _open_directory_path(root)
+    try:
+        directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+        for part in relative.parts[:-1]:
+            next_fd = os.open(part, directory_flags, dir_fd=directory_fd)
+            os.close(directory_fd)
+            directory_fd = next_fd
+        source_fd = os.open(relative.parts[-1], os.O_RDONLY | os.O_NOFOLLOW, dir_fd=directory_fd)
+    except OSError:
+        raise ArchiveError(f"{src} is not a regular file beneath {root}") from None
+    finally:
+        os.close(directory_fd)
+    try:
+        regular_file = stat.S_ISREG(os.fstat(source_fd).st_mode)
+    except BaseException:
+        os.close(source_fd)
+        raise
+    if not regular_file:
+        os.close(source_fd)
+        raise ArchiveError(f"{src} is not a regular file beneath {root}")
+    return source_fd
+
+
 def archive_key(kind: str, src: Path, today: dt.date | None = None) -> str:
     if not KIND_RE.match(kind):
         raise ArchiveError(f"kind {kind!r} must be a short lowercase slug, e.g. rca or adhoc")
@@ -75,20 +136,21 @@ class LocalBackend:
     def __init__(self, root: Path | None = None):
         self.root = Path(root or os.environ.get("SPA_ARCHIVE_DIR") or spa_home() / "archive")
 
-    def store(self, src: Path, key: str, overwrite: bool) -> str:
-        dest = self.root / key
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        if dest.parent.resolve() != (self.root.resolve() / key).parent:
-            raise ArchiveError(f"{dest.parent} is redirected by a symlink; refusing to write")
+    def store(self, src: Path, key: str, overwrite: bool, source_root: Path | None = None) -> str:
+        source_fd = _open_source_beneath(source_root or src.parent, src)
+        return self.store_fd(source_fd, key, overwrite)
+
+    def store_fd(self, source_fd: int, key: str, overwrite: bool) -> str:
         try:
-            source_fd = os.open(src, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
-        except OSError:
-            raise ArchiveError(f"{src} is not a regular file") from None
-        if not stat.S_ISREG(os.fstat(source_fd).st_mode):
+            dest = self.root / key
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            if dest.parent.resolve() != (self.root.resolve() / key).parent:
+                raise ArchiveError(f"{dest.parent} is redirected by a symlink; refusing to write")
+            target = dest.with_name(f".{dest.name}.partial") if overwrite else dest
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+        except BaseException:
             os.close(source_fd)
-            raise ArchiveError(f"{src} is not a regular file")
-        target = dest.with_name(f".{dest.name}.partial") if overwrite else dest
-        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+            raise
         try:
             fd = os.open(target, flags, 0o600)
         except FileExistsError:
@@ -96,9 +158,13 @@ class LocalBackend:
             raise ArchiveError(
                 f"{target} already exists; pass overwrite=True to replace it"
             ) from None
+        except BaseException:
+            os.close(source_fd)
+            raise
         try:
-            with os.fdopen(fd, "wb") as out, os.fdopen(source_fd, "rb") as inp:
-                source_fd = -1
+            inp = os.fdopen(source_fd, "rb")
+            source_fd = -1
+            with os.fdopen(fd, "wb") as out, inp:
                 for chunk in iter(lambda: inp.read(1 << 20), b""):
                     out.write(chunk)
             if overwrite:
@@ -140,10 +206,16 @@ class S3Backend:
         return f"{self.prefix}/{key}" if self.prefix else key
 
     def store(self, src: Path, key: str, overwrite: bool) -> str:
+        source_fd = _open_source_beneath(src.parent, src)
+        return self.store_fd(source_fd, key, overwrite)
+
+    def store_fd(self, source_fd: int, key: str, overwrite: bool) -> str:
         location = f"s3://{self.bucket}/{self._key(key)}"
         extra = {} if overwrite else {"IfNoneMatch": "*"}  # S3 refuses if the key exists
         try:
-            with src.open("rb") as body:
+            body = os.fdopen(source_fd, "rb")
+            source_fd = -1
+            with body:
                 self.client.put_object(Bucket=self.bucket, Key=self._key(key), Body=body, **extra)
         except Exception as e:
             code = str(getattr(e, "response", {}).get("Error", {}).get("Code", ""))
@@ -152,6 +224,9 @@ class S3Backend:
             raise ArchiveError(
                 f"cannot upload to {location} (credentials expired?): {type(e).__name__}"
             ) from None
+        finally:
+            if source_fd >= 0:
+                os.close(source_fd)
         return location
 
     def size(self, key: str) -> int:
@@ -192,13 +267,25 @@ def archive_output(
     today: dt.date | None = None,
     source_root: Path | None = None,
 ) -> ArchiveResult:
-    src = _checked_source(Path(path), Path(source_root or output_dir()))
+    root = Path(source_root or output_dir()).resolve()
+    src = _checked_source(Path(path), root)
     store = (
         backend if backend is not None and not isinstance(backend, str) else get_backend(backend)
     )
     key = archive_key(kind, src, today)
-    expected, digest = src.stat().st_size, _sha256(src)
-    location = store.store(src, key, overwrite)
+    if isinstance(store, (LocalBackend, S3Backend)):
+        source_fd = _open_source_beneath(root, src)
+        try:
+            expected = os.fstat(source_fd).st_size
+            digest = _sha256_fd(source_fd)
+            os.lseek(source_fd, 0, os.SEEK_SET)
+        except BaseException:
+            os.close(source_fd)
+            raise
+        location = store.store_fd(source_fd, key, overwrite)
+    else:
+        expected, digest = src.stat().st_size, _sha256(src)
+        location = store.store(src, key, overwrite)
     stored = store.size(key)
     if stored != expected:
         raise ArchiveError(
