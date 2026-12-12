@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import errno
+import os
 import re
+import stat
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -94,27 +97,101 @@ class Graph:
 
 
 def iter_node_files(root: Path) -> list[Path]:
-    return sorted(p for p in root.rglob("*.md") if is_node_path(p.relative_to(root).as_posix()))
+    files = []
+    for directory, dirnames, filenames in os.walk(root, followlinks=False):
+        current = Path(directory)
+        # os.walk does not recurse through symlinked directories when followlinks=False,
+        # but prune them explicitly so traversal behavior is clear and stable.
+        dirnames[:] = sorted(name for name in dirnames if not (current / name).is_symlink())
+        for name in filenames:
+            path = current / name
+            if path.is_symlink() or not path.is_file():
+                continue
+            if is_node_path(path.relative_to(root).as_posix()):
+                files.append(path)
+    return sorted(files)
+
+
+def _open_root_fd(root: Path) -> int:
+    """Open a resolved graph root without following any path component."""
+    if not hasattr(os, "O_NOFOLLOW") or os.open not in os.supports_dir_fd:
+        raise OSError(
+            getattr(errno, "ENOTSUP", errno.EINVAL), "no-follow directory traversal is unavailable"
+        )
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | os.O_NOFOLLOW
+    resolved = root.resolve(strict=True)
+    current_fd = os.open("/", flags)
+    try:
+        for component in resolved.parts[1:]:
+            next_fd = os.open(component, flags, dir_fd=current_fd)
+            os.close(current_fd)
+            current_fd = next_fd
+        return current_fd
+    except BaseException:
+        os.close(current_fd)
+        raise
+
+
+def _read_node(root_fd: int, relative_path: Path) -> str:
+    """Read a node through directory descriptors, refusing symlinks at every component."""
+    if not relative_path.parts or ".." in relative_path.parts:
+        raise ValueError("invalid relative node path")
+    directory_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | os.O_NOFOLLOW
+    current_fd = os.dup(root_fd)
+    try:
+        for component in relative_path.parts[:-1]:
+            next_fd = os.open(component, directory_flags, dir_fd=current_fd)
+            os.close(current_fd)
+            current_fd = next_fd
+        file_fd = os.open(
+            relative_path.name,
+            os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0),
+            dir_fd=current_fd,
+        )
+        if not stat.S_ISREG(os.fstat(file_fd).st_mode):
+            os.close(file_fd)
+            raise OSError(errno.EINVAL, "KG node must be a regular file")
+        with os.fdopen(file_fd, "r", encoding="utf-8") as node_file:
+            return node_file.read()
+    finally:
+        os.close(current_fd)
 
 
 def load_graph(root: Path | None = None) -> Graph:
     """Parse every node file. Unparseable files are recorded in `errors`, not raised."""
     root = Path(root or KG_ROOT)
     graph = Graph(root=root)
-    for path in iter_node_files(root):
-        rel = path.relative_to(root).as_posix()
-        node_type = type_for_path(rel)
-        try:
-            meta, body = parse_markdown(path.read_text(encoding="utf-8"))
-        except FrontmatterError as e:
-            graph.errors.append((path, str(e)))
-            continue
-        node_id = str(meta.get("id") or path.stem)
-        if node_type is None:
-            graph.errors.append((path, "not under a typed directory"))
-            continue
-        if node_id in graph.nodes:
-            graph.errors.append((path, f"duplicate id {node_id!r}"))
-            continue
-        graph.nodes[node_id] = Node(node_id, node_type, path, meta, body)
+    paths = iter_node_files(root)
+    if not paths:
+        return graph
+
+    try:
+        root_fd = _open_root_fd(root)
+    except OSError as e:
+        graph.errors.append((root, f"could not open graph root without following symlinks: {e}"))
+        return graph
+
+    try:
+        for path in paths:
+            rel_path = path.relative_to(root)
+            rel = rel_path.as_posix()
+            node_type = type_for_path(rel)
+            try:
+                meta, body = parse_markdown(_read_node(root_fd, rel_path))
+            except OSError as e:
+                graph.errors.append((path, f"could not open node without following symlinks: {e}"))
+                continue
+            except FrontmatterError as e:
+                graph.errors.append((path, str(e)))
+                continue
+            node_id = str(meta.get("id") or path.stem)
+            if node_type is None:
+                graph.errors.append((path, "not under a typed directory"))
+                continue
+            if node_id in graph.nodes:
+                graph.errors.append((path, f"duplicate id {node_id!r}"))
+                continue
+            graph.nodes[node_id] = Node(node_id, node_type, path, meta, body)
+    finally:
+        os.close(root_fd)
     return graph

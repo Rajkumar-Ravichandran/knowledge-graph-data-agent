@@ -969,7 +969,7 @@
       "source": "src/spa/kg/index.py"
     },
     "lib/spa/kg/loader.py": {
-      "sha256": "691f131bd68cc4dc90fc964617fe705590420025306d849af64e6224ca730fad",
+      "sha256": "86ea8876162371c66e3e671bebacb74fbed241abff19073c329a8c17dcf34242",
       "source": "src/spa/kg/loader.py"
     },
     "lib/spa/kg/resolve.py": {

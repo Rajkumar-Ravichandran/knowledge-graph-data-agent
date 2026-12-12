@@ -4,7 +4,7 @@ import pytest
 
 from spa.kg import load_graph, review
 from spa.kg.index import index_is_current, render_index, write_index
-from spa.kg.loader import FrontmatterError, parse_markdown
+from spa.kg.loader import FrontmatterError, iter_node_files, parse_markdown
 from spa.kg.taxonomy import id_ok, is_node_path, type_for_path
 from spa.kg.validate import validate
 from spa.registry import build_registry
@@ -29,6 +29,98 @@ def test_frontmatter_errors():
         parse_markdown("---\n: [\n---\nbody")
     meta, body = parse_markdown("---\nid: a\n---\nbody")
     assert meta == {"id": "a"} and body == "body"
+
+
+def test_loader_skips_symlinked_nodes_and_directories(tmp_path):
+    from spa.kg.loader import load_graph
+
+    root = tmp_path / "kg"
+    metrics = root / "core" / "metrics"
+    metrics.mkdir(parents=True)
+    regular = metrics / "regular.md"
+    regular.write_text("---\nid: regular\ntitle: Regular\n---\ninside\n", encoding="utf-8")
+
+    outside = tmp_path / "outside.md"
+    outside.write_text("---\nid: outside\ntitle: Outside\n---\nsecret\n", encoding="utf-8")
+    (metrics / "linked.md").symlink_to(outside)
+
+    outside_dir = tmp_path / "outside-dir"
+    outside_dir.mkdir()
+    (outside_dir / "through-dir.md").write_text(
+        "---\nid: through_dir\ntitle: Through directory\n---\nsecret\n", encoding="utf-8"
+    )
+    (metrics / "linked-dir").symlink_to(outside_dir, target_is_directory=True)
+
+    assert iter_node_files(root) == [regular]
+    graph = load_graph(root)
+    assert set(graph.nodes) == {"regular"}
+    assert graph.nodes["regular"].body == "inside\n"
+
+
+def test_loader_does_not_follow_file_replaced_by_symlink(tmp_path, monkeypatch):
+    import os
+
+    from spa.kg import loader
+
+    root = tmp_path / "kg"
+    metrics = root / "core" / "metrics"
+    metrics.mkdir(parents=True)
+    node = metrics / "node.md"
+    node.write_text("---\nid: node\n---\ninside\n", encoding="utf-8")
+    outside = tmp_path / "outside.md"
+    outside.write_text("---\nid: outside\n---\nsecret\n", encoding="utf-8")
+    real_open = os.open
+    replaced = False
+
+    def replace_with_symlink(path, flags, *args, **kwargs):
+        nonlocal replaced
+        if path == node.name and kwargs.get("dir_fd") is not None and not replaced:
+            replaced = True
+            node.unlink()
+            node.symlink_to(outside)
+        return real_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(loader.os, "supports_dir_fd", {*os.supports_dir_fd, replace_with_symlink})
+    monkeypatch.setattr(loader.os, "open", replace_with_symlink)
+    graph = loader.load_graph(root)
+    assert replaced
+    assert graph.nodes == {}
+    assert len(graph.errors) == 1
+    assert "without following symlinks" in graph.errors[0][1]
+
+
+def test_loader_does_not_follow_parent_replaced_by_symlink(tmp_path, monkeypatch):
+    import os
+
+    from spa.kg import loader
+
+    root = tmp_path / "kg"
+    metrics = root / "core" / "metrics"
+    metrics.mkdir(parents=True)
+    (metrics / "node.md").write_text("---\nid: node\n---\ninside\n", encoding="utf-8")
+    outside_dir = tmp_path / "outside-dir"
+    outside_dir.mkdir()
+    (outside_dir / "node.md").write_text("---\nid: outside\n---\nsecret\n", encoding="utf-8")
+    real_open = os.open
+    replaced = False
+
+    def replace_parent_with_symlink(path, flags, *args, **kwargs):
+        nonlocal replaced
+        result = real_open(path, flags, *args, **kwargs)
+        if path == "metrics" and kwargs.get("dir_fd") is not None and not replaced:
+            replaced = True
+            metrics.rename(metrics.with_name("metrics-original"))
+            metrics.symlink_to(outside_dir, target_is_directory=True)
+        return result
+
+    monkeypatch.setattr(
+        loader.os, "supports_dir_fd", {*os.supports_dir_fd, replace_parent_with_symlink}
+    )
+    monkeypatch.setattr(loader.os, "open", replace_parent_with_symlink)
+    graph = loader.load_graph(root)
+    assert replaced
+    assert set(graph.nodes) == {"node"}
+    assert graph.nodes["node"].body == "inside\n"
 
 
 def test_mini_graph_is_valid_strict(mini_kg):
