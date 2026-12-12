@@ -167,6 +167,23 @@ def test_test_record_leakage(demo_tables):
     assert dq.test_record_leakage(people, flag_column=None, max_rate=0.9).ok
 
 
+def test_test_record_leakage_parses_textual_boolean_flags():
+    frame = pd.DataFrame(
+        {"is_test": [False, "false", "0", "no", None, np.nan, pd.NA, True, "yes", 1]}
+    )
+
+    result = dq.test_record_leakage(frame, text_columns=[])
+
+    assert result.value == 3
+    assert result.status == "fail"
+
+
+@pytest.mark.parametrize("value", ["unknown", 2, np.inf])
+def test_test_record_leakage_rejects_ambiguous_flag_values(value):
+    with pytest.raises(ValueError, match="test flag values"):
+        dq.test_record_leakage(pd.DataFrame({"is_test": [value]}), text_columns=[])
+
+
 @pytest.mark.parametrize("rate", [-0.1, 1.1, np.inf, np.nan, True, "0.5"])
 def test_test_record_leakage_rejects_invalid_thresholds(rate):
     with pytest.raises(ValueError, match="max_rate must be a finite number between 0 and 1"):
