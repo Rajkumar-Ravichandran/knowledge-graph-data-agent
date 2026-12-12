@@ -284,6 +284,40 @@ def test_review_refuses_paths_outside_the_graph(mini_kg):
         review.stage({"id": "a"}, "x", "core/metrics/a.md", "rewrite", "x", mini_kg)
 
 
+def test_review_rejects_symlinked_targets_for_diff_and_approval(mini_kg, tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    secret_target = outside / "escape.md"
+    secret_target.write_text("private marker that diff must not read", encoding="utf-8")
+    redirect = mini_kg / "core/metrics/redirect"
+    redirect.symlink_to(outside, target_is_directory=True)
+    meta = {
+        "id": "escape",
+        "title": "Escape attempt",
+        "type": "metric",
+        "last_verified": TODAY,
+        "related": [],
+    }
+    review.stage(
+        meta,
+        "## Definition\n\nTest.\n",
+        "core/metrics/redirect/escape.md",
+        "new",
+        "test symlink boundary",
+        mini_kg,
+    )
+
+    [draft] = review.list_drafts(mini_kg)
+    issues = review.check_draft(draft, mini_kg)
+    assert any("symlink" in issue.message for issue in issues)
+    with pytest.raises(ValueError, match="symlink"):
+        review.diff("escape", mini_kg)
+    with pytest.raises(ValueError, match="symlink"):
+        review.approve("escape", mini_kg)
+    assert secret_target.read_text(encoding="utf-8") == "private marker that diff must not read"
+    assert not (mini_kg / "core/metrics/escape.md").exists()
+
+
 def test_deprecating_a_finding_marks_it_superseded(mini_kg):
     write_node(
         mini_kg,

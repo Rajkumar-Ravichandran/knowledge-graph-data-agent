@@ -81,6 +81,20 @@ def _inside_graph(target: str) -> bool:
     )
 
 
+def _safe_target_path(root: Path, target: str) -> Path | None:
+    """Resolve a lexical KG target only when no path component redirects via a symlink."""
+    if not _inside_graph(target):
+        return None
+    graph_root = Path(root).resolve()
+    candidate = graph_root.joinpath(*PurePosixPath(target).parts)
+    try:
+        resolved = candidate.resolve(strict=False)
+        resolved.relative_to(graph_root)
+    except (OSError, RuntimeError, ValueError):
+        return None
+    return candidate if resolved == candidate else None
+
+
 def _todo_fields(meta: object, prefix: str = "") -> list[str]:
     if isinstance(meta, dict):
         return [f for k, v in meta.items() for f in _todo_fields(v, f"{prefix}{k}.")]
@@ -122,7 +136,9 @@ def render(meta: dict, body: str) -> str:
 def diff(node_id: str, root: Path | None = None) -> str:
     root = Path(root or KG_ROOT)
     d = find_draft(node_id, root)
-    target = root / d.target
+    target = _safe_target_path(root, d.target)
+    if target is None:
+        raise ValueError("Draft target resolves through a symlink or outside the knowledge graph")
     live = target.read_text(encoding="utf-8") if target.exists() else ""
     return "".join(
         difflib.unified_diff(
@@ -147,7 +163,11 @@ def check_draft(d: Draft, root: Path) -> list[Issue]:
     if not _inside_graph(target):
         problems.append(Issue(d.path, "target_node must be a relative path inside the KG", "error"))
         return problems
-    exists = (root / target).exists()
+    target_path = _safe_target_path(root, target)
+    if target_path is None:
+        problems.append(Issue(d.path, "target_node must not resolve through a symlink", "error"))
+        return problems
+    exists = target_path.exists()
     if d.change_type == "new" and exists:
         problems.append(Issue(d.path, f"change_type is new but {target} already exists", "error"))
     if d.change_type in {"update", "deprecate"} and not exists:
@@ -184,7 +204,7 @@ def check_draft(d: Draft, root: Path) -> list[Issue]:
         problems.append(
             Issue(d.path, f"fill in the TODO placeholders first: {where.lstrip(', ')}", "error")
         )
-    node = Node(d.id, node_type, root / target, d.node_meta(), d.body)
+    node = Node(d.id, node_type, target_path, d.node_meta(), d.body)
     scratch = Graph(root=root, nodes={**graph.nodes, d.id: node})
     problems += [
         Issue(d.path, i.message, "error")
@@ -200,8 +220,13 @@ def approve(node_id: str, root: Path | None = None) -> Path:
     problems = check_draft(d, root)
     if problems:
         raise ValueError("Draft does not validate:\n" + "\n".join(str(p) for p in problems))
-    target = root / d.target
+    target = _safe_target_path(root, d.target)
+    if target is None:
+        raise ValueError("Draft target resolves through a symlink or outside the knowledge graph")
     target.parent.mkdir(parents=True, exist_ok=True)
+    target = _safe_target_path(root, d.target)
+    if target is None:
+        raise ValueError("Draft target resolves through a symlink or outside the knowledge graph")
     target.write_text(render(d.node_meta(), d.body), encoding="utf-8")
     d.path.unlink()
     return target
