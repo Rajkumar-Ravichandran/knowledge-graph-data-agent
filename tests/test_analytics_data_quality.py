@@ -48,6 +48,19 @@ def test_null_rates():
     assert lenient.status == "warn"
 
 
+@pytest.mark.parametrize("rate", [-0.1, 1.1, np.inf, np.nan, True, "0.5"])
+def test_null_rates_rejects_invalid_thresholds(rate):
+    with pytest.raises(ValueError, match="max_rate must be a finite number between 0 and 1"):
+        dq.null_rates(pd.DataFrame({"a": [1]}), max_rate=rate)
+    with pytest.raises(ValueError, match="warn_rate must be a finite number between 0 and 1"):
+        dq.null_rates(pd.DataFrame({"a": [1]}), max_rate=0.5, warn_rate=rate)
+
+
+def test_null_rates_rejects_unreachable_warning_threshold():
+    with pytest.raises(ValueError, match="warn_rate must be less than or equal to max_rate"):
+        dq.null_rates(pd.DataFrame({"a": [1]}), max_rate=0.2, warn_rate=0.3)
+
+
 def test_duplicate_keys():
     df = pd.DataFrame({"id": [1, 2, 2, 3, 3, 3], "v": range(6)})
     r = dq.duplicate_keys(df, ["id"])
@@ -152,6 +165,12 @@ def test_test_record_leakage(demo_tables):
     r = dq.test_record_leakage(people, flag_column=None)
     assert r.value == 2
     assert dq.test_record_leakage(people, flag_column=None, max_rate=0.9).ok
+
+
+@pytest.mark.parametrize("rate", [-0.1, 1.1, np.inf, np.nan, True, "0.5"])
+def test_test_record_leakage_rejects_invalid_thresholds(rate):
+    with pytest.raises(ValueError, match="max_rate must be a finite number between 0 and 1"):
+        dq.test_record_leakage(pd.DataFrame(), max_rate=rate)
 
 
 def test_run_checks_report(demo_tables):
