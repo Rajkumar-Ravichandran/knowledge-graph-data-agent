@@ -357,7 +357,7 @@
       "source": "knowledge_graph/core/sql-patterns/survey_metric_by_segment.md"
     },
     "knowledge_graph/core/sql-patterns/topic_volume_vs_baseline.md": {
-      "sha256": "2fb7c139c87bd28d0e92d6006281bfa83ebd9a88656d810ce59acf74ab75a25d",
+      "sha256": "b68052f03fa2f64444655e01a5586de95c5bc5db66aef192617a507840012f82",
       "source": "knowledge_graph/core/sql-patterns/topic_volume_vs_baseline.md"
     },
     "knowledge_graph/core/sql-patterns/transfer_rate_by_team.md": {
@@ -985,7 +985,7 @@
       "source": "src/spa/kg/taxonomy.py"
     },
     "lib/spa/kg/validate.py": {
-      "sha256": "4413fa880b2629d1a759966c9bd8a6cdba3a1c4cdba3a7b716337809bd5eab83",
+      "sha256": "91c16b344ceca7424bae7fe12dbbd1a29c98903a38c4c548fe4e4eac7e4ee5a5",
       "source": "src/spa/kg/validate.py"
     },
     "lib/spa/logging_config.py": {
@@ -1021,7 +1021,7 @@
       "source": "src/spa/sql/__init__.py"
     },
     "lib/spa/sql/backends.py": {
-      "sha256": "cb2232c7601134089a4b407f97a9f8299b48e636312b5db1688b7e2f7f03797b",
+      "sha256": "38d8282915e81f01ccbbf904b013eedde687c50a6c6198319675e1225c0fc0ab",
       "source": "src/spa/sql/backends.py"
     },
     "lib/spa/sql/builder.py": {
@@ -1045,7 +1045,7 @@
       "source": "src/spa/sql/executor.py"
     },
     "lib/spa/sql/guard.py": {
-      "sha256": "3c6a5fbf5bc90d693271d3172e5c92d66b922ffbfb9e078cc0c68e41b106e883",
+      "sha256": "b8ff775a25cd8cf78ee6939723fb53c7641912d4bcdc386b8cd40de452812a3a",
       "source": "src/spa/sql/guard.py"
     },
     "lib/spa/sql/schema_cache.py": {

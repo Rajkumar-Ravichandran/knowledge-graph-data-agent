@@ -31,10 +31,13 @@ scored AS (
     week,
     topic,
     contact_volume,
-    AVG(contact_volume) OVER w AS baseline_mean,
-    STDDEV_SAMP(contact_volume) OVER w AS baseline_sd
+    AVG(contact_volume) OVER (
+      PARTITION BY topic ORDER BY week ROWS BETWEEN 8 PRECEDING AND 1 PRECEDING
+    ) AS baseline_mean,
+    STDDEV_SAMP(contact_volume) OVER (
+      PARTITION BY topic ORDER BY week ROWS BETWEEN 8 PRECEDING AND 1 PRECEDING
+    ) AS baseline_sd
   FROM weekly
-  WINDOW w AS (PARTITION BY topic ORDER BY week ROWS BETWEEN 8 PRECEDING AND 1 PRECEDING)
 )
 SELECT
   week,

@@ -76,14 +76,17 @@ def _as_date(value: object) -> dt.date | None:
         return None
 
 
-def table_field_errors(meta: dict) -> list[str]:
+def table_field_errors(meta: dict, dialect: str | None = None) -> list[str]:
     """Problems with the table fields that tooling interpolates into SQL.
 
     Freshness probes and the query builder put `full_name`, `alias`, `date_column`, column
     names and `mandatory_filters.sql` into SQL text, so each must be a plain identifier (or one
     predicate) before a node is accepted. Staging, approval and validation all call this.
     """
+    from spa.sql.backends import configured_dialect
     from spa.sql.guard import check_filter_sql, is_identifier, is_qualified_name
+
+    dialect = dialect or configured_dialect()
 
     out = []
     if "full_name" in meta and not is_qualified_name(meta["full_name"]):
@@ -108,14 +111,23 @@ def table_field_errors(meta: dict) -> list[str]:
             out.append(f"mandatory filter column {f['column']!r} is not a plain identifier")
         if "sql" in f:
             try:
-                check_filter_sql(str(f["sql"]))
+                check_filter_sql(str(f["sql"]), dialect)
             except UnsafeSQLError as e:
                 out.append(f"mandatory filter `{f['sql']}` is not a single safe predicate: {e}")
     return out
 
 
-def check_node(node: Node, graph: Graph, today: dt.date | None = None) -> list[Issue]:
+def check_node(
+    node: Node,
+    graph: Graph,
+    today: dt.date | None = None,
+    dialect: str | None = None,
+) -> list[Issue]:
     today = today or dt.date.today()
+    if dialect is None:
+        from spa.sql.backends import configured_dialect
+
+        dialect = configured_dialect()
     out: list[Issue] = []
 
     def err(msg: str) -> None:
@@ -173,7 +185,7 @@ def check_node(node: Node, graph: Graph, today: dt.date | None = None) -> list[I
         if not (numeric and rng[0] < rng[1]):
             err("`valid_range` must be [low, high] numbers with low < high")
     if node.type in {"table", "metric"}:
-        for problem in table_field_errors(meta):
+        for problem in table_field_errors(meta, dialect):
             err(problem)
     if node.type == "table":
         for j in meta.get("joins") or []:
@@ -192,7 +204,7 @@ def check_node(node: Node, graph: Graph, today: dt.date | None = None) -> list[I
 
         for i, sql in enumerate(blocks):
             try:
-                res = check_contract(sql, graph)
+                res = check_contract(sql, graph, dialect=dialect)
             except UnsafeSQLError as e:
                 err(f"sql block {i + 1} is not read-only: {e}")
                 continue
@@ -210,8 +222,16 @@ def check_node(node: Node, graph: Graph, today: dt.date | None = None) -> list[I
     return out
 
 
-def validate(root: Path | None = None, files: list[Path] | None = None) -> Report:
+def validate(
+    root: Path | None = None,
+    files: list[Path] | None = None,
+    dialect: str | None = None,
+) -> Report:
     graph = load_graph(root)
+    if dialect is None:
+        from spa.sql.backends import configured_dialect
+
+        dialect = configured_dialect()
     report = Report(n_nodes=len(graph.nodes))
     for path, msg in graph.errors:
         report.issues.append(Issue(path, msg, "error"))
@@ -220,7 +240,7 @@ def validate(root: Path | None = None, files: list[Path] | None = None) -> Repor
         wanted = {Path(f).resolve() for f in files}
         targets = [n for n in targets if n.path.resolve() in wanted]
     for node in targets:
-        report.issues += check_node(node, graph)
+        report.issues += check_node(node, graph, dialect=dialect)
         report.checked += 1
     by_table: dict[str, list] = {}
     for node in graph.of_type("table"):

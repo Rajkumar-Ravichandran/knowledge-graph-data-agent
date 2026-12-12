@@ -70,6 +70,16 @@ def test_validator_passes_strict(kg):
     assert not problems, "\n".join(problems)
 
 
+@pytest.mark.parametrize("dialect", ["duckdb", "postgres", "bigquery", "snowflake", "databricks"])
+def test_live_graph_validates_for_each_builtin_dialect(dialect):
+    """The live graph's SQL must parse and satisfy contracts before any backend is connected."""
+    from spa.kg.validate import validate
+
+    report = validate(ROOT, dialect=dialect)
+    problems = [str(issue) for issue in report.errors(strict=True)]
+    assert not problems, f"{dialect}:\n" + "\n".join(problems)
+
+
 def test_every_reference_resolves(kg):
     missing = []
     for node in kg.nodes.values():

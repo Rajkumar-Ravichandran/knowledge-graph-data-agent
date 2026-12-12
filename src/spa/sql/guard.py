@@ -99,7 +99,15 @@ _DENIED_SUFFIXES = ("_scan", "_metadata", "_attach")
 
 # The only functions allowed where a table goes (`FROM f(...)`). They generate rows and read
 # nothing. Every other table-valued function is rejected, whatever its name.
-ALLOWED_TABLE_FUNCTIONS = {"range", "generate_series", "generateseries", "unnest", "explode"}
+ALLOWED_TABLE_FUNCTIONS = {
+    "range",
+    "generate_series",
+    "generateseries",
+    "explodinggenerateseries",  # SQLGlot's PostgreSQL AST key for generate_series.
+    "exploding_generate_series",  # SQLGlot's PostgreSQL AST name for generate_series.
+    "unnest",
+    "explode",
+}
 
 # A plain identifier. Table names outside this (dots, slashes, spaces inside one quoted part)
 # are how file paths and URLs end up in FROM, so they are refused.

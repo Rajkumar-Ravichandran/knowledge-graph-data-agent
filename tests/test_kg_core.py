@@ -90,6 +90,67 @@ SELECT COUNT(*) FROM events e
     assert any("Missing mandatory filter" in m for m in msgs)
 
 
+def test_validator_uses_configured_bigquery_dialect_for_sql_patterns(mini_kg, monkeypatch):
+    table_path = mini_kg / "core/tables/events.md"
+    table_path.write_text(
+        table_path.read_text().replace("e.is_test = FALSE", "e.`is_test` = FALSE")
+    )
+    write_node(
+        mini_kg,
+        "core/sql-patterns/bigquery_pattern.md",
+        f"""---
+id: bigquery_pattern
+title: BigQuery pattern
+type: sql-pattern
+last_verified: {TODAY}
+related: []
+queries_tables: [events]
+computes_metrics: [event_count]
+---
+
+## SQL
+
+```sql
+SELECT COUNT(*) FROM `events` AS e WHERE e.`is_test` = FALSE
+```
+""",
+    )
+    monkeypatch.setenv("SPA_BACKEND", "bigquery")
+
+    report = validate(mini_kg)
+    assert report.ok(strict=True), [str(issue) for issue in report.issues]
+
+    duckdb_report = validate(mini_kg, dialect="duckdb")
+    assert any("sql block 1" in issue.message for issue in duckdb_report.errors())
+
+
+def test_configured_dialect_keeps_sql_pattern_safety_checks(mini_kg, monkeypatch):
+    write_node(
+        mini_kg,
+        "core/sql-patterns/unsafe_postgres.md",
+        f"""---
+id: unsafe_postgres
+title: Unsafe Postgres pattern
+type: sql-pattern
+last_verified: {TODAY}
+related: []
+queries_tables: [events]
+computes_metrics: [event_count]
+---
+
+## SQL
+
+```sql
+SELECT pg_read_file('/etc/passwd') FROM events e WHERE e.is_test = FALSE
+```
+""",
+    )
+    monkeypatch.setenv("SPA_BACKEND", "postgres")
+
+    report = validate(mini_kg)
+    assert any("not read-only" in issue.message for issue in report.errors())
+
+
 def test_join_key_on_is_rejected_with_explanation(mini_kg):
     path = mini_kg / "core/tables/events.md"
     path.write_text(
