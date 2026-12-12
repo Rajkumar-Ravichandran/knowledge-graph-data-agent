@@ -362,12 +362,18 @@ def test_staggered_did_requires_controls():
         ca.staggered_did(df, brief=brief("staggered_did"), cohort="cohort", n_boot=0)
 
 
-def test_staggered_did_rejects_duplicate_unit_period_rows():
-    df = staggered_panel(n_units=60, n_periods=8)
+@pytest.mark.parametrize("method", ["did", "event_study", "staggered_did"])
+def test_panel_estimators_reject_duplicate_unit_period_rows(method):
+    df = panel(n_units=60, n_periods=8, start=4)
     df = pd.concat([df, df.iloc[[0]]], ignore_index=True)
 
     with pytest.raises(ValueError, match="one row per unit-period"):
-        ca.staggered_did(df, brief=brief("staggered_did"), cohort="cohort", n_boot=0)
+        if method == "did":
+            ca.did_twfe(df, brief=brief("did"))
+        elif method == "event_study":
+            ca.event_study(df, brief=brief("event_study"), cohort="cohort")
+        else:
+            ca.staggered_did(df, brief=brief("staggered_did"), cohort="cohort", n_boot=0)
 
 
 def test_staggered_did_rejects_conflicting_cohort_assignments_within_unit():
@@ -382,12 +388,29 @@ def test_staggered_did_rejects_conflicting_cohort_assignments_within_unit():
 
 
 @pytest.mark.parametrize("identifier", ["unit", "t"])
-def test_staggered_did_rejects_missing_panel_identifiers(identifier):
-    df = staggered_panel(n_units=60, n_periods=8)
+@pytest.mark.parametrize("method", ["did", "event_study", "staggered_did"])
+def test_panel_estimators_reject_missing_identifiers(identifier, method):
+    df = panel(n_units=60, n_periods=8, start=4)
     df.loc[df.index[0], identifier] = np.nan
 
     with pytest.raises(ValueError, match="unit and time identifiers must not be missing"):
-        ca.staggered_did(df, brief=brief("staggered_did"), cohort="cohort", n_boot=0)
+        if method == "did":
+            ca.did_twfe(df, brief=brief("did"))
+        elif method == "event_study":
+            ca.event_study(df, brief=brief("event_study"), cohort="cohort")
+        else:
+            ca.staggered_did(df, brief=brief("staggered_did"), cohort="cohort", n_boot=0)
+
+
+def test_event_study_rejects_conflicting_cohort_assignments_within_unit():
+    df = panel(n_units=60, n_periods=8, start=4)
+    treated_unit = df.loc[df["cohort"].notna(), "unit"].iloc[0]
+    unit_cohort = df.loc[df["unit"] == treated_unit, "cohort"].iloc[0]
+    row_index = df.index[df["unit"] == treated_unit][0]
+    df.loc[row_index, "cohort"] = unit_cohort + 1
+
+    with pytest.raises(ValueError, match="one consistent treatment cohort"):
+        ca.event_study(df, brief=brief("event_study"), cohort="cohort")
 
 
 # --- PSM ----------------------------------------------------------------------

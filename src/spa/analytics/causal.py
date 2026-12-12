@@ -192,6 +192,21 @@ def _validate_binary_treatment(values: np.ndarray) -> None:
         raise ValueError("treatment must include both control (0) and treated (1) observations")
 
 
+def _validate_panel_keys(df: pd.DataFrame, unit: str, time: str) -> None:
+    """Require an unambiguous unit-period row key before panel estimation."""
+    if df[[unit, time]].isna().any().any():
+        raise ValueError("unit and time identifiers must not be missing")
+    if df.duplicated([unit, time]).any():
+        raise ValueError("panel estimators require one row per unit-period; aggregate duplicates first")
+
+
+def _validate_unit_constant(df: pd.DataFrame, unit: str, column: str, label: str) -> None:
+    """Require a unit-level label (such as first treatment cohort) to be time-invariant."""
+    counts = df.groupby(unit, dropna=False)[column].nunique(dropna=False)
+    if counts.gt(1).any():
+        raise ValueError(f"each unit must have one consistent {label}")
+
+
 # ---------------------------------------------------------------------------
 # Results
 # ---------------------------------------------------------------------------
@@ -339,6 +354,7 @@ def did_twfe(
     covs = list(covariates if covariates is not None else (brief.covariates if brief else []))
     require_confirmed(brief, "did", df, [y_col, d_col, u_col, t_col, *covs])
 
+    _validate_panel_keys(df, u_col, t_col)
     data = df[[y_col, d_col, u_col, t_col, *covs]].dropna()
     treatment_values = data[d_col].to_numpy(float)
     _validate_binary_treatment(treatment_values)
@@ -449,6 +465,8 @@ def event_study(
     t_col = _pick("time", time, brief.time if brief else None)
     require_confirmed(brief, "event_study", df, [y_col, u_col, t_col, cohort])
 
+    _validate_panel_keys(df, u_col, t_col)
+    _validate_unit_constant(df, u_col, cohort, "treatment cohort")
     data = df[[y_col, u_col, t_col, cohort]].dropna(subset=[y_col, u_col, t_col]).copy()
     time_labels = data[t_col].to_numpy(float)
     cohort_labels = data[cohort].to_numpy(float)
@@ -636,15 +654,8 @@ def staggered_did(
     if control_group not in ("never_treated", "not_yet_treated"):
         raise ValueError("control_group must be 'never_treated' or 'not_yet_treated'")
 
-    if df[[u_col, t_col]].isna().any().any():
-        raise ValueError("unit and time identifiers must not be missing")
-    if df.duplicated([u_col, t_col]).any():
-        raise ValueError(
-            "staggered DiD requires one row per unit-period; aggregate duplicates first"
-        )
-    cohort_counts = df.groupby(u_col, dropna=False)[cohort].nunique(dropna=False)
-    if cohort_counts.gt(1).any():
-        raise ValueError("each unit must have one consistent treatment cohort")
+    _validate_panel_keys(df, u_col, t_col)
+    _validate_unit_constant(df, u_col, cohort, "treatment cohort")
 
     wide = df.pivot_table(index=u_col, columns=t_col, values=y_col, aggfunc="mean")
     wide = wide.dropna()
