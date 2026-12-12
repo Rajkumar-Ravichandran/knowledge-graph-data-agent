@@ -151,6 +151,28 @@ def test_passthrough_cli_redacts_os_error_details(capsys, monkeypatch):
     assert secret not in message
 
 
+def test_kg_show_does_not_reopen_node_path_after_loading(tmp_path, capsys, monkeypatch):
+    import spa.kg
+
+    root = tmp_path / "kg"
+    node_path = root / "core" / "metrics" / "metric.md"
+    node_path.parent.mkdir(parents=True)
+    node_path.write_text("---\nid: metric\ntitle: Metric\n---\npublic node\n", encoding="utf-8")
+    outside = tmp_path / "outside.md"
+    outside.write_text("private fixture data\n", encoding="utf-8")
+    real_load_graph = spa.kg.load_graph
+
+    def load_graph_then_swap_path():
+        graph = real_load_graph(root)
+        node_path.unlink()
+        node_path.symlink_to(outside)
+        return graph
+
+    monkeypatch.setattr(spa.kg, "load_graph", load_graph_then_swap_path)
+    assert main(["kg", "show", "metric"]) == 0
+    assert capsys.readouterr().out == "---\nid: metric\ntitle: Metric\n---\npublic node\n"
+
+
 def test_new_domain_and_table_draft(tmp_path, spa_env):
     root = tmp_path / "kg"
     base = new_domain("billing", root)

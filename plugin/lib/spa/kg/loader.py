@@ -43,6 +43,7 @@ class Node:
     path: Path
     meta: dict[str, Any]
     body: str
+    raw_markdown: str | None = None
 
     @property
     def title(self) -> str:
@@ -177,7 +178,8 @@ def load_graph(root: Path | None = None) -> Graph:
             rel = rel_path.as_posix()
             node_type = type_for_path(rel)
             try:
-                meta, body = parse_markdown(_read_node(root_fd, rel_path))
+                raw_markdown = _read_node(root_fd, rel_path)
+                meta, body = parse_markdown(raw_markdown)
             except OSError as e:
                 graph.errors.append((path, f"could not open node without following symlinks: {e}"))
                 continue
@@ -191,7 +193,7 @@ def load_graph(root: Path | None = None) -> Graph:
             if node_id in graph.nodes:
                 graph.errors.append((path, f"duplicate id {node_id!r}"))
                 continue
-            graph.nodes[node_id] = Node(node_id, node_type, path, meta, body)
+            graph.nodes[node_id] = Node(node_id, node_type, path, meta, body, raw_markdown)
     finally:
         os.close(root_fd)
     return graph

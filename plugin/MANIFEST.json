@@ -873,7 +873,7 @@
       "source": "src/spa/analytics/stats.py"
     },
     "lib/spa/cli.py": {
-      "sha256": "8820ab15e7d3a5aa8cab86d4fc7f1ecab9f0d9c2761d49a5d4a93fb1045db1a6",
+      "sha256": "cad3da58ff94139f96cd607cded954a39eadeb028d42288b4bbb6d3efa8826aa",
       "source": "src/spa/cli.py"
     },
     "lib/spa/crawler/__init__.py": {
@@ -969,7 +969,7 @@
       "source": "src/spa/kg/index.py"
     },
     "lib/spa/kg/loader.py": {
-      "sha256": "86ea8876162371c66e3e671bebacb74fbed241abff19073c329a8c17dcf34242",
+      "sha256": "0f6bea554f81875a99a11786de4c6462a2c8bbfb5b23db61da6e0a82e9a3d6da",
       "source": "src/spa/kg/loader.py"
     },
     "lib/spa/kg/resolve.py": {
