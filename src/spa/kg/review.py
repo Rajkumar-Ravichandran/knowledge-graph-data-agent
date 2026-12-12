@@ -499,7 +499,7 @@ def reject(node_id: str, note: str, root: Path | None = None) -> Path:
     meta = {**d.meta, "rejected": {"date": dt.date.today().isoformat(), "note": note}}
     while True:
         try:
-            _write_relative_file(root, relative, render(meta, d.body), exclusive=True)
+            _replace_relative_file(root, relative, render(meta, d.body), exclusive=True)
             break
         except FileExistsError:
             n += 1
@@ -585,7 +585,7 @@ def stage(
     relative = Path(folder) / f"{node_id}.md"
     path = staged_dir(root) / relative
     try:
-        _write_relative_file(
+        _replace_relative_file(
             root,
             Path("_staged") / relative,
             render(full, body.strip() + "\n"),

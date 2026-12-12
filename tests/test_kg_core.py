@@ -510,6 +510,27 @@ def test_staging_never_overwrites_an_existing_draft(mini_kg):
     assert retry.read_text().find("Revised body") >= 0
 
 
+def test_stage_write_failure_leaves_no_partial_draft(mini_kg, monkeypatch):
+    def fail_install(*args, **kwargs):
+        raise OSError("simulated draft install failure")
+
+    monkeypatch.setattr(review.os, "link", fail_install)
+    with pytest.raises(OSError, match="simulated draft install failure"):
+        review.stage(
+            {"id": "proposal", "title": "Proposal", "type": "metric", "related": []},
+            "draft body",
+            "core/metrics/proposal.md",
+            "new",
+            "test",
+            mini_kg,
+        )
+
+    staged = mini_kg / "_staged" / "metrics"
+    assert not list(staged.glob("*.md"))
+    assert not list(staged.glob("*.tmp"))
+    assert review.list_drafts(mini_kg) == []
+
+
 def test_review_refuses_paths_outside_the_graph(mini_kg):
     for target in ("../evil.md", "/tmp/evil.md", "core/../../evil.md"):
         with pytest.raises(ValueError, match="inside the knowledge graph"):
@@ -776,6 +797,31 @@ def test_rejections_never_overwrite_each_other(mini_kg):
         review.reject("q", note, mini_kg)
     rejected = sorted((mini_kg / "_staged" / "_rejected").glob("*.md"))
     assert len(rejected) == 2
+
+
+def test_reject_write_failure_preserves_only_the_staged_draft(mini_kg, monkeypatch):
+    review.stage(
+        {"id": "q", "title": "q", "type": "metric", "last_verified": TODAY, "related": []},
+        "draft body",
+        "core/metrics/q.md",
+        "new",
+        "test",
+        mini_kg,
+    )
+    draft = mini_kg / "_staged" / "metrics" / "q.md"
+    original = draft.read_bytes()
+
+    def fail_install(*args, **kwargs):
+        raise OSError("simulated archive install failure")
+
+    monkeypatch.setattr(review.os, "link", fail_install)
+    with pytest.raises(OSError, match="simulated archive install failure"):
+        review.reject("q", "declined", mini_kg)
+
+    assert draft.read_bytes() == original
+    rejected = mini_kg / "_staged" / "_rejected"
+    assert not list(rejected.glob("*.md"))
+    assert not list(rejected.glob("*.tmp"))
 
 
 @pytest.mark.parametrize(
