@@ -109,6 +109,23 @@ def test_welch_raw_rejects_infinite_observations_but_drops_nan(bad_value):
 
 
 @pytest.mark.parametrize(
+    ("a", "b"),
+    [
+        ([float("nan"), float("nan")], [1.0, 2.0]),
+        ([1.0, 2.0], [float("nan"), float("nan")]),
+        ([float("nan")], [float("nan")]),
+    ],
+)
+def test_welch_raw_returns_insufficient_data_when_nan_dropping_empties_a_group(a, b):
+    result = st.welch_t(a, b)
+
+    assert math.isnan(result.estimate)
+    assert result.p_value == 1.0
+    assert not result.significant
+    assert result.note == "need at least 2 per group"
+
+
+@pytest.mark.parametrize(
     ("values", "message"),
     [
         ((float("nan"), 1, 10, 2.0, 1, 10), "means and standard deviations must be finite"),
