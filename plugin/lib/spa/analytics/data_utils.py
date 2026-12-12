@@ -21,8 +21,18 @@ from spa import periods
 DateLike = date | str | pd.Timestamp
 
 
+def _timestamp(value: DateLike, field: str) -> pd.Timestamp:
+    try:
+        timestamp = pd.Timestamp(value)
+    except (TypeError, ValueError, OverflowError) as error:
+        raise ValueError(f"{field} must be a valid date") from error
+    if pd.isna(timestamp):
+        raise ValueError(f"{field} must be a valid date")
+    return timestamp
+
+
 def _d(value: DateLike) -> date:
-    return pd.Timestamp(value).date()
+    return _timestamp(value, "date").date()
 
 
 def week_start(day: DateLike) -> date:
@@ -115,14 +125,15 @@ def observable_mask(
     if window_days <= 0:
         raise ValueError("window_days must be positive")
     d = pd.to_datetime(event_dates).dt.normalize()
-    return d + pd.Timedelta(days=window_days) <= pd.Timestamp(data_max_date)
+    data_max = _timestamp(data_max_date, "data_max_date")
+    return d + pd.Timedelta(days=window_days) <= data_max
 
 
 def last_observable_event_date(window_days: int, data_max_date: DateLike) -> date:
     """Latest event date whose ``window_days`` follow-up has been fully observed."""
     if window_days <= 0:
         raise ValueError("window_days must be positive")
-    return _d(data_max_date) - timedelta(days=window_days)
+    return _timestamp(data_max_date, "data_max_date").date() - timedelta(days=window_days)
 
 
 def assert_window_observed(
@@ -192,7 +203,8 @@ def forward_looking_outcome(
     out = pd.Series(result, index=events.index).astype("Int8")
     out[~valid] = pd.NA
     if data_max_time is not None:
-        unobserved = (t + win) > pd.Timestamp(data_max_time)
+        data_max = _timestamp(data_max_time, "data_max_time")
+        unobserved = (t + win) > data_max
         out[unobserved.to_numpy()] = pd.NA
     return out
 
