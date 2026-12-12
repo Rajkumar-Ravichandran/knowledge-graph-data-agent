@@ -434,3 +434,12 @@ def test_forecast_validates_method_period_and_input_index_before_short_circuitin
             pd.Series([1.0, 2.0], index=[pd.Timestamp("2025-05-01"), pd.NaT]),
             "2025-05-31",
         )
+
+
+@pytest.mark.parametrize(
+    ("period_end", "period_start"),
+    [(pd.NaT, None), ("2025-05-31", pd.NaT)],
+)
+def test_forecast_rejects_nat_period_bounds(period_end, period_start):
+    with pytest.raises(ValueError, match="forecast period dates must be valid"):
+        st.forecast_to_period_end(_daily(), period_end, period_start=period_start)
