@@ -390,8 +390,9 @@ def test_record_leakage(
 
     Counts rows where ``flag_column`` is true (accepting booleans, 0/1, and common textual
     boolean encodings), plus rows where any of ``text_columns`` (default: every string column)
-    matches one of ``patterns`` (case-insensitive). Missing flag values count as false; invalid
-    non-missing flag values raise ``ValueError``. Fails when the leaked share exceeds ``max_rate``.
+    matches one of ``patterns`` (case-insensitive). An empty ``patterns`` sequence disables
+    text matching. Missing flag values count as false; invalid non-missing flag values raise
+    ``ValueError``. Fails when the leaked share exceeds ``max_rate``.
     """
     max_rate = _validate_rate(max_rate, "max_rate")
     n = len(df)
@@ -407,14 +408,15 @@ def test_record_leakage(
         if text_columns is not None
         else [c for c in df.columns if df[c].dtype == object or pd.api.types.is_string_dtype(df[c])]
     )
-    rx = re.compile("|".join(f"(?:{p})" for p in patterns), re.IGNORECASE)
-    for c in cols:
-        if c not in df.columns:
-            continue
-        hit = df[c].astype("string").str.contains(rx, na=False)
-        if hit.any():
-            reasons.append(f"{int(hit.sum())} matching patterns in {c}")
-        mask |= hit
+    if patterns:
+        rx = re.compile("|".join(f"(?:{p})" for p in patterns), re.IGNORECASE)
+        for c in cols:
+            if c not in df.columns:
+                continue
+            hit = df[c].astype("string").str.contains(rx, na=False)
+            if hit.any():
+                reasons.append(f"{int(hit.sum())} matching patterns in {c}")
+            mask |= hit
     leaked = int(mask.sum())
     rate = leaked / n if n else 0.0
     status: Status = "fail" if rate > max_rate else "pass"

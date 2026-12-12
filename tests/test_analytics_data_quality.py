@@ -178,6 +178,25 @@ def test_test_record_leakage_parses_textual_boolean_flags():
     assert result.status == "fail"
 
 
+def test_test_record_leakage_empty_patterns_disable_text_matching():
+    frame = pd.DataFrame({"comment": ["ordinary customer note", "another ordinary note"]})
+
+    result = dq.test_record_leakage(frame, flag_column=None, patterns=[])
+
+    assert result.status == "pass"
+    assert result.value == 0
+    assert result.data is None
+
+
+def test_test_record_leakage_empty_patterns_still_checks_flag_column():
+    frame = pd.DataFrame({"is_test": [False, True], "comment": ["ordinary", "ordinary"]})
+
+    result = dq.test_record_leakage(frame, patterns=[])
+
+    assert result.status == "fail"
+    assert result.value == 1
+
+
 @pytest.mark.parametrize("value", ["unknown", 2, np.inf])
 def test_test_record_leakage_rejects_ambiguous_flag_values(value):
     with pytest.raises(ValueError, match="test flag values"):
