@@ -290,6 +290,44 @@ def test_calendar_estimators_reject_nonfinite_time_labels(estimator):
             )
 
 
+@pytest.mark.parametrize("estimator", ["event_study", "staggered_did"])
+@pytest.mark.parametrize("invalid_time", [np.inf, -np.inf])
+def test_numeric_estimators_reject_nonfinite_time_labels(estimator, invalid_time):
+    df = panel(n_units=60, n_periods=8, start=4)
+    df["t"] = df["t"].astype(float)
+    df.loc[df.index[0], "t"] = invalid_time
+
+    with pytest.raises(ValueError, match="time labels must be finite"):
+        if estimator == "event_study":
+            ca.event_study(df, brief=brief("event_study"), cohort="cohort")
+        else:
+            ca.staggered_did(
+                df,
+                brief=brief("staggered_did"),
+                cohort="cohort",
+                control_group="not_yet_treated",
+                n_boot=0,
+            )
+
+
+@pytest.mark.parametrize("estimator", ["event_study", "staggered_did"])
+def test_estimators_reject_negative_infinity_cohort(estimator):
+    df = panel(n_units=60, n_periods=8, start=4)
+    never_treated_unit = df.loc[df["cohort"].isna(), "unit"].iloc[0]
+    df.loc[df["unit"] == never_treated_unit, "cohort"] = -np.inf
+
+    with pytest.raises(ValueError, match="cohort labels must not be negative infinity"):
+        if estimator == "event_study":
+            ca.event_study(df, brief=brief("event_study"), cohort="cohort")
+        else:
+            ca.staggered_did(
+                df,
+                brief=brief("staggered_did"),
+                cohort="cohort",
+                n_boot=0,
+            )
+
+
 def test_calendar_estimators_treat_infinite_cohort_as_never_treated():
     df = calendar_month_panel()
     df["cohort"] = df["cohort"].fillna(np.inf)
@@ -360,6 +398,57 @@ def test_staggered_did_requires_controls():
     df = staggered_panel(n_units=60).dropna(subset=["cohort"])
     with pytest.raises(ValueError, match="never-treated"):
         ca.staggered_did(df, brief=brief("staggered_did"), cohort="cohort", n_boot=0)
+
+
+@pytest.mark.parametrize("method", ["did", "event_study", "staggered_did"])
+def test_panel_estimators_reject_duplicate_unit_period_rows(method):
+    df = panel(n_units=60, n_periods=8, start=4)
+    df = pd.concat([df, df.iloc[[0]]], ignore_index=True)
+
+    with pytest.raises(ValueError, match="one row per unit-period"):
+        if method == "did":
+            ca.did_twfe(df, brief=brief("did"))
+        elif method == "event_study":
+            ca.event_study(df, brief=brief("event_study"), cohort="cohort")
+        else:
+            ca.staggered_did(df, brief=brief("staggered_did"), cohort="cohort", n_boot=0)
+
+
+def test_staggered_did_rejects_conflicting_cohort_assignments_within_unit():
+    df = staggered_panel(n_units=60, n_periods=8)
+    treated_unit = df.loc[df["cohort"].notna(), "unit"].iloc[0]
+    unit_cohort = df.loc[df["unit"] == treated_unit, "cohort"].iloc[0]
+    row_index = df.index[df["unit"] == treated_unit][0]
+    df.loc[row_index, "cohort"] = unit_cohort + 1
+
+    with pytest.raises(ValueError, match="one consistent treatment cohort"):
+        ca.staggered_did(df, brief=brief("staggered_did"), cohort="cohort", n_boot=0)
+
+
+@pytest.mark.parametrize("identifier", ["unit", "t"])
+@pytest.mark.parametrize("method", ["did", "event_study", "staggered_did"])
+def test_panel_estimators_reject_missing_identifiers(identifier, method):
+    df = panel(n_units=60, n_periods=8, start=4)
+    df.loc[df.index[0], identifier] = np.nan
+
+    with pytest.raises(ValueError, match="unit and time identifiers must not be missing"):
+        if method == "did":
+            ca.did_twfe(df, brief=brief("did"))
+        elif method == "event_study":
+            ca.event_study(df, brief=brief("event_study"), cohort="cohort")
+        else:
+            ca.staggered_did(df, brief=brief("staggered_did"), cohort="cohort", n_boot=0)
+
+
+def test_event_study_rejects_conflicting_cohort_assignments_within_unit():
+    df = panel(n_units=60, n_periods=8, start=4)
+    treated_unit = df.loc[df["cohort"].notna(), "unit"].iloc[0]
+    unit_cohort = df.loc[df["unit"] == treated_unit, "cohort"].iloc[0]
+    row_index = df.index[df["unit"] == treated_unit][0]
+    df.loc[row_index, "cohort"] = unit_cohort + 1
+
+    with pytest.raises(ValueError, match="one consistent treatment cohort"):
+        ca.event_study(df, brief=brief("event_study"), cohort="cohort")
 
 
 # --- PSM ----------------------------------------------------------------------
