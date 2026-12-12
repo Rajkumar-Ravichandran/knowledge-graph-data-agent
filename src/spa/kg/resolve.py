@@ -210,6 +210,12 @@ def _month_start(month: dt.date, months_back: int = 0) -> dt.date:
     return dt.date(year, month_index + 1, 1)
 
 
+def _subtract_months(day: dt.date, months_back: int) -> dt.date:
+    """Shift a date by calendar months, clamping to the target month's last day."""
+    month = _month_start(day, months_back)
+    return month.replace(day=min(day.day, _month_end(month.year, month.month).day))
+
+
 def _windows(
     text: str, as_of: dt.date | None = None
 ) -> tuple[list[tuple[int, str, str]], list[str]]:
@@ -266,6 +272,14 @@ def _windows(
             continue
         end = reference.replace(day=1) - dt.timedelta(days=1)
         start = _month_start(end, count - 1)
+        found.append((m.start(), start.isoformat(), end.isoformat()))
+    for m in re.finditer(r"\b(?:last|past|trailing|rolling)\s+(\d+)\s+months?\b", text, re.I):
+        count = int(m.group(1))
+        if not 1 <= count <= 12:
+            problems.append("Rolling calendar month windows must be between 1 and 12 months.")
+            continue
+        end = reference
+        start = _subtract_months(end, count) + dt.timedelta(days=1)
         found.append((m.start(), start.isoformat(), end.isoformat()))
     for m in re.finditer(r"\b(?:last|previous)\s+week\b", text, re.I):
         end = periods.week_start(reference) - dt.timedelta(days=1)
@@ -330,9 +344,9 @@ def _periods(
         if lp or rp:
             return (None, None), (None, None), lp + rp
         if left and right:
-            for period_text, period, other in (
-                (left_text, left, right),
-                (right_text, right, left),
+            for period_text, period, other, other_text in (
+                (left_text, left, right, right_text),
+                (right_text, right, left, left_text),
             ):
                 previous = re.search(
                     r"\bprevious\s+(\d+)\s+(days?|weeks?|months?)\b", period_text, re.I
@@ -341,9 +355,18 @@ def _periods(
                     unit = previous.group(2).lower()
                     count = int(previous.group(1))
                     if unit.startswith("month") and 1 <= count <= 12:
+                        rolling_month_window = re.search(
+                            r"\b(?:last|past|trailing|rolling)\s+\d+\s+months?\b",
+                            other_text,
+                            re.I,
+                        )
                         other_start = dt.date.fromisoformat(min(w[1] for w in other))
-                        end = other_start.replace(day=1) - dt.timedelta(days=1)
-                        start = _month_start(end, count - 1)
+                        end = other_start - dt.timedelta(days=1)
+                        if rolling_month_window:
+                            start = _subtract_months(end, count) + dt.timedelta(days=1)
+                        else:
+                            end = end.replace(day=_month_end(end.year, end.month).day)
+                            start = _month_start(end, count - 1)
                         period[:] = [(previous.start(), start.isoformat(), end.isoformat())]
                     else:
                         count *= 7 if unit.startswith("week") else 1

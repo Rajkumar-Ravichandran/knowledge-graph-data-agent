@@ -51,6 +51,10 @@ def test_date_parsing(text, window):
         ("previous 2 weeks", ("2025-12-18", "2025-12-31")),
         ("previous 1 month", ("2025-12-01", "2025-12-31")),
         ("previous 3 months", ("2025-10-01", "2025-12-31")),
+        ("last 2 months", ("2025-11-02", "2026-01-01")),
+        ("past 1 month", ("2025-12-02", "2026-01-01")),
+        ("trailing 3 months", ("2025-10-02", "2026-01-01")),
+        ("rolling 2 months", ("2025-11-02", "2026-01-01")),
         ("month to date", ("2026-01-01", "2026-01-01")),
         ("quarter-to-date", ("2026-01-01", "2026-01-01")),
         ("year to date", ("2026-01-01", "2026-01-01")),
@@ -191,6 +195,26 @@ def test_relative_periods_handle_calendar_boundaries_and_comparisons():
         "2024-02-01",
         "2024-02-29",
     )
+    assert _dates("rolling 1 month", dt.date(2024, 3, 31)) == (
+        "2024-03-01",
+        "2024-03-31",
+    )
+
+
+def test_rolling_month_comparison_uses_adjacent_non_overlapping_windows(graph):
+    r = resolve(
+        "FCR for the last 2 months vs previous 2 months",
+        graph,
+        as_of=dt.date(2026, 1, 4),
+    )
+
+    assert (r.start, r.end, r.compare_start, r.compare_end) == (
+        "2025-11-05",
+        "2026-01-04",
+        "2025-09-05",
+        "2025-11-04",
+    )
+    assert not any("Which period?" in item for item in r.needs_clarification)
 
 
 @pytest.mark.parametrize("text", ["previous 0 months", "previous 13 months"])
@@ -198,6 +222,13 @@ def test_previous_calendar_month_window_rejects_out_of_range_counts(text):
     _, _, problems = _periods(text, as_of=dt.date(2026, 1, 4))
 
     assert problems == ["Previous calendar month windows must be between 1 and 12 months."]
+
+
+@pytest.mark.parametrize("text", ["last 0 months", "rolling 13 months"])
+def test_rolling_calendar_month_window_rejects_out_of_range_counts(text):
+    _, _, problems = _periods(text, as_of=dt.date(2026, 1, 4))
+
+    assert problems == ["Rolling calendar month windows must be between 1 and 12 months."]
 
 
 def test_last_quarter_compares_with_quarter_to_date(graph):

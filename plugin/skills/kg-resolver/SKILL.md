@@ -38,9 +38,13 @@ description: Internal gate, not a user-facing skill. Run it as the first step of
    mkdir -p "$SPA_SCRATCH"
    ```
 
-   Relative windows include `last` or `past N days/weeks`, `trailing N days`, and `rolling N
-   weeks`. They end on the resolver's reference date. In a comparison, `previous N days/weeks`
-   means the immediately preceding, non-overlapping window.
+   Relative windows include `last`, `past`, `trailing`, or `rolling N days/weeks/months`. Day
+   windows are limited to 366 days; counted month windows to 12 months. They end on the resolver's
+   reference date. Counted rolling months start the day after the same calendar date N months
+   earlier, clamped at month ends. `previous N months` means completed calendar months outside a
+   rolling comparison, and aligns immediately before a rolling month window in a comparison.
+   In a comparison, `previous N days/weeks` means the immediately preceding, non-overlapping
+   window.
 
 4. **Handle blockers.** If the artifact has a `## Needs clarification` section, ask the
    user those questions and rerun with the clarified question. If it has

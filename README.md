@@ -65,8 +65,12 @@ yesterday, and in a comparison it immediately precedes the other window), plus w
 or year to date. Rolling windows can be compared, for example `last 7 days vs previous 7 days` or
 `last 2 weeks vs previous 2 weeks`. Counted completed calendar months are available as
 `previous 3 months` (1–12 months ending with the last complete month); when compared with a
-dated period, that window is aligned to immediately precede it. It writes the resolved ISO date
-window into the artifact so downstream analysis uses explicit dates.
+dated period, that window is aligned to immediately precede it. Rolling calendar-month windows
+are also available as `last`, `past`, `trailing`, or `rolling N months` (1–12 months, inclusive
+of today; the start is the day after the same calendar date N months earlier, clamped at month
+ends). When compared with `previous N months`, the comparison window immediately precedes the
+rolling window without overlap. It writes the resolved ISO date window into the artifact so
+downstream analysis uses explicit dates.
 Year-over-year questions such as `FCR 2025 vs 2024` also resolve to separate full-year windows.
 
 ## What happens when it answers a question
