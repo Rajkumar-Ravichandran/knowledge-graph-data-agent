@@ -35,6 +35,18 @@ def week_start(day: date | str | pd.Timestamp) -> date:
 def week_start_series(dates: pd.Series) -> pd.Series:
     """Vectorised :func:`week_start` for a datetime-like Series (normalised timestamps)."""
     d = pd.to_datetime(dates).dt.normalize()
+    if d.dt.tz is not None:
+        # Subtracting Timedelta(days=...) means elapsed 24-hour periods, which
+        # can land at 23:00 or 01:00 across DST. Compute calendar dates first,
+        # then restore local midnight in the input timezone. When midnight is
+        # ambiguous, choose its DST occurrence; when it does not exist, use the
+        # first representable local instant on that date.
+        starts = d.dt.date.map(lambda day: week_start(day) if not pd.isna(day) else pd.NaT)
+        return (
+            pd.to_datetime(starts)
+            .dt.tz_localize(d.dt.tz, ambiguous=True, nonexistent="shift_forward")
+            .rename(dates.name)
+        )
     return d - pd.to_timedelta((d.dt.day_of_week - WEEK_START) % 7, unit="D")
 
 
