@@ -609,8 +609,9 @@ def staggered_did(
     that should hover around zero under parallel trends. Set ``period_format="yyyymm"`` for
     valid six-digit calendar-month labels; the original labels remain in the results.
 
-    Only units observed in every period are used (balanced panel). Standard errors come from a
-    unit-level nonparametric bootstrap.
+    Only units observed in every period are used (balanced panel). Each unit-period must occur
+    once and each unit must have one consistent cohort assignment; duplicates are rejected rather
+    than averaged. Standard errors come from a unit-level nonparametric bootstrap.
 
     Args:
         df: Long panel.
@@ -634,6 +635,16 @@ def staggered_did(
     require_confirmed(brief, "staggered_did", df, [y_col, u_col, t_col, cohort])
     if control_group not in ("never_treated", "not_yet_treated"):
         raise ValueError("control_group must be 'never_treated' or 'not_yet_treated'")
+
+    if df[[u_col, t_col]].isna().any().any():
+        raise ValueError("unit and time identifiers must not be missing")
+    if df.duplicated([u_col, t_col]).any():
+        raise ValueError(
+            "staggered DiD requires one row per unit-period; aggregate duplicates first"
+        )
+    cohort_counts = df.groupby(u_col, dropna=False)[cohort].nunique(dropna=False)
+    if cohort_counts.gt(1).any():
+        raise ValueError("each unit must have one consistent treatment cohort")
 
     wide = df.pivot_table(index=u_col, columns=t_col, values=y_col, aggfunc="mean")
     wide = wide.dropna()
