@@ -86,6 +86,31 @@ def test_welch_summary_and_raw_agree():
     assert not const.significant
 
 
+@pytest.mark.parametrize("bad_value", [float("inf"), -float("inf")])
+def test_welch_raw_rejects_infinite_observations_but_drops_nan(bad_value):
+    with pytest.raises(ValueError, match="observations must not contain infinity"):
+        st.welch_t([1.0, bad_value], [2.0, 3.0])
+    result = st.welch_t([1.0, float("nan"), 3.0], [2.0, 4.0])
+    assert math.isfinite(result.estimate)
+    assert all(math.isfinite(bound) for bound in result.ci)
+
+
+@pytest.mark.parametrize(
+    ("values", "message"),
+    [
+        ((float("nan"), 1, 10, 2.0, 1, 10), "means and standard deviations must be finite"),
+        ((1.0, float("inf"), 10, 2.0, 1, 10), "means and standard deviations must be finite"),
+        ((1.0, -0.1, 10, 2.0, 1, 10), "standard deviations must be non-negative"),
+        ((1.0, 1.0, 2.5, 2.0, 1, 10), "sample sizes must be non-negative integers"),
+        ((1.0, 1.0, -1, 2.0, 1, 10), "sample sizes must be non-negative integers"),
+        ((1.0, 1.0, True, 2.0, 1, 10), "sample sizes must be non-negative integers"),
+    ],
+)
+def test_welch_summary_rejects_invalid_inputs(values, message):
+    with pytest.raises(ValueError, match=message):
+        st.welch_from_summary(*values)
+
+
 def test_bootstrap_ci_covers_mean_and_ratio():
     rng = np.random.default_rng(1)
     x = rng.normal(5, 1, 400)
