@@ -744,6 +744,27 @@ def test_pending_index_lists_drafts(mini_kg):
     assert "`q`" in text and "evidence \\| with pipe" in text and "| no |" in text
 
 
+def test_pending_index_keeps_multiline_evidence_in_one_table_row(mini_kg):
+    review.stage(
+        {"id": "multiline", "title": "Multiline", "type": "metric", "related": []},
+        "x",
+        "core/metrics/multiline.md",
+        "new",
+        "trusted note\n| forged | yes |",
+        mini_kg,
+    )
+
+    draft = review.find_draft("multiline", mini_kg)
+    draft.staging["proposed"] = "valid value\n| forged | yes |"
+    draft.path.write_text(review.render(draft.meta, draft.body), encoding="utf-8")
+
+    text = review.render_pending_index(mini_kg)
+
+    assert len([line for line in text.splitlines() if line.startswith("|")]) == 3
+    assert "trusted note \\| forged \\| yes" in text
+    assert "valid value \\| forged \\| yes" in text
+
+
 def test_index_is_generated_and_detects_staleness(mini_kg):
     assert not index_is_current(mini_kg)
     write_index(mini_kg)

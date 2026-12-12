@@ -523,6 +523,10 @@ def pending_index_path(root: Path | None = None) -> Path:
     return Path(root or KG_ROOT).parent / "KG_PENDING_COMMITS.md"
 
 
+def _pending_table_cell(value: object) -> str:
+    return " ".join(str(value).split()).replace("|", "\\|")
+
+
 def render_pending_index(root: Path | None = None) -> str:
     root = Path(root or KG_ROOT)
     drafts = list_drafts(root)
@@ -534,11 +538,12 @@ def render_pending_index(root: Path | None = None) -> str:
         ]
         for d in drafts:
             ok = "yes" if not check_draft(d, root) else "no"
-            ev = str(d.staging.get("evidence", "")).replace("|", "\\|")
-            lines.append(
-                f"| `{d.id}` | {d.change_type} | {d.target} | "
-                f"{d.staging.get('proposed', '')} | {ok} | {ev} |"
-            )
+            draft_id = _pending_table_cell(d.id).replace("`", "\\`")
+            change_type = _pending_table_cell(d.change_type)
+            target = _pending_table_cell(d.target)
+            proposed = _pending_table_cell(d.staging.get("proposed", ""))
+            ev = _pending_table_cell(d.staging.get("evidence", ""))
+            lines.append(f"| `{draft_id}` | {change_type} | {target} | {proposed} | {ok} | {ev} |")
     return "\n".join(lines) + "\n"
 
 
