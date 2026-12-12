@@ -38,6 +38,10 @@ description: Internal gate, not a user-facing skill. Run it as the first step of
    mkdir -p "$SPA_SCRATCH"
    ```
 
+   Relative windows include `last` or `past N days/weeks`, `trailing N days`, and `rolling N
+   weeks`. They end on the resolver's reference date. In a comparison, `previous N days/weeks`
+   means the immediately preceding, non-overlapping window.
+
 4. **Handle blockers.** If the artifact has a `## Needs clarification` section, ask the
    user those questions and rerun with the clarified question. If it has
    `## Not available in this warehouse`, tell the user the data does not exist here rather
