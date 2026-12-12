@@ -1,10 +1,11 @@
 import datetime as dt
+from pathlib import Path
 
 import pytest
 
 from spa.kg import load_graph, review
 from spa.kg.index import index_is_current, render_index, write_index
-from spa.kg.loader import FrontmatterError, parse_markdown
+from spa.kg.loader import FrontmatterError, iter_node_files, parse_markdown
 from spa.kg.taxonomy import id_ok, is_node_path, type_for_path
 from spa.kg.validate import validate
 from spa.registry import build_registry
@@ -29,6 +30,98 @@ def test_frontmatter_errors():
         parse_markdown("---\n: [\n---\nbody")
     meta, body = parse_markdown("---\nid: a\n---\nbody")
     assert meta == {"id": "a"} and body == "body"
+
+
+def test_loader_skips_symlinked_nodes_and_directories(tmp_path):
+    from spa.kg.loader import load_graph
+
+    root = tmp_path / "kg"
+    metrics = root / "core" / "metrics"
+    metrics.mkdir(parents=True)
+    regular = metrics / "regular.md"
+    regular.write_text("---\nid: regular\ntitle: Regular\n---\ninside\n", encoding="utf-8")
+
+    outside = tmp_path / "outside.md"
+    outside.write_text("---\nid: outside\ntitle: Outside\n---\nsecret\n", encoding="utf-8")
+    (metrics / "linked.md").symlink_to(outside)
+
+    outside_dir = tmp_path / "outside-dir"
+    outside_dir.mkdir()
+    (outside_dir / "through-dir.md").write_text(
+        "---\nid: through_dir\ntitle: Through directory\n---\nsecret\n", encoding="utf-8"
+    )
+    (metrics / "linked-dir").symlink_to(outside_dir, target_is_directory=True)
+
+    assert iter_node_files(root) == [regular]
+    graph = load_graph(root)
+    assert set(graph.nodes) == {"regular"}
+    assert graph.nodes["regular"].body == "inside\n"
+
+
+def test_loader_does_not_follow_file_replaced_by_symlink(tmp_path, monkeypatch):
+    import os
+
+    from spa.kg import loader
+
+    root = tmp_path / "kg"
+    metrics = root / "core" / "metrics"
+    metrics.mkdir(parents=True)
+    node = metrics / "node.md"
+    node.write_text("---\nid: node\n---\ninside\n", encoding="utf-8")
+    outside = tmp_path / "outside.md"
+    outside.write_text("---\nid: outside\n---\nsecret\n", encoding="utf-8")
+    real_open = os.open
+    replaced = False
+
+    def replace_with_symlink(path, flags, *args, **kwargs):
+        nonlocal replaced
+        if path == node.name and kwargs.get("dir_fd") is not None and not replaced:
+            replaced = True
+            node.unlink()
+            node.symlink_to(outside)
+        return real_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(loader.os, "supports_dir_fd", {*os.supports_dir_fd, replace_with_symlink})
+    monkeypatch.setattr(loader.os, "open", replace_with_symlink)
+    graph = loader.load_graph(root)
+    assert replaced
+    assert graph.nodes == {}
+    assert len(graph.errors) == 1
+    assert "without following symlinks" in graph.errors[0][1]
+
+
+def test_loader_does_not_follow_parent_replaced_by_symlink(tmp_path, monkeypatch):
+    import os
+
+    from spa.kg import loader
+
+    root = tmp_path / "kg"
+    metrics = root / "core" / "metrics"
+    metrics.mkdir(parents=True)
+    (metrics / "node.md").write_text("---\nid: node\n---\ninside\n", encoding="utf-8")
+    outside_dir = tmp_path / "outside-dir"
+    outside_dir.mkdir()
+    (outside_dir / "node.md").write_text("---\nid: outside\n---\nsecret\n", encoding="utf-8")
+    real_open = os.open
+    replaced = False
+
+    def replace_parent_with_symlink(path, flags, *args, **kwargs):
+        nonlocal replaced
+        result = real_open(path, flags, *args, **kwargs)
+        if path == "metrics" and kwargs.get("dir_fd") is not None and not replaced:
+            replaced = True
+            metrics.rename(metrics.with_name("metrics-original"))
+            metrics.symlink_to(outside_dir, target_is_directory=True)
+        return result
+
+    monkeypatch.setattr(
+        loader.os, "supports_dir_fd", {*os.supports_dir_fd, replace_parent_with_symlink}
+    )
+    monkeypatch.setattr(loader.os, "open", replace_parent_with_symlink)
+    graph = loader.load_graph(root)
+    assert replaced
+    assert set(graph.nodes) == {"node"}
+    assert graph.nodes["node"].body == "inside\n"
 
 
 def test_mini_graph_is_valid_strict(mini_kg):
@@ -63,6 +156,64 @@ def test_validator_checks_metric_enums_and_ranges(mini_kg):
     )
     msgs = [i.message for i in validate(mini_kg).errors()]
     assert any("sideways" in m for m in msgs) and any("valid_range" in m for m in msgs)
+
+
+def test_validator_checks_types_of_semantic_references(mini_kg):
+    write_node(
+        mini_kg,
+        "core/sql-patterns/wrong_refs.md",
+        f"""---
+id: wrong_refs
+title: Wrong references
+type: sql-pattern
+last_verified: {TODAY}
+related: []
+queries_tables: [event_count]
+computes_metrics: [events]
+---
+""",
+    )
+    write_node(
+        mini_kg,
+        "methodology/analysis-patterns/wrong_analysis.md",
+        f"""---
+id: wrong_analysis
+title: Wrong analysis reference
+type: analysis-pattern
+last_verified: {TODAY}
+related: []
+analyzes: [events]
+---
+""",
+    )
+    write_node(
+        mini_kg,
+        "log/findings/2026-12-12-wrong_finding.md",
+        f"""---
+id: wrong_finding
+title: Wrong finding references
+type: finding
+last_verified: {TODAY}
+related: []
+finding_type: trend
+date: {TODAY}
+status: active
+metrics: [events]
+segments: [event_count]
+---
+""",
+    )
+
+    messages = [issue.message for issue in validate(mini_kg).errors()]
+    assert any(
+        "`queries_tables` reference `event_count` must name a table node" in m for m in messages
+    )
+    assert any(
+        "`computes_metrics` reference `events` must name a metric node" in m for m in messages
+    )
+    assert any("`analyzes` reference `events` must name a metric node" in m for m in messages)
+    assert any("`metrics` reference `events` must name a metric node" in m for m in messages)
+    assert any("`segments` reference `event_count` must name a segment node" in m for m in messages)
 
 
 def test_validator_runs_sql_patterns_through_the_contract(mini_kg):
@@ -206,6 +357,100 @@ def test_review_round_trip_new_node(mini_kg):
     assert validate(mini_kg).ok(strict=True)
 
 
+def test_approve_recovers_after_node_commit_before_draft_removal(mini_kg, monkeypatch):
+    review.stage(
+        {
+            "id": "interrupted",
+            "title": "Interrupted approval",
+            "type": "metric",
+            "last_verified": TODAY,
+            "related": [],
+            "table": "events",
+            "numerator": "COUNT(*)",
+            "unit": "count",
+            "direction": "neutral",
+            "valid_range": [0, 1000000],
+            "date_column": "e.event_date",
+        },
+        "## Definition\n\nCommitted safely.\n",
+        "core/metrics/interrupted.md",
+        "new",
+        "interruption test",
+        mini_kg,
+    )
+    original_unlink = review._unlink_relative_file
+    interrupted = False
+
+    def stop_before_draft_removal(root, relative):
+        nonlocal interrupted
+        if relative.parts[0] == "_staged" and not interrupted:
+            interrupted = True
+            raise RuntimeError("simulated process interruption")
+        return original_unlink(root, relative)
+
+    monkeypatch.setattr(review, "_unlink_relative_file", stop_before_draft_removal)
+    with pytest.raises(RuntimeError, match="simulated process interruption"):
+        review.approve("interrupted", mini_kg)
+
+    target = mini_kg / "core/metrics/interrupted.md"
+    assert target.is_file()
+    assert review.list_drafts(mini_kg)[0].id == "interrupted"
+
+    assert review.approve("interrupted", mini_kg) == target
+    assert target.is_file() and review.list_drafts(mini_kg) == []
+
+
+def test_approve_atomic_replace_failure_preserves_live_node(mini_kg, monkeypatch):
+    target = mini_kg / "core/metrics/event_count.md"
+    original = target.read_bytes()
+
+    def fail_replace(*args, **kwargs):
+        raise OSError("simulated replace failure")
+
+    monkeypatch.setattr(review.os, "rename", fail_replace)
+    with pytest.raises(OSError, match="simulated replace failure"):
+        review._replace_relative_file(mini_kg, Path("core/metrics/event_count.md"), "partial")
+
+    assert target.read_bytes() == original
+    assert not list(target.parent.glob(".event_count.md.*.tmp"))
+
+
+def test_approve_new_node_does_not_overwrite_concurrent_target(mini_kg, monkeypatch):
+    review.stage(
+        {
+            "id": "concurrent_new",
+            "title": "Concurrent new node",
+            "type": "metric",
+            "last_verified": TODAY,
+            "related": [],
+            "table": "events",
+            "numerator": "COUNT(*)",
+            "unit": "count",
+            "direction": "neutral",
+            "valid_range": [0, 1000000],
+            "date_column": "e.event_date",
+        },
+        "## Definition\n\nStaged safely.\n",
+        "core/metrics/concurrent_new.md",
+        "new",
+        "concurrency test",
+        mini_kg,
+    )
+    target = mini_kg / "core/metrics/concurrent_new.md"
+    original_replace = review._replace_relative_file
+
+    def create_concurrent_target(root, relative, text, *, exclusive=False):
+        target.write_text("Concurrent writer owns this node.\n")
+        return original_replace(root, relative, text, exclusive=exclusive)
+
+    monkeypatch.setattr(review, "_replace_relative_file", create_concurrent_target)
+    with pytest.raises(FileExistsError):
+        review.approve("concurrent_new", mini_kg)
+
+    assert target.read_text() == "Concurrent writer owns this node.\n"
+    assert review.list_drafts(mini_kg)[0].id == "concurrent_new"
+
+
 def test_review_rejects_invalid_and_conflicting_drafts(mini_kg):
     review.stage(
         {"id": "events", "title": "x", "type": "table", "last_verified": TODAY, "related": []},
@@ -265,6 +510,27 @@ def test_staging_never_overwrites_an_existing_draft(mini_kg):
     assert retry.read_text().find("Revised body") >= 0
 
 
+def test_stage_write_failure_leaves_no_partial_draft(mini_kg, monkeypatch):
+    def fail_install(*args, **kwargs):
+        raise OSError("simulated draft install failure")
+
+    monkeypatch.setattr(review.os, "link", fail_install)
+    with pytest.raises(OSError, match="simulated draft install failure"):
+        review.stage(
+            {"id": "proposal", "title": "Proposal", "type": "metric", "related": []},
+            "draft body",
+            "core/metrics/proposal.md",
+            "new",
+            "test",
+            mini_kg,
+        )
+
+    staged = mini_kg / "_staged" / "metrics"
+    assert not list(staged.glob("*.md"))
+    assert not list(staged.glob("*.tmp"))
+    assert review.list_drafts(mini_kg) == []
+
+
 def test_review_refuses_paths_outside_the_graph(mini_kg):
     for target in ("../evil.md", "/tmp/evil.md", "core/../../evil.md"):
         with pytest.raises(ValueError, match="inside the knowledge graph"):
@@ -282,6 +548,156 @@ def test_review_refuses_paths_outside_the_graph(mini_kg):
         review.approve("evil", mini_kg)
     with pytest.raises(ValueError):
         review.stage({"id": "a"}, "x", "core/metrics/a.md", "rewrite", "x", mini_kg)
+
+
+def test_review_rejects_symlinked_targets_for_diff_and_approval(mini_kg, tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    secret_target = outside / "escape.md"
+    secret_target.write_text("private marker that diff must not read", encoding="utf-8")
+    redirect = mini_kg / "core/metrics/redirect"
+    redirect.symlink_to(outside, target_is_directory=True)
+    meta = {
+        "id": "escape",
+        "title": "Escape attempt",
+        "type": "metric",
+        "last_verified": TODAY,
+        "related": [],
+    }
+    review.stage(
+        meta,
+        "## Definition\n\nTest.\n",
+        "core/metrics/redirect/escape.md",
+        "new",
+        "test symlink boundary",
+        mini_kg,
+    )
+
+    [draft] = review.list_drafts(mini_kg)
+    issues = review.check_draft(draft, mini_kg)
+    assert any("symlink" in issue.message for issue in issues)
+    with pytest.raises(ValueError, match="symlink"):
+        review.diff("escape", mini_kg)
+    with pytest.raises(ValueError, match="symlink"):
+        review.approve("escape", mini_kg)
+    assert secret_target.read_text(encoding="utf-8") == "private marker that diff must not read"
+    assert not (mini_kg / "core/metrics/escape.md").exists()
+
+
+def test_list_drafts_refuses_symlinked_draft(mini_kg, tmp_path):
+    outside = tmp_path / "outside.md"
+    outside.write_text("private draft contents", encoding="utf-8")
+    staged = mini_kg / "_staged" / "metrics"
+    staged.mkdir(parents=True)
+    (staged / "linked.md").symlink_to(outside)
+
+    with pytest.raises(ValueError, match="staged draft.*symlink"):
+        review.list_drafts(mini_kg)
+    assert outside.read_text(encoding="utf-8") == "private draft contents"
+
+
+def test_list_drafts_refuses_symlinked_staged_root(mini_kg, tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "draft.md").write_text("private draft contents", encoding="utf-8")
+    (mini_kg / "_staged").symlink_to(outside, target_is_directory=True)
+
+    with pytest.raises(ValueError, match="staged directory.*symlink"):
+        review.list_drafts(mini_kg)
+
+
+def test_list_drafts_does_not_follow_symlinked_intermediate_directory(mini_kg, tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "draft.md").write_text("private draft contents", encoding="utf-8")
+    staged = mini_kg / "_staged"
+    staged.mkdir()
+    (staged / "metrics").symlink_to(outside, target_is_directory=True)
+
+    assert review.list_drafts(mini_kg) == []
+    assert (outside / "draft.md").read_text(encoding="utf-8") == "private draft contents"
+
+
+def test_approve_write_stays_on_open_directory_during_replacement(mini_kg, tmp_path, monkeypatch):
+    review.stage(
+        {
+            "id": "race_escape",
+            "title": "Race escape",
+            "type": "metric",
+            "last_verified": TODAY,
+            "related": [],
+            "table": "events",
+            "numerator": "COUNT(*)",
+            "unit": "count",
+            "direction": "neutral",
+            "valid_range": [0, 1000000],
+            "date_column": "e.event_date",
+        },
+        "## Definition\n\nSafe.\n",
+        "core/metrics/race_escape.md",
+        "new",
+        "race test",
+        mini_kg,
+    )
+    parent = mini_kg / "core" / "metrics"
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    original_open_dir_at = review._open_dir_at
+    replaced = False
+
+    def replace_after_open(root, parts, *, create=False):
+        nonlocal replaced
+        fd = original_open_dir_at(root, parts, create=create)
+        if parts == ("core", "metrics") and not replaced:
+            parent.rename(parent.with_name("metrics-opened"))
+            parent.symlink_to(outside, target_is_directory=True)
+            replaced = True
+        return fd
+
+    monkeypatch.setattr(review, "_open_dir_at", replace_after_open)
+    review.approve("race_escape", mini_kg)
+
+    assert replaced
+    assert not (outside / "race_escape.md").exists()
+    assert (parent.with_name("metrics-opened") / "race_escape.md").is_file()
+
+
+def test_stage_refuses_symlinked_staged_subfolder(mini_kg, tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    staged = mini_kg / "_staged"
+    staged.mkdir()
+    (staged / "metrics").symlink_to(outside, target_is_directory=True)
+
+    with pytest.raises(ValueError, match="staged draft path.*symlink"):
+        review.stage(
+            {"id": "escape", "title": "Escape", "type": "metric", "related": []},
+            "body",
+            "core/metrics/escape.md",
+            "new",
+            "test",
+            mini_kg,
+        )
+    assert list(outside.iterdir()) == []
+
+
+def test_reject_refuses_symlinked_rejected_folder(mini_kg, tmp_path):
+    review.stage(
+        {"id": "proposal", "title": "Proposal", "type": "metric", "related": []},
+        "body",
+        "core/metrics/proposal.md",
+        "new",
+        "test",
+        mini_kg,
+    )
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (mini_kg / "_staged" / "_rejected").symlink_to(outside, target_is_directory=True)
+
+    with pytest.raises(ValueError, match="rejected draft path.*symlink"):
+        review.reject("proposal", "declined", mini_kg)
+    assert list(outside.iterdir()) == []
+    assert review.list_drafts(mini_kg)[0].id == "proposal"
 
 
 def test_deprecating_a_finding_marks_it_superseded(mini_kg):
@@ -326,6 +742,27 @@ def test_pending_index_lists_drafts(mini_kg):
     )
     text = review.render_pending_index(mini_kg)
     assert "`q`" in text and "evidence \\| with pipe" in text and "| no |" in text
+
+
+def test_pending_index_keeps_multiline_evidence_in_one_table_row(mini_kg):
+    review.stage(
+        {"id": "multiline", "title": "Multiline", "type": "metric", "related": []},
+        "x",
+        "core/metrics/multiline.md",
+        "new",
+        "trusted note\n| forged | yes |",
+        mini_kg,
+    )
+
+    draft = review.find_draft("multiline", mini_kg)
+    draft.staging["proposed"] = "valid value\n| forged | yes |"
+    draft.path.write_text(review.render(draft.meta, draft.body), encoding="utf-8")
+
+    text = review.render_pending_index(mini_kg)
+
+    assert len([line for line in text.splitlines() if line.startswith("|")]) == 3
+    assert "trusted note \\| forged \\| yes" in text
+    assert "valid value \\| forged \\| yes" in text
 
 
 def test_index_is_generated_and_detects_staleness(mini_kg):
@@ -381,6 +818,31 @@ def test_rejections_never_overwrite_each_other(mini_kg):
         review.reject("q", note, mini_kg)
     rejected = sorted((mini_kg / "_staged" / "_rejected").glob("*.md"))
     assert len(rejected) == 2
+
+
+def test_reject_write_failure_preserves_only_the_staged_draft(mini_kg, monkeypatch):
+    review.stage(
+        {"id": "q", "title": "q", "type": "metric", "last_verified": TODAY, "related": []},
+        "draft body",
+        "core/metrics/q.md",
+        "new",
+        "test",
+        mini_kg,
+    )
+    draft = mini_kg / "_staged" / "metrics" / "q.md"
+    original = draft.read_bytes()
+
+    def fail_install(*args, **kwargs):
+        raise OSError("simulated archive install failure")
+
+    monkeypatch.setattr(review.os, "link", fail_install)
+    with pytest.raises(OSError, match="simulated archive install failure"):
+        review.reject("q", "declined", mini_kg)
+
+    assert draft.read_bytes() == original
+    rejected = mini_kg / "_staged" / "_rejected"
+    assert not list(rejected.glob("*.md"))
+    assert not list(rejected.glob("*.tmp"))
 
 
 @pytest.mark.parametrize(

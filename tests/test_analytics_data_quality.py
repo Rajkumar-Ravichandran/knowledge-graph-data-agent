@@ -203,10 +203,43 @@ def test_sql_checks_on_kg_tables_pass_the_query_contract(graph):
     assert r.status == "pass"
     assert "c.contact_date" in seen[0] and "c.is_test = FALSE" in seen[0]
     dq.run_table_checks(run, "contacts", limit=10, graph=graph)
-    assert seen[1] == "SELECT * FROM contacts c WHERE c.is_test = FALSE LIMIT 10"
+    assert seen[1] == "SELECT * FROM contacts c WHERE (c.is_test = FALSE) LIMIT 10"
     dq.run_table_checks(run, "contacts", limit=0, graph=graph)
-    assert seen[2] == "SELECT * FROM contacts c WHERE c.is_test = FALSE LIMIT 0"
+    assert seen[2] == "SELECT * FROM contacts c WHERE (c.is_test = FALSE) LIMIT 0"
     for invalid_limit in (-1, 1.5, True, "10"):
         with pytest.raises(ValueError, match="limit must be a non-negative integer or None"):
             dq.run_table_checks(run, "contacts", limit=invalid_limit, graph=graph)
     assert len(seen) == 3
+
+
+def test_sql_checks_group_each_mandatory_filter_before_and(graph):
+    import copy
+
+    from spa.sql.contract import check_contract
+
+    g = copy.copy(graph)
+    g.nodes = dict(graph.nodes)
+    node = copy.copy(graph.nodes["contacts"])
+    node.meta = {
+        **node.meta,
+        "mandatory_filters": [
+            {"column": "is_test", "sql": "c.is_test = FALSE OR c.transferred = TRUE"},
+            {"column": "channel", "sql": "c.channel <> 'test'"},
+        ],
+    }
+    g.nodes["contacts"] = node
+
+    seen: list[str] = []
+
+    def run(sql: str) -> pd.DataFrame:
+        seen.append(sql)
+        result = check_contract(sql, g)
+        assert result.ok, result.errors
+        return pd.DataFrame({"contact_id": [1]})
+
+    dq.run_table_checks(run, "contacts", limit=10, graph=g)
+
+    assert seen == [
+        "SELECT * FROM contacts c WHERE (c.is_test = FALSE OR c.transferred = TRUE) "
+        "AND (c.channel <> 'test') LIMIT 10"
+    ]
