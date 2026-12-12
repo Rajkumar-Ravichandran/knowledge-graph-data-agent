@@ -226,6 +226,17 @@ def test_change_noise_and_insufficient_data():
     assert m.verdict == "improved"
 
 
+def test_rate_change_helpers_reject_fractional_counts_before_insufficient_data():
+    with pytest.raises(ValueError, match="counts must be non-negative integers"):
+        st.proportion_change(1.5, 10, 2, 10)
+
+    weekly = pd.DataFrame(
+        {"week": ["2025-01-05", "2025-01-12"], "k": [1.5, 2.0], "n": [10.0, 10.0]}
+    )
+    with pytest.raises(ValueError, match="counts must be non-negative integers"):
+        st.wow_change(weekly, "k", "n")
+
+
 def test_change_helpers_reject_unknown_direction_even_without_enough_data():
     with pytest.raises(ValueError, match="unknown direction"):
         st.proportion_change(1, 10, 2, 10, direction="sideways")
