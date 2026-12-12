@@ -18,11 +18,12 @@ dl{margin:0;display:grid;grid-template-columns:auto;row-gap:2px}
 dt{font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code);padding:2px 6px;border-radius:4px;margin-top:6px;overflow-wrap:anywhere}
 dd{margin:1px 0 0 6px;color:var(--muted)}
 code{font:12.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code);padding:0 3px;border-radius:3px}
-table{border-collapse:collapse;width:100%;font-size:13px}
+table{display:block;max-width:100%;overflow-x:auto;border-collapse:collapse;width:100%;font-size:13px}
 td,th{border-bottom:1px solid var(--line);padding:3px 4px;text-align:left;vertical-align:top}
 ul{margin:4px 0 0;padding-left:18px}
 li{margin:2px 0}
 .warn{color:var(--warn);font-weight:600}
+@media (max-width:600px){.grid{grid-template-columns:minmax(0,1fr);padding:16px}section{min-width:0}}
 @media print{body{font-size:11px}.grid{grid-template-columns:repeat(2,1fr);gap:8px;padding:8px}section{padding:8px}}
 </style></head>
 <body>

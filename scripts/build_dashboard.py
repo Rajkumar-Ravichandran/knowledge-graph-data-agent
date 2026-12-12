@@ -141,11 +141,12 @@ h1{{margin:0}} h2{{margin-top:32px;border-bottom:1px solid #e3e6ec;padding-botto
 .card{{flex:1 1 150px;border:1px solid #e3e6ec;border-radius:8px;padding:12px}}
 .card b{{display:block;font-size:26px}} .card span{{color:#6b7385;font-size:13px}}
 .card.warn{{border-color:#e8a33d;background:#fff8ec}}
-table{{border-collapse:collapse;width:100%}} td,th{{padding:6px 8px;border-bottom:1px solid #eef0f4;text-align:left}}
+table{{display:block;max-width:100%;overflow-x:auto;border-collapse:collapse;width:100%}} td,th{{padding:6px 8px;border-bottom:1px solid #eef0f4;text-align:left}}
 .num{{text-align:right;font-variant-numeric:tabular-nums}}
 .bar{{display:inline-block;width:140px;height:8px;background:#eef0f4;border-radius:4px;margin-right:6px}}
 .bar span{{display:block;height:8px;background:#4e79a7;border-radius:4px}}
 .grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}}
+@media(max-width:360px){{body{{padding:16px}}.grid{{grid-template-columns:minmax(0,1fr)}}}}
 code{{font-size:13px}}
 </style></head><body>
 <h1>Knowledge graph dashboard</h1>

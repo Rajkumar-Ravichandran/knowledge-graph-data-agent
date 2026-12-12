@@ -49,3 +49,4 @@ def test_dashboard_is_deterministic(tmp_path):
 def test_committed_dashboard_exists_and_is_self_contained():
     page = (REPO_ROOT / "docs" / "dashboard" / "index.html").read_text()
     assert page.startswith("<!doctype html>") and "<script" not in page
+    assert "overflow-x:auto" in page and "@media(max-width:360px)" in page
