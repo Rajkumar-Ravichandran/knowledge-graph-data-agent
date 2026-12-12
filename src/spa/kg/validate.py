@@ -31,6 +31,14 @@ REF_FIELDS = (
     "metrics",
     "segments",
 )
+REF_TYPES = {
+    "queries_tables": "table",
+    "computes_metrics": "metric",
+    "analyzes": "metric",
+    "affects_metrics": "metric",
+    "metrics": "metric",
+    "segments": "segment",
+}
 TABLE_REF_TYPES = {"metric", "segment", "dimension"}
 
 
@@ -163,6 +171,13 @@ def check_node(
                 err(f"`{key}` entry `{ref}` must be a bare node id, not a path or link")
             elif ref not in graph.nodes:
                 err(f"`{key}` references unknown node `{ref}`")
+            elif expected_type := REF_TYPES.get(key):
+                target = graph.nodes[ref]
+                if target.type != expected_type:
+                    err(
+                        f"`{key}` reference `{ref}` must name a {expected_type} node, "
+                        f"not a {target.type} node"
+                    )
 
     for (node_type, key), allowed in ENUMS.items():
         if node.type != node_type or key not in meta:

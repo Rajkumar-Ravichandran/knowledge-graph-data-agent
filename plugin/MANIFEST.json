@@ -985,7 +985,7 @@
       "source": "src/spa/kg/taxonomy.py"
     },
     "lib/spa/kg/validate.py": {
-      "sha256": "91c16b344ceca7424bae7fe12dbbd1a29c98903a38c4c548fe4e4eac7e4ee5a5",
+      "sha256": "ccbbd6bd9315756bc4209d8bd4e66fdbaf55b6578614c0884dc375f48dc1731f",
       "source": "src/spa/kg/validate.py"
     },
     "lib/spa/logging_config.py": {

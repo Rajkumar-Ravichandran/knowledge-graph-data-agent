@@ -157,6 +157,64 @@ def test_validator_checks_metric_enums_and_ranges(mini_kg):
     assert any("sideways" in m for m in msgs) and any("valid_range" in m for m in msgs)
 
 
+def test_validator_checks_types_of_semantic_references(mini_kg):
+    write_node(
+        mini_kg,
+        "core/sql-patterns/wrong_refs.md",
+        f"""---
+id: wrong_refs
+title: Wrong references
+type: sql-pattern
+last_verified: {TODAY}
+related: []
+queries_tables: [event_count]
+computes_metrics: [events]
+---
+""",
+    )
+    write_node(
+        mini_kg,
+        "methodology/analysis-patterns/wrong_analysis.md",
+        f"""---
+id: wrong_analysis
+title: Wrong analysis reference
+type: analysis-pattern
+last_verified: {TODAY}
+related: []
+analyzes: [events]
+---
+""",
+    )
+    write_node(
+        mini_kg,
+        "log/findings/2026-12-12-wrong_finding.md",
+        f"""---
+id: wrong_finding
+title: Wrong finding references
+type: finding
+last_verified: {TODAY}
+related: []
+finding_type: trend
+date: {TODAY}
+status: active
+metrics: [events]
+segments: [event_count]
+---
+""",
+    )
+
+    messages = [issue.message for issue in validate(mini_kg).errors()]
+    assert any(
+        "`queries_tables` reference `event_count` must name a table node" in m for m in messages
+    )
+    assert any(
+        "`computes_metrics` reference `events` must name a metric node" in m for m in messages
+    )
+    assert any("`analyzes` reference `events` must name a metric node" in m for m in messages)
+    assert any("`metrics` reference `events` must name a metric node" in m for m in messages)
+    assert any("`segments` reference `event_count` must name a segment node" in m for m in messages)
+
+
 def test_validator_runs_sql_patterns_through_the_contract(mini_kg):
     write_node(
         mini_kg,
