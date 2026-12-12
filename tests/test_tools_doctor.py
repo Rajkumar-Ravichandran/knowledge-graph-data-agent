@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 
 import duckdb
 import pytest
@@ -83,15 +84,66 @@ def test_kg_checks(tmp_path):
     assert checks["staged drafts"].detail.startswith("1 awaiting")
 
 
-def test_git_hooks_check(tmp_path):
+def test_git_hooks_check(monkeypatch, tmp_path):
     assert doctor.check_git_hooks(tmp_path).detail.startswith("not a git checkout")
     (tmp_path / ".git" / "hooks").mkdir(parents=True)
+    hook = tmp_path / ".git" / "hooks" / "pre-commit"
+    monkeypatch.setattr(
+        doctor.subprocess,
+        "run",
+        lambda args, **kwargs: subprocess.CompletedProcess(args, 0, str(hook), ""),
+    )
     assert doctor.check_git_hooks(tmp_path).status == "warn"
     target = tmp_path / "scripts" / "git_hooks" / "pre-commit"
     target.parent.mkdir(parents=True)
     target.write_text("#!/bin/sh\n")
-    (tmp_path / ".git" / "hooks" / "pre-commit").symlink_to(target)
+    hook.symlink_to(target)
     assert doctor.check_git_hooks(tmp_path).status == "ok"
+
+
+def test_git_hooks_check_on_real_linked_worktree_with_configured_hooks_path(tmp_path):
+    repo = tmp_path / "repo"
+    worktree = tmp_path / "linked-worktree"
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+
+    scripts = repo / "scripts" / "git_hooks"
+    scripts.mkdir(parents=True)
+    target = scripts / "pre-commit"
+    target.write_text("#!/bin/sh\nexit 0\n")
+    target.chmod(0o755)
+    subprocess.run(
+        ["git", "-C", str(repo), "config", "core.hooksPath", "scripts/git_hooks"], check=True
+    )
+    (repo / "README.md").write_text("temporary doctor hook test\n")
+    subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repo),
+            "-c",
+            "user.name=Doctor test",
+            "-c",
+            "user.email=doctor-test@example.invalid",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "-m",
+            "temporary test commit",
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    subprocess.run(
+        ["git", "-C", str(repo), "worktree", "add", "-q", "-b", "doctor-linked", str(worktree)],
+        check=True,
+    )
+
+    check = doctor.check_git_hooks(worktree)
+
+    assert check.status == "ok"
+    assert check.detail == "pre-commit hook installed"
 
 
 def test_adapter_checks(monkeypatch):

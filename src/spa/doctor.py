@@ -14,6 +14,7 @@ import argparse
 import importlib.util
 import json
 import os
+import subprocess
 import sys
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
@@ -213,9 +214,27 @@ def check_kg(root: Path | None = None) -> list[Check]:
 
 def check_git_hooks(repo: Path | None = None) -> Check:
     repo = Path(repo or REPO_ROOT)
-    hook = repo / ".git" / "hooks" / "pre-commit"
     if not (repo / ".git").exists():
         return Check("git hooks", "ok", "not a git checkout; skipped")
+    try:
+        configured = subprocess.run(
+            ["git", "-C", str(repo), "config", "--path", "--get", "core.hooksPath"],
+            capture_output=True,
+            text=True,
+        )
+        hook_path = configured.stdout.strip()
+        if not hook_path:
+            hook_path = subprocess.run(
+                ["git", "-C", str(repo), "rev-parse", "--git-path", "hooks/pre-commit"],
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return Check("git hooks", "warn", "could not locate pre-commit hook")
+    hook = Path(hook_path)
+    if not hook.is_absolute():
+        hook = repo / hook
     if hook.exists() and "git_hooks" in os.path.realpath(hook):
         return Check("git hooks", "ok", "pre-commit hook installed")
     return Check(
