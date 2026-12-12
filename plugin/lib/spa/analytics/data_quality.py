@@ -434,9 +434,15 @@ def run_table_checks(
     graph: Any | None = None,
 ) -> DataQualityReport:
     """Pull ``table`` through ``run_sql`` (optionally limited) and run :func:`run_checks`.
-    ``graph`` defaults to the live knowledge graph."""
+    ``limit=None`` reads all rows; a non-negative integer bounds the rows read. ``graph``
+    defaults to the live knowledge graph."""
+    if limit is not None and (
+        isinstance(limit, bool) or not isinstance(limit, Integral) or limit < 0
+    ):
+        raise ValueError("limit must be a non-negative integer or None")
     frm, where, _ = _source(table, graph)
-    sql = f"SELECT * FROM {frm}{where}" + (f" LIMIT {int(limit)}" if limit else "")
+    limit_clause = f" LIMIT {int(limit)}" if limit is not None else ""
+    sql = f"SELECT * FROM {frm}{where}{limit_clause}"
     df = run_sql(sql)
     return run_checks(
         df,
