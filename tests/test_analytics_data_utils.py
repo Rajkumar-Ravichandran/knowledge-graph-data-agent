@@ -140,6 +140,21 @@ def test_forward_looking_outcome_marks_missing_entity_or_time_unknown():
         du.forward_looking_outcome(ev, "cust", "t", data_max_time=pd.NaT)
 
 
+def test_forward_looking_outcome_localizes_naive_cutoff_to_event_timezone():
+    ev = pd.DataFrame(
+        {
+            "cust": ["a", "a"],
+            "t": pd.to_datetime(["2025-06-01 10:00:00-07:00", "2025-06-02 09:00:00-07:00"]),
+        }
+    )
+
+    out = du.forward_looking_outcome(
+        ev, "cust", "t", window="1D", data_max_time="2025-06-02 12:00:00"
+    )
+
+    assert out.tolist() == [1, pd.NA]
+
+
 def test_repeat_rate_excludes_unobservable_events():
     ev = pd.DataFrame(
         {
