@@ -62,7 +62,9 @@ def run_sql(
             try:
                 identity = token()
                 if isinstance(identity, str) and identity.strip():
-                    cache_ns = f"{backend.name}|{identity}"
+                    # The same SQL text can have different meanings across dialects (for
+                    # example, integer division). Keep those result-cache namespaces apart.
+                    cache_ns = f"{backend.name}|{backend.dialect}|{identity}"
             except Exception:
                 # Caching is optional; a broken identity hook must not block a valid query.
                 pass
