@@ -101,6 +101,54 @@ def test_bootstrap_ci_covers_mean_and_ratio():
     assert basic.ci[0] < basic.estimate < basic.ci[1]
 
 
+@pytest.mark.parametrize("bad_value", [float("nan"), float("inf"), -float("inf")])
+def test_bootstrap_helpers_reject_non_finite_observations(bad_value):
+    with pytest.raises(ValueError, match="observations must be finite"):
+        st.bootstrap_ci([1.0, bad_value, 3.0], n_boot=20)
+    with pytest.raises(ValueError, match="observations must be finite"):
+        st.bootstrap_diff_ci([1.0, 2.0], [bad_value, 3.0], n_boot=20)
+
+
+@pytest.mark.parametrize("bad_value", [float("nan"), float("inf"), -float("inf")])
+def test_bootstrap_ci_rejects_non_finite_statistic_estimates_and_replicates(bad_value):
+    with pytest.raises(ValueError, match="statistic results must be finite"):
+        st.bootstrap_ci([1.0, 2.0], statistic=lambda _: bad_value, n_boot=20)
+
+    calls = 0
+
+    def bad_on_replicate(sample):
+        nonlocal calls
+        calls += 1
+        return float(np.mean(sample)) if calls == 1 else bad_value
+
+    with pytest.raises(ValueError, match="statistic results must be finite"):
+        st.bootstrap_ci([1.0, 2.0], statistic=bad_on_replicate, n_boot=20)
+
+
+@pytest.mark.parametrize("bad_value", [float("nan"), float("inf"), -float("inf")])
+def test_bootstrap_diff_ci_rejects_non_finite_statistic_estimates_and_replicates(bad_value):
+    with pytest.raises(ValueError, match="statistic results must be finite"):
+        st.bootstrap_diff_ci([1.0, 2.0], [2.0, 3.0], statistic=lambda _: bad_value, n_boot=20)
+
+    calls = 0
+
+    def bad_on_replicate(sample):
+        nonlocal calls
+        calls += 1
+        return float(np.mean(sample)) if calls <= 2 else bad_value
+
+    with pytest.raises(ValueError, match="statistic results must be finite"):
+        st.bootstrap_diff_ci([1.0, 2.0], [2.0, 3.0], statistic=bad_on_replicate, n_boot=20)
+
+
+def test_bootstrap_diff_ci_rejects_overflowing_difference_of_finite_statistics():
+    def statistic(sample):
+        return 1e308 if sample.mean() > 2.5 else -1e308
+
+    with pytest.raises(ValueError, match="statistic results must be finite"):
+        st.bootstrap_diff_ci([1.0, 2.0], [3.0, 4.0], statistic=statistic, n_boot=20)
+
+
 @pytest.mark.parametrize(
     ("options", "field"),
     [
