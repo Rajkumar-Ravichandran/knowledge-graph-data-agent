@@ -10,6 +10,7 @@ from __future__ import annotations
 import datetime as dt
 import os
 import re
+import secrets
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -174,6 +175,9 @@ def stage_draft(
     }
     staged_root = Path(kg_root) / "_staged"
     path = staged_root / TYPE_TO_DIR[node_type] / f"{node_id}.md"
+    temporary = f".{node_id}.{secrets.token_hex(8)}.tmp"
+    type_fd: int | None = None
+    file_fd: int | None = None
     try:
         directory_flags = _safe_directory_flags()
         root_fd = os.open(kg_root, directory_flags)
@@ -185,22 +189,46 @@ def stage_draft(
             type_fd = _open_staging_directory(staged_fd, TYPE_TO_DIR[node_type])
         finally:
             os.close(staged_fd)
-        try:
-            file_fd = os.open(
-                f"{node_id}.md",
-                os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
-                0o666,
-                dir_fd=type_fd,
-            )
-        finally:
-            os.close(type_fd)
+        file_fd = os.open(
+            temporary,
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+            0o666,
+            dir_fd=type_fd,
+        )
+        with os.fdopen(file_fd, "w", encoding="utf-8") as fh:
+            file_fd = None
+            fh.write(render_draft(meta, body or ""))
+            fh.flush()
+            os.fsync(fh.fileno())
+
+        # Publish only after the full draft is durable. A hard link is atomic and fails
+        # if a draft already exists, preserving the review queue's no-overwrite rule.
+        os.link(
+            temporary,
+            f"{node_id}.md",
+            src_dir_fd=type_fd,
+            dst_dir_fd=type_fd,
+            follow_symlinks=False,
+        )
+        os.unlink(temporary, dir_fd=type_fd)
+        os.fsync(type_fd)
     except FileExistsError:
         raise StagingError(
             f"a draft already exists at {path.relative_to(kg_root)}; a person must approve or "
             "reject it (`spa kg review`) before another can be staged"
         ) from None
     except OSError as exc:
-        raise StagingError(f"cannot safely access staging directory: {exc.strerror}") from exc
-    with os.fdopen(file_fd, "w", encoding="utf-8") as fh:
-        fh.write(render_draft(meta, body or ""))
+        raise StagingError(
+            f"cannot safely access staging directory: {exc.strerror or exc}"
+        ) from exc
+    finally:
+        if file_fd is not None:
+            os.close(file_fd)
+        if type_fd is not None:
+            try:
+                os.unlink(temporary, dir_fd=type_fd)
+            except FileNotFoundError:
+                pass
+            finally:
+                os.close(type_fd)
     return path
