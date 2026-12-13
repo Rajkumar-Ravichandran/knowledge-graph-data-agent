@@ -192,6 +192,33 @@ def _validate_binary_treatment(values: np.ndarray) -> None:
         raise ValueError("treatment must include both control (0) and treated (1) observations")
 
 
+def _validate_panel_keys(df: pd.DataFrame, unit: str, time: str) -> None:
+    """Require an unambiguous unit-period row key before panel estimation."""
+    if df[[unit, time]].isna().any().any():
+        raise ValueError("unit and time identifiers must not be missing")
+    if df.duplicated([unit, time]).any():
+        raise ValueError(
+            "panel estimators require one row per unit-period; aggregate duplicates first"
+        )
+
+
+def _validate_unit_constant(df: pd.DataFrame, unit: str, column: str, label: str) -> None:
+    """Require a unit-level label (such as first treatment cohort) to be time-invariant."""
+    counts = df.groupby(unit, dropna=False)[column].nunique(dropna=False)
+    if counts.gt(1).any():
+        raise ValueError(f"each unit must have one consistent {label}")
+
+
+def _validate_period_labels(times: np.ndarray, cohorts: np.ndarray) -> None:
+    """Reject invalid infinities while allowing +inf to mark never-treated units."""
+    if not np.isfinite(times).all():
+        raise ValueError("time labels must be finite")
+    if np.isneginf(cohorts).any():
+        raise ValueError(
+            "cohort labels must not be negative infinity; use NaN or positive infinity"
+        )
+
+
 # ---------------------------------------------------------------------------
 # Results
 # ---------------------------------------------------------------------------
@@ -339,6 +366,7 @@ def did_twfe(
     covs = list(covariates if covariates is not None else (brief.covariates if brief else []))
     require_confirmed(brief, "did", df, [y_col, d_col, u_col, t_col, *covs])
 
+    _validate_panel_keys(df, u_col, t_col)
     data = df[[y_col, d_col, u_col, t_col, *covs]].dropna()
     treatment_values = data[d_col].to_numpy(float)
     _validate_binary_treatment(treatment_values)
@@ -444,14 +472,26 @@ def event_study(
         alpha: Significance level for intervals.
     """
     require_confirmed(brief, "event_study")
+    if isinstance(leads, bool) or not isinstance(leads, (int, np.integer)) or leads < 1:
+        raise ValueError("leads must be a positive integer")
+    if isinstance(lags, bool) or not isinstance(lags, (int, np.integer)) or lags < 0:
+        raise ValueError("lags must be a nonnegative integer")
+    if isinstance(reference, bool) or not isinstance(reference, (int, np.integer)):
+        raise ValueError("reference must be an integer")
+    if not -leads <= reference <= lags:
+        raise ValueError("reference must lie within the event-time window")
+
     y_col = _pick("outcome", outcome, brief.outcome if brief else None)
     u_col = _pick("unit", unit, brief.unit if brief else None)
     t_col = _pick("time", time, brief.time if brief else None)
     require_confirmed(brief, "event_study", df, [y_col, u_col, t_col, cohort])
 
+    _validate_panel_keys(df, u_col, t_col)
+    _validate_unit_constant(df, u_col, cohort, "treatment cohort")
     data = df[[y_col, u_col, t_col, cohort]].dropna(subset=[y_col, u_col, t_col]).copy()
     time_labels = data[t_col].to_numpy(float)
     cohort_labels = data[cohort].to_numpy(float)
+    _validate_period_labels(time_labels, cohort_labels)
     coordinates = _period_coordinates(time_labels, cohort_labels, period_format)
     relative_time = np.array(
         [
@@ -462,6 +502,10 @@ def event_study(
         ]
     )
     rel = pd.Series(relative_time, index=data.index).clip(-leads, lags)
+    if not np.isfinite(cohort_labels).any():
+        raise ValueError("at least one treated unit is required")
+    if not ((rel.to_numpy() == reference) & np.isfinite(cohort_labels)).any():
+        raise ValueError("reference period must include at least one treated observation")
     ks = [k for k in range(-leads, lags + 1) if k != reference]
     D = np.column_stack([((rel == k) & np.isfinite(cohort_labels)).to_numpy(float) for k in ks])
     keep = D.std(axis=0) > 0
@@ -609,8 +653,9 @@ def staggered_did(
     that should hover around zero under parallel trends. Set ``period_format="yyyymm"`` for
     valid six-digit calendar-month labels; the original labels remain in the results.
 
-    Only units observed in every period are used (balanced panel). Standard errors come from a
-    unit-level nonparametric bootstrap.
+    Only units observed in every period are used (balanced panel). Each unit-period must occur
+    once and each unit must have one consistent cohort assignment; duplicates are rejected rather
+    than averaged. Standard errors come from a unit-level nonparametric bootstrap.
 
     Args:
         df: Long panel.
@@ -634,6 +679,11 @@ def staggered_did(
     require_confirmed(brief, "staggered_did", df, [y_col, u_col, t_col, cohort])
     if control_group not in ("never_treated", "not_yet_treated"):
         raise ValueError("control_group must be 'never_treated' or 'not_yet_treated'")
+
+    _validate_panel_keys(df, u_col, t_col)
+    _validate_unit_constant(df, u_col, cohort, "treatment cohort")
+
+    _validate_period_labels(df[t_col].to_numpy(float), df[cohort].to_numpy(float))
 
     wide = df.pivot_table(index=u_col, columns=t_col, values=y_col, aggfunc="mean")
     wide = wide.dropna()

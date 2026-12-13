@@ -849,7 +849,7 @@
       "source": "src/spa/analytics/business_review.py"
     },
     "lib/spa/analytics/causal.py": {
-      "sha256": "5340ada95076ee2a6247f1ca4e60a5593216fe9ca83aab7d9c597caa704fac02",
+      "sha256": "486b116b0aa73ab4c0cf8e463e7ea8b2e3d2c868ba1a08478ea55b2bb4694249",
       "source": "src/spa/analytics/causal.py"
     },
     "lib/spa/analytics/data_quality.py": {
@@ -941,7 +941,7 @@
       "source": "src/spa/integrations/__init__.py"
     },
     "lib/spa/integrations/archive.py": {
-      "sha256": "54844d6fd8065c0921460a1b37eb2dd8034007e48128df209bd09d35b9c4ab26",
+      "sha256": "d3946701d49b9fab9a25efe61bae72c8315446275498f570759d35987dda2d05",
       "source": "src/spa/integrations/archive.py"
     },
     "lib/spa/integrations/google.py": {

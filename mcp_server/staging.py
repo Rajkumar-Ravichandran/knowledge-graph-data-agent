@@ -8,6 +8,7 @@ backend: markdown is the system of record and a person promotes drafts.
 from __future__ import annotations
 
 import datetime as dt
+import os
 import re
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -17,7 +18,7 @@ import yaml
 from mcp_server.kgstore import DIR_TO_TYPE, BaseStore, type_for_path
 
 CHANGE_TYPES = ("new", "update", "deprecate")
-ID_RE = re.compile(r"^[a-z0-9][a-z0-9_\-]*$")
+ID_RE = re.compile(r"[a-z0-9][a-z0-9_\-]*")
 TYPE_TO_DIR = {t: d for d, t in DIR_TO_TYPE.items()}
 FACET_FOR_DIR = {
     "metrics": "core",
@@ -41,6 +42,32 @@ _PLAIN_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_$]*(\.[A-Za-z_][A-Za-z0-9_$]*){0,
 
 class StagingError(ValueError):
     pass
+
+
+def _safe_directory_flags() -> int:
+    """Return flags required for descriptor-relative, no-follow staging writes."""
+    if (
+        not hasattr(os, "O_DIRECTORY")
+        or not hasattr(os, "O_NOFOLLOW")
+        or os.open not in getattr(os, "supports_dir_fd", set())
+        or os.mkdir not in getattr(os, "supports_dir_fd", set())
+    ):
+        raise StagingError("safe staged-draft writes are unavailable on this platform")
+    return os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+
+
+def _open_staging_directory(parent_fd: int, name: str) -> int:
+    """Open or create a real child directory without following symlinks."""
+    flags = _safe_directory_flags()
+    try:
+        return os.open(name, flags, dir_fd=parent_fd)
+    except FileNotFoundError:
+        try:
+            os.mkdir(name, dir_fd=parent_fd)
+        except FileExistsError:
+            # Another writer created it; validate it with the same no-follow open.
+            pass
+        return os.open(name, flags, dir_fd=parent_fd)
 
 
 def _sql_field_errors(fields: dict[str, Any]) -> list[str]:
@@ -104,7 +131,7 @@ def stage_draft(
     """
     if node_type not in TYPE_TO_DIR:
         raise StagingError(f"unknown node type {node_type!r}")
-    if not ID_RE.match(node_id or ""):
+    if not ID_RE.fullmatch(node_id or ""):
         raise StagingError("id must be lowercase letters, digits, '_' or '-'")
     if change_type not in CHANGE_TYPES:
         raise StagingError(f"change_type must be one of {CHANGE_TYPES}")
@@ -147,13 +174,33 @@ def stage_draft(
     }
     staged_root = Path(kg_root) / "_staged"
     path = staged_root / TYPE_TO_DIR[node_type] / f"{node_id}.md"
-    path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        with path.open("x", encoding="utf-8") as fh:
-            fh.write(render_draft(meta, body or ""))
+        directory_flags = _safe_directory_flags()
+        root_fd = os.open(kg_root, directory_flags)
+        try:
+            staged_fd = _open_staging_directory(root_fd, "_staged")
+        finally:
+            os.close(root_fd)
+        try:
+            type_fd = _open_staging_directory(staged_fd, TYPE_TO_DIR[node_type])
+        finally:
+            os.close(staged_fd)
+        try:
+            file_fd = os.open(
+                f"{node_id}.md",
+                os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                0o666,
+                dir_fd=type_fd,
+            )
+        finally:
+            os.close(type_fd)
     except FileExistsError:
         raise StagingError(
             f"a draft already exists at {path.relative_to(kg_root)}; a person must approve or "
             "reject it (`spa kg review`) before another can be staged"
         ) from None
+    except OSError as exc:
+        raise StagingError(f"cannot safely access staging directory: {exc.strerror}") from exc
+    with os.fdopen(file_fd, "w", encoding="utf-8") as fh:
+        fh.write(render_draft(meta, body or ""))
     return path

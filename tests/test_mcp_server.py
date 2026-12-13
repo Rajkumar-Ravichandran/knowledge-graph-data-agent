@@ -200,6 +200,62 @@ def test_stage_draft_writes_only_under_staged(store, kg):
     assert result["next"] == "review with: spa kg review diff aht"  # `show` is not a command
 
 
+@pytest.mark.parametrize("link_at", ["root", "type", "draft"])
+def test_stage_draft_refuses_symlinks_that_escape_kg(store, kg, tmp_path, link_at):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    staged = kg / "_staged"
+    type_dir = staged / "lexicon"
+    node_id = "escape_probe"
+    if link_at == "root":
+        staged.rename(kg / "_staged_saved")
+        staged.symlink_to(outside, target_is_directory=True)
+    elif link_at == "type":
+        if type_dir.exists():
+            type_dir.rename(staged / "lexicon_saved")
+        type_dir.symlink_to(outside, target_is_directory=True)
+    else:
+        type_dir.mkdir(exist_ok=True)
+        (type_dir / f"{node_id}.md").symlink_to(outside / f"{node_id}.md")
+
+    result = _stage(store, kg, id=node_id)
+
+    assert "error" in result
+    assert not (outside / f"{node_id}.md").exists()
+
+
+def test_stage_draft_rejects_ids_with_trailing_newline(store, kg):
+    result = _stage(store, kg, id="aht\n")
+
+    assert "id must be" in result["error"]
+    assert not (kg / "_staged" / "lexicon" / "aht\n.md").exists()
+
+
+def test_stage_draft_rejects_symlink_inserted_before_directory_open(
+    store, kg, tmp_path, monkeypatch
+):
+    import mcp_server.staging as staging
+
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    original_open_directory = staging._open_staging_directory
+    fresh_kg = tmp_path / "fresh-kg"
+    fresh_kg.mkdir()
+
+    def replace_then_open(parent_fd, name):
+        if name == "_staged":
+            root = fresh_kg / "_staged"
+            root.symlink_to(outside, target_is_directory=True)
+        return original_open_directory(parent_fd, name)
+
+    monkeypatch.setattr(staging, "_open_staging_directory", replace_then_open)
+
+    with pytest.raises(staging.StagingError, match="cannot safely access staging directory"):
+        staging.stage_draft(fresh_kg, "lexicon", "race_probe", {}, "body", "test evidence")
+
+    assert not (outside / "lexicon" / "race_probe.md").exists()
+
+
 def test_stage_draft_round_trips_through_core_review(store, kg):
     from spa.kg import review
 
