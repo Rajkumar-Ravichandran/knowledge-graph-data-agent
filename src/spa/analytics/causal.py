@@ -489,6 +489,9 @@ def event_study(
     _validate_panel_keys(df, u_col, t_col)
     _validate_unit_constant(df, u_col, cohort, "treatment cohort")
     data = df[[y_col, u_col, t_col, cohort]].dropna(subset=[y_col, u_col, t_col]).copy()
+    outcome_values = data[y_col].to_numpy(dtype=float)
+    if not np.isfinite(outcome_values).all():
+        raise ValueError(f"outcome column '{y_col}' must contain only finite values")
     time_labels = data[t_col].to_numpy(float)
     cohort_labels = data[cohort].to_numpy(float)
     _validate_period_labels(time_labels, cohort_labels)
@@ -511,7 +514,7 @@ def event_study(
     keep = D.std(axis=0) > 0
     ks = [k for k, ok in zip(ks, keep, strict=True) if ok]
     D = D[:, keep]
-    M = np.column_stack([data[y_col].to_numpy(float), D])
+    M = np.column_stack([outcome_values, D])
     Z = _demean_twoway(M, data[u_col].to_numpy(), data[t_col].to_numpy())
     n_t = data[t_col].nunique()
     beta, V, _, dof = _ols(Z[:, 1:], Z[:, 0], clusters=data[u_col].to_numpy(), absorbed=n_t - 1)

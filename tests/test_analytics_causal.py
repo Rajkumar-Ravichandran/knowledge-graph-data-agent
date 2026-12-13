@@ -139,6 +139,24 @@ def test_event_study_flags_pretrend():
     assert es.pretrend_p < 0.01 and not es.pretrends_ok
 
 
+@pytest.mark.parametrize("invalid_outcome", [np.inf, -np.inf])
+def test_event_study_rejects_infinite_outcomes(invalid_outcome):
+    df = panel(n_units=60, n_periods=8, start=4)
+    df.loc[df.index[0], "y"] = invalid_outcome
+
+    with pytest.raises(ValueError, match="outcome column 'y' must contain only finite values"):
+        ca.event_study(df, brief=brief("event_study"), cohort="cohort")
+
+
+def test_event_study_still_drops_missing_outcomes():
+    df = panel(n_units=60, n_periods=8, start=4)
+    df.loc[df.index[0], "y"] = np.nan
+
+    result = ca.event_study(df, brief=brief("event_study"), cohort="cohort")
+
+    assert result.n_obs == len(df) - 1
+
+
 @pytest.mark.parametrize(
     ("arguments", "message"),
     [
