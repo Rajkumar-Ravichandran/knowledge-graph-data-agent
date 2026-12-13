@@ -22,6 +22,7 @@ code{font:13.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;backgr
 :not(pre)>code{overflow-wrap:anywhere}
 pre{background:var(--code);border:1px solid var(--line);border-radius:6px;padding:12px 14px;overflow:auto}
 pre code{background:none;padding:0}
+pre:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .table-scroll{max-width:100%;overflow-x:auto;margin:12px 0}
 .table-scroll:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 table{border-collapse:collapse;width:100%;font-size:14.5px}
@@ -48,11 +49,11 @@ th{background:var(--panel)}
 <h3 id="prerequisites">Prerequisites</h3>
 <ul><li>Python 3.11 or newer (<code>python3 --version</code>).</li><li><code>git</code> and <code>make</code>.</li><li>Optional: Claude Code or Cursor, if you want to drive the agent rather than the CLI.</li></ul>
 <h3 id="install">Install</h3>
-<pre><code class="language-bash">git clone &lt;your-fork-url&gt; service_performance_data_agent_public
+<pre tabindex="0"><code class="language-bash">git clone &lt;your-fork-url&gt; service_performance_data_agent_public
 cd service_performance_data_agent_public
 make setup PYTHON=python3.12        # creates .venv and installs '.[dev]'</code></pre>
 <p><code>scripts/setup.sh</code> is an alternative that also generates the demo data, validates the graph, installs the git hooks, copies <code>.env.example</code> to <code>.env</code> and runs <code>spa doctor</code>:</p>
-<pre><code class="language-bash">scripts/setup.sh                    # core + dev tools
+<pre tabindex="0"><code class="language-bash">scripts/setup.sh                    # core + dev tools
 scripts/setup.sh --extras mcp,graph # plus optional extras</code></pre>
 <p>Optional dependency groups (<code>pyproject.toml</code>):</p>
 <div class="table-scroll" role="region" aria-label="Optional dependency extras" tabindex="0"><table><thead><tr><th>Extra</th><th>Adds</th><th>Needed for</th></tr></thead><tbody><tr><td><code>stats</code></td><td>scipy, statsmodels, scikit-learn</td><td>Exact test tails, ETS forecasts, double machine learning</td></tr><tr><td><code>causal-ml</code></td><td>econml</td><td>The econml backend for double machine learning</td></tr><tr><td><code>voc</code></td><td>sentence-transformers</td><td>The embedding backend for voice-of-customer search (TF-IDF needs nothing)</td></tr><tr><td><code>mcp</code></td><td>mcp</td><td>The MCP server</td></tr><tr><td><code>graph</code></td><td>networkx, neo4j</td><td>Graph export, the optional Neo4j backend</td></tr><tr><td><code>integrations</code></td><td>boto3, requests, opentelemetry-api</td><td>S3 archive, the GitHub crawler over HTTP, OpenTelemetry tracing</td></tr><tr><td><code>google</code></td><td>Google API client libraries</td><td>Google Drive and Docs delivery</td></tr></tbody></table></div>
@@ -61,10 +62,10 @@ scripts/setup.sh --extras mcp,graph # plus optional extras</code></pre>
 <p>Nothing generated goes into the repository. Everything lives under <code>$SPA_HOME</code> (default <code>~/.spa</code>):</p>
 <table><thead><tr><th>Path</th><th>Holds</th></tr></thead><tbody><tr><td><code>$SPA_HOME/demo/acme.duckdb</code></td><td>The demo warehouse (override with <code>$SPA_DEMO_DB</code>)</td></tr><tr><td><code>$SPA_HOME/demo/ground_truth.json</code></td><td>The answer key for the planted anomalies. Agents must never read it</td></tr><tr><td><code>$SPA_HOME/cache/</code></td><td>Query and schema cache (<code>spa cache clear</code> empties it)</td></tr><tr><td><code>$SPA_HOME/output/</code></td><td>Reports, eval scorecards</td></tr><tr><td><code>$SPA_HOME/scratch/&lt;session&gt;/</code></td><td>Per-session scratch, created by the session-start hook</td></tr></tbody></table>
 <p>To experiment without touching your real home, point it at a temporary directory:</p>
-<pre><code class="language-bash">export SPA_HOME=$(mktemp -d)</code></pre>
+<pre tabindex="0"><code class="language-bash">export SPA_HOME=$(mktemp -d)</code></pre>
 <p>Other variables are listed in <code>.env.example</code>: <code>SPA_KG_ROOT</code> (read a different graph), <code>SPA_BACKEND</code> and <code>SPA_WAREHOUSE_CONFIG</code> (warehouse selection), <code>SPA_DENYLIST</code> (private scan terms), <code>SPA_TRACE=1</code> (JSONL traces of every query).</p>
 <h3 id="generate-the-data-and-check-the-setup">Generate the data and check the setup</h3>
-<pre><code class="language-bash">.venv/bin/spa data generate
+<pre tabindex="0"><code class="language-bash">.venv/bin/spa data generate
 .venv/bin/spa doctor</code></pre>
 <p><code>spa data generate</code> prints the row counts (8,000 customers, 120 agents, 77,676 contacts, 13,849 surveys with the default seed 7). <code>spa doctor</code> prints one line per check with <code>OK</code>, <code>WARN</code> or <code>FAIL</code>, and a <code>fix:</code> line for each problem. Warnings about optional extras, staged drafts or git hooks are fine on a first run.</p>
 <p>The commands below use <code>spa</code> for <code>.venv/bin/spa</code>. Run <code>source .venv/bin/activate</code> to get the short form.</p>
@@ -72,20 +73,20 @@ scripts/setup.sh --extras mcp,graph # plus optional extras</code></pre>
 <h3 id="from-the-command-line">From the command line</h3>
 <p>Take the question <em>"What was FCR for partner_b in August 2025?"</em>.</p>
 <p><strong>Resolve it first.</strong> This is the gate every data question passes before any SQL:</p>
-<pre><code class="language-bash">spa kg resolve "FCR for partner_b in August 2025"</code></pre>
+<pre tabindex="0"><code class="language-bash">spa kg resolve "FCR for partner_b in August 2025"</code></pre>
 <p>The output is a markdown resolution artifact: tier 2, metric <code>fcr_rate</code>, filter <code>vendor=partner_b</code>, window 2025-08-01 to 2025-08-31, tables <code>contacts</code> and <code>agents</code>, the join key, the mandatory filter <code>c.is_test = FALSE</code>, and three prior findings about <code>partner_b</code>. Add <code>--out FILE</code> to save it (agents write it to the session scratch as <code>kg_resolution.md</code>), or <code>--json</code> for the structured form.</p>
 <p><strong>Compute the metric from its definition:</strong></p>
-<pre><code class="language-bash">spa metric fcr_rate --start 2025-08-01 --end 2025-08-31 --filter vendor=partner_b
+<pre tabindex="0"><code class="language-bash">spa metric fcr_rate --start 2025-08-01 --end 2025-08-31 --filter vendor=partner_b
 spa metric fcr_rate --start 2025-08-04 --end 2025-08-17 --by vendor --show-sql</code></pre>
 <p><code>--show-sql</code> prints the SQL the builder generated from the nodes (to stderr), including the join and the mandatory filter. <code>--grain day|week|month|quarter|year</code> adds a period column; <code>--segment &lt;id&gt;</code> applies a segment.</p>
 <p><strong>Write your own SQL</strong> and watch the contract work:</p>
-<pre><code class="language-bash">spa sql "SELECT COUNT(*) FROM contacts c"
+<pre tabindex="0"><code class="language-bash">spa sql "SELECT COUNT(*) FROM contacts c"
 # error: Missing mandatory filter on contacts: add `c.is_test = FALSE` as a top-level AND condition ...
 
 spa sql "SELECT COUNT(*) AS n FROM contacts c WHERE c.is_test = FALSE AND c.channel = 'Chat'"
 # WARNING: 'Chat' is not a known value of channel. Did you mean 'chat'?</code></pre>
 <p><strong>Ask why it moved</strong> (tier 3):</p>
-<pre><code class="language-bash">spa rca fcr_rate --baseline 2025-07-21:2025-08-03 --current 2025-08-04:2025-08-17 \
+<pre tabindex="0"><code class="language-bash">spa rca fcr_rate --baseline 2025-07-21:2025-08-03 --current 2025-08-04:2025-08-17 \
     --out "$SPA_HOME/output/fcr.md"
 spa judge "$SPA_HOME/output/fcr.md"</code></pre>
 <p>The report opens with the headline <code>fcr_rate went down from 71.1% to 66.8%</code>, shows a significant two-proportion z-test (p = 0.0005), ranks six dimensions, and localises the drop to <code>vendor x channel = partner_b | chat</code> (85% of the change). <code>--out</code> also writes <code>fcr.evidence.json</code>, which the judge uses to check every number. Edit a number in the report and run the judge again: it fails, and says which check broke.</p>
@@ -107,7 +108,7 @@ spa judge "$SPA_HOME/output/fcr.md"</code></pre>
 <p>The examples below add a hypothetical <strong>callbacks</strong> table to Acme (callbacks promised to customers whose contact was not resolved). Each one passes <code>spa kg validate --strict</code>. The <code>callbacks</code> table does not exist in the demo warehouse, so queries against it fail until a real table backs it; the <code>chat_share</code> metric and <code>tier2_agents</code> segment examples run as-is.</p>
 <h3 id="metric-coremetrics">Metric (<code>core/metrics/</code>)</h3>
 <p>The frontmatter is executable: the builder turns it into SQL, and the judge enforces <code>valid_range</code>.</p>
-<pre><code class="language-yaml">---
+<pre tabindex="0"><code class="language-yaml">---
 id: chat_share
 title: Chat share of contacts
 type: metric
@@ -134,11 +135,11 @@ Share of non-test contacts opened on the chat channel.
 
 - `channel` literals are lowercase; `'Chat'` matches nothing.</code></pre>
 <p>Required: <code>table</code>, <code>numerator</code>, <code>unit</code>, <code>direction</code>, <code>valid_range</code>, <code>date_column</code>. Body headings <code>## Definition</code> and <code>## Caveats</code>. Expressions use the table's alias (<code>c.</code>). Check it:</p>
-<pre><code class="language-bash">spa metric chat_share --start 2025-01-01 --end 2025-12-31 --grain quarter --show-sql
+<pre tabindex="0"><code class="language-bash">spa metric chat_share --start 2025-01-01 --end 2025-12-31 --grain quarter --show-sql
 spa kg resolve "chat share by quarter in 2025"</code></pre>
 <h3 id="table-coretables">Table (<code>core/tables/</code>)</h3>
 <p>The most important node type: its <code>mandatory_filters</code> and <code>known_literals</code> are enforced on every query.</p>
-<pre><code class="language-yaml">---
+<pre tabindex="0"><code class="language-yaml">---
 id: callbacks
 title: Callbacks (one row per scheduled callback)
 type: table
@@ -176,7 +177,7 @@ Callbacks promised to customers whose contact could not be resolved in one go.
 <p>For a table that already exists in the warehouse, let the tool draft it: <code>spa kg draft-table &lt;schema.table&gt; [--domain NAME]</code> stages a node with the live columns and <code>TODO</code> placeholders for everything the warehouse cannot tell you (see section 6).</p>
 <h3 id="segment-coresegments">Segment (<code>core/segments/</code>)</h3>
 <p>A named population expressed as one filter on one table.</p>
-<pre><code class="language-yaml">---
+<pre tabindex="0"><code class="language-yaml">---
 id: tier2_agents
 title: Tier 2 agents
 type: segment
@@ -193,7 +194,7 @@ Contacts handled by agents on the tier 2 (escalation) team.</code></pre>
 <p>Check it: <code>spa metric fcr_rate --start 2025-08-04 --end 2025-08-17 --segment tier2_agents</code>.</p>
 <h3 id="dimension-coredimensions">Dimension (<code>core/dimensions/</code>)</h3>
 <p>A column to break a metric down by. Every dimension node is a group-by candidate for the builder and for <code>spa rca</code>, so adding one changes what RCA explores.</p>
-<pre><code class="language-yaml">---
+<pre tabindex="0"><code class="language-yaml">---
 id: callback_outcome
 title: Callback outcome
 type: dimension
@@ -210,7 +211,7 @@ Breakdown by `cb.outcome`. Values: completed, no_answer, cancelled.</code></pre>
 <p><code>values</code> is also the list <code>spa metric --filter callback_outcome=&lt;value&gt;</code> accepts.</p>
 <h3 id="dimension-value-dimension-valuesltgroupgt">Dimension value (<code>dimension-values/&lt;group&gt;/</code>)</h3>
 <p>One node per value, for the profile and quirks of a single slice. These are never group-by columns, which is why they live apart from <code>dimensions/</code>.</p>
-<pre><code class="language-yaml">---
+<pre tabindex="0"><code class="language-yaml">---
 id: callback-no-answer
 title: No answer
 type: dimension-value
@@ -228,7 +229,7 @@ predicate: cb.outcome = 'no_answer'
 The agent called on the scheduled date and nobody picked up.</code></pre>
 <h3 id="sql-pattern-coresql-patterns">SQL pattern (<code>core/sql-patterns/</code>)</h3>
 <p>A vetted query to adapt. Every <code>sql</code> block is checked by the guard and the contract during validation, so a pattern that forgets a mandatory filter fails CI.</p>
-<pre><code class="language-markdown">---
+<pre tabindex="0"><code class="language-markdown">---
 id: callback_completion_weekly
 title: Weekly callback completion rate
 type: sql-pattern
@@ -258,7 +259,7 @@ ORDER BY 1
 <p>(This pattern assumes a <code>callback_completion_rate</code> metric node on <code>callbacks</code>, written the same way as <code>chat_share</code>.)</p>
 <h3 id="lexicon-corelexicon">Lexicon (<code>core/lexicon/</code>)</h3>
 <p>Maps the words people use to a node id, or to <code>unavailable</code> when the warehouse cannot answer.</p>
-<pre><code class="language-yaml">---
+<pre tabindex="0"><code class="language-yaml">---
 id: ring_back
 title: Ring-back (a callback)
 type: lexicon
@@ -275,7 +276,7 @@ Team-lead slang for a callback. "Ring-back rate" means `callback_completion_rate
 <p>With that node live, <code>spa kg resolve "what is the ring-back rate?"</code> resolves to <code>callback_completion_rate</code>. Use <code>means: unavailable</code> for things like a survey question that is never asked; the resolver then flags the term instead of approximating it. Acronyms that mean different things to different teams go in <code>core/lexicon/acronym-collisions.md</code>.</p>
 <h3 id="entity-coreentities">Entity (<code>core/entities/</code>)</h3>
 <p>A business object that metrics attach to, with its key.</p>
-<pre><code class="language-yaml">---
+<pre tabindex="0"><code class="language-yaml">---
 id: callback
 title: Callback (a promised follow-up call)
 type: entity
@@ -295,7 +296,7 @@ A follow-up call an agent promised to a customer whose contact was not resolved.
 - `callbacks.contact_id`: the contact that asked for it.</code></pre>
 <h3 id="vendor-contextvendors">Vendor (<code>context/vendors/</code>)</h3>
 <p>One node per staffing vendor. <code>vendor_literal</code> is the exact value in <code>agents.vendor</code>.</p>
-<pre><code class="language-yaml">---
+<pre tabindex="0"><code class="language-yaml">---
 id: vendor-partner-c
 title: partner_c (hypothetical third outsourcing partner)
 type: vendor
@@ -313,7 +314,7 @@ Who they are, how many agents, which queues.
 - Anything that makes their numbers look different for reasons other than performance.</code></pre>
 <h3 id="business-context-contextbusiness-context">Business context (<code>context/business-context/</code>)</h3>
 <p>How the organisation works and why the data looks the way it does. No required fields beyond the universal ones.</p>
-<pre><code class="language-yaml">---
+<pre tabindex="0"><code class="language-yaml">---
 id: callback-policy
 title: When agents offer a callback
 type: business-context
@@ -326,7 +327,7 @@ related: [callbacks]
 Agents offer a callback when a contact needs work they cannot finish in one session.</code></pre>
 <h3 id="analytical-rule-methodologyanalytical">Analytical rule (<code>methodology/analytical/</code>)</h3>
 <p>A rule every analysis follows: significance thresholds, output format, volume floors.</p>
-<pre><code class="language-yaml">---
+<pre tabindex="0"><code class="language-yaml">---
 id: callback-volume-floor
 title: Report callback metrics weekly, not daily
 type: analytical
@@ -340,7 +341,7 @@ related: [callback_completion_rate, significance-policy]
 <p>The <code>output-format-spec</code> node in this folder defines the report sections the judge checks; change it together with <code>src/spa/judge.py</code>.</p>
 <h3 id="analysis-pattern-methodologyanalysis-patterns">Analysis pattern (<code>methodology/analysis-patterns/</code>)</h3>
 <p>A step-by-step playbook for a recurring analysis. <code>analyzes</code> lists metric ids.</p>
-<pre><code class="language-yaml">---
+<pre tabindex="0"><code class="language-yaml">---
 id: callback-review
 title: Reviewing callback completion
 type: analysis-pattern
@@ -359,7 +360,7 @@ Someone asks whether callbacks are being kept.
 2. Pull `callback_completion_weekly`; break down by `callback_outcome`.</code></pre>
 <h3 id="data-incident-logdata-incidents">Data incident (<code>log/data-incidents/</code>)</h3>
 <p>A dated data problem. The resolver attaches it to every question whose window overlaps <code>start</code>..<code>end</code>, and <code>spa rca</code> lists it under Caveats.</p>
-<pre><code class="language-yaml">---
+<pre tabindex="0"><code class="language-yaml">---
 id: callback-outcome-blank-2025-09
 title: Callback outcomes blank, 2025-09-01 to 2025-09-02
 type: data-incident
@@ -380,7 +381,7 @@ Outcomes were not written for two days, so completion reads low for that week.
 Exclude 2025-09-01 to 2025-09-02 from weekly trends, or caveat the week.</code></pre>
 <h3 id="finding-logfindings">Finding (<code>log/findings/</code>)</h3>
 <p>What a past analysis concluded, so the next one starts there. Name the file with the date prefix: <code>log/findings/2025-09-15-callback-completion-dip.md</code>.</p>
-<pre><code class="language-yaml">---
+<pre tabindex="0"><code class="language-yaml">---
 id: callback-completion-dip
 title: Callback completion dipped in early September 2025 because of missing outcomes
 type: finding
@@ -404,7 +405,7 @@ a real change.
 <p>When a later analysis replaces a finding, set <code>status: superseded</code> rather than deleting it. <code>scripts/mark_stale_findings.py</code> (dry run unless <code>--apply</code>) marks old findings <code>stale</code>.</p>
 <h3 id="reference-reference">Reference (<code>reference/</code>)</h3>
 <p>Taxonomies and friction points. <code>reference_kind</code> is <code>taxonomy</code> or <code>friction-point</code>.</p>
-<pre><code class="language-yaml">---
+<pre tabindex="0"><code class="language-yaml">---
 id: friction-missed-callback
 title: "Nobody called me back"
 type: reference
@@ -421,7 +422,7 @@ Customers who were promised a callback and did not get one contact again, angrie
 <h2 id="6-staging-and-review">6. Staging and review</h2>
 <p>People with commit access can edit nodes directly and open a pull request. Agents, and anyone proposing a change for someone else to check, stage a draft instead.</p>
 <p>A draft is the complete proposed node plus one <code>staging:</code> block, saved under <code>knowledge_graph/_staged/&lt;folder&gt;/&lt;id&gt;.md</code>, where <code>&lt;folder&gt;</code> is the target directory name:</p>
-<pre><code class="language-yaml">---
+<pre tabindex="0"><code class="language-yaml">---
 id: ring_back
 title: Ring-back (a callback)
 type: lexicon
@@ -443,7 +444,7 @@ Team-lead slang for a callback. "Ring-back rate" means `callback_completion_rate
 <p>Ways to create one:</p>
 <ul><li>Write the file by hand, as above.</li><li>Ask the agent: the <code>contribute</code> skill (or <code>/spa-contribute &lt;what to learn&gt;</code> in Claude Code) writes the draft.</li><li>From Python: <code>spa.kg.review.stage(meta, body, target_node, change_type, evidence)</code>.</li><li>Over MCP: the <code>kg_stage_draft</code> tool.</li><li>From the warehouse: <code>spa kg draft-table &lt;table&gt;</code>, or the crawler (<code>python scripts/crawl_github.py crawl &lt;owner/repo or local path&gt;</code>).</li></ul>
 <p>Then review:</p>
-<pre><code class="language-bash">spa kg review                                   # list drafts, each with "valid" or its problems
+<pre tabindex="0"><code class="language-bash">spa kg review                                   # list drafts, each with "valid" or its problems
 spa kg review --diff ring_back                  # unified diff against the live node
 spa kg review --approve ring_back               # validate, write the node, regenerate INDEX.md
 spa kg review --reject ces --note "Not measured; keep out until the survey asks it"
@@ -452,12 +453,12 @@ spa kg review reindex                           # regenerate KG_PENDING_COMMITS.
 <ul><li><strong>Approve</strong> validates the draft against its target type, refuses while any <code>TODO</code> placeholder remains, strips the <code>staging:</code> block, writes the node to <code>target_node</code>, removes the draft, regenerates <code>INDEX.md</code> and <code>KG_PENDING_COMMITS.md</code>. Commit the node and both files.</li><li><strong>Reject</strong> moves the draft to <code>_staged/_rejected/</code> with the date and note. Earlier rejections with the same name are kept.</li><li><strong><code>change_type</code></strong> <code>new</code> refuses an existing target or id; <code>update</code> and <code>deprecate</code> need the target to exist. Approving a <code>deprecate</code> sets <code>deprecated: true</code> on the node (findings get <code>status: superseded</code>).</li></ul>
 <p>Agents never edit live nodes during an analysis: the resolution they are working from must stay stable.</p>
 <h2 id="7-validation">7. Validation</h2>
-<pre><code class="language-bash">spa kg validate --files knowledge_graph/core/metrics/chat_share.md   # just your file
+<pre tabindex="0"><code class="language-bash">spa kg validate --files knowledge_graph/core/metrics/chat_share.md   # just your file
 spa kg validate --strict                                              # the whole graph, as CI runs it
 spa kg index                                                          # regenerate INDEX.md</code></pre>
 <ul><li>Without <code>--strict</code>, missing body headings are warnings. With <code>--strict</code>, warnings fail too.</li><li>Nodes whose <code>last_verified</code> is more than 180 days old are reported as <code>STALE</code>, but only fail with <code>--fail-stale</code>. Run that on a schedule, not in <code>make check</code>, so a calendar date never breaks a build.</li><li>A full-graph run also fails when <code>INDEX.md</code> is out of date.</li><li>SQL patterns are checked by the guard and the query contract, not executed.</li></ul>
 <p>Examples of real messages (the full list is in <a href="KG_AUTHORING.md">KG_AUTHORING.md</a> and <a href="TROUBLESHOOTING.md">TROUBLESHOOTING.md</a>):</p>
-<pre><code class="language-text">ERROR   .../core/metrics/bad_metric.md: type `segment` does not match directory type `metric`
+<pre tabindex="0"><code class="language-text">ERROR   .../core/metrics/bad_metric.md: type `segment` does not match directory type `metric`
 ERROR   .../core/metrics/bad_metric.md: `related` references unknown node `nope_node`
 ERROR   .../core/tables/badtable.md: each join needs `table` and `condition` (not `on`: YAML reads it as true)
 WARNING .../core/tables/badtable.md: missing heading `## Caveats`
@@ -466,27 +467,27 @@ ERROR   knowledge_graph/INDEX.md is out of date: run `spa kg index`</code></pre>
 <ul><li><code>spa kg drift</code> compares every table node's columns with the live warehouse.</li><li><code>scripts/audit_kg_frontmatter.py</code> reports structural frontmatter defects; <code>scripts/fix_kg_frontmatter.py</code> fixes the mechanical ones.</li><li><code>scripts/check_freshness.py</code> reports stale tables, unverified nodes and a stale Neo4j cache.</li><li><code>scripts/enrich_kg_nodes.py</code> compares table nodes with the warehouse and can stage drafts for undocumented columns (<code>--stage</code>).</li></ul>
 <h2 id="8-evals">8. Evals</h2>
 <p>Two suites, both offline:</p>
-<pre><code class="language-bash">spa eval --mode gold        # eval/golden.yaml through eval/run_eval.py
+<pre tabindex="0"><code class="language-bash">spa eval --mode gold        # eval/golden.yaml through eval/run_eval.py
 spa eval-agent              # eval/resolver_golden.yaml: resolver, SQL result match, RCA</code></pre>
 <ul><li><strong><code>spa eval</code></strong> runs every gold query and its checks, confirms each trap query (missing filter, wrong-case literal, fan-out join) is caught, and confirms each RCA prompt's <code>ground_truth_id</code> exists. <code>--mode answers --answers FILE.jsonl</code> scores an agent's recorded SQL and answers instead. Scorecards go to <code>$SPA_HOME/output/eval/</code>. Options: <code>--ids</code>, <code>--golden</code>, <code>--out</code>, <code>--rel-tol</code>, <code>--executor</code>.</li><li><strong><code>spa eval-agent</code></strong> calls an agent function <code>answer(question: str, graph: Graph) -&gt; str | None</code> (SQL, or <code>None</code> to abstain) on each question, checks the resolution against <code>expect</code>, matches the SQL's result against <code>gold_sql</code>, and runs RCA items against the planted anomalies. The default agent, <code>spa.evals.baseline:answer</code>, is the resolver plus the builder with no model: the floor an LLM agent should beat. Use <code>--agent my_pkg.agent:answer</code>, <code>--suites resolver,sql,rca</code> and <code>--fail-under 0.9</code>.</li></ul>
 <p>Add a question when you add knowledge:</p>
-<pre><code class="language-yaml"># eval/resolver_golden.yaml, under questions:
+<pre tabindex="0"><code class="language-yaml"># eval/resolver_golden.yaml, under questions:
   - id: chat_share_quarterly
     question: What was chat share by quarter in 2025?
     expect: {tier: 2, metrics: [chat_share], grain: quarter}</code></pre>
 <p>Run the suite, read the failure, and adjust either the question's <code>expect</code> or the node's <code>aliases</code>. <code>eval/README.md</code> documents the golden prompt schema, check types and trap categories. The golden set is a regression floor, not a benchmark: extend it with questions your users actually ask.</p>
 <h2 id="9-the-plugin-bundle">9. The plugin bundle</h2>
 <p><code>plugin/</code> is the distributable Claude Code plugin. It is generated, never hand-edited.</p>
-<pre><code class="language-bash">.venv/bin/python scripts/build_plugin.py                 # rebuild plugin/
+<pre tabindex="0"><code class="language-bash">.venv/bin/python scripts/build_plugin.py                 # rebuild plugin/
 .venv/bin/python scripts/build_plugin.py --out /tmp/b    # build somewhere else
 .venv/bin/python scripts/check_plugin_parity.py          # fail on drift; part of the test suite
 .venv/bin/python scripts/build_routing_core.py --check   # hooks/routing-core.md matches AGENTS.md</code></pre>
 <p>The build copies <code>skills/</code>, <code>agents/</code>, <code>commands/</code>, <code>hooks/</code>, the whole <code>knowledge_graph/</code>, <code>src/spa/</code> (as <code>lib/spa/</code>), <code>eval/</code> and <code>config/</code>, generates <code>hooks/routing-core.md</code> from <code>AGENTS.md</code>, adds the launchers <code>scripts/spa-python</code> and <code>scripts/spa</code>, and writes <code>MANIFEST.json</code> with the SHA-256 of every file. The build is deterministic, so the parity check rebuilds into a temporary directory and compares hashes. Rebuild after any change to those sources, or the tests fail.</p>
 <p>On first use the launcher creates a virtual environment in <code>$SPA_HOME/venv</code> and installs the core dependencies; <code>SPA_EXTRAS=stats,mcp</code> adds groups, <code>SPA_PYTHON</code> uses a given interpreter instead, and <code>SPA_KG_ROOT</code> points it at a different graph. Try it:</p>
-<pre><code class="language-bash">plugin/scripts/spa kg validate</code></pre>
+<pre tabindex="0"><code class="language-bash">plugin/scripts/spa kg validate</code></pre>
 <p>To install it in Claude Code, add the repository as a marketplace and install the plugin (<code>PLUGINS.md</code> has the commands).</p>
 <h2 id="10-checklist-before-a-pull-request">10. Checklist before a pull request</h2>
-<ul><li><input type="checkbox" disabled> <code>spa kg validate --strict</code> passes and <code>spa kg index</code> has been run.</li><li><input type="checkbox" disabled> <code>spa kg resolve</code> gives the answer you meant for a real question that uses your node.</li><li><input type="checkbox" disabled> For a metric, <code>spa metric &lt;id&gt; ... --show-sql</code> runs and the number looks right.</li><li><input type="checkbox" disabled> A golden question covers anything new the resolver must understand.</li><li><input type="checkbox" disabled> The plugin is rebuilt if you changed anything it bundles.</li><li><input type="checkbox" disabled> <code>make check</code> passes and <code>spa scan</code> reports 0 findings.</li><li><input type="checkbox" disabled> <code>CHANGELOG.md</code> has a line under "Unreleased".</li></ul>
+<ul><li><label><input type="checkbox" disabled> <code>spa kg validate --strict</code> passes and <code>spa kg index</code> has been run.</label></li><li><label><input type="checkbox" disabled> <code>spa kg resolve</code> gives the answer you meant for a real question that uses your node.</label></li><li><label><input type="checkbox" disabled> For a metric, <code>spa metric &lt;id&gt; ... --show-sql</code> runs and the number looks right.</label></li><li><label><input type="checkbox" disabled> A golden question covers anything new the resolver must understand.</label></li><li><label><input type="checkbox" disabled> The plugin is rebuilt if you changed anything it bundles.</label></li><li><label><input type="checkbox" disabled> <code>make check</code> passes and <code>spa scan</code> reports 0 findings.</label></li><li><label><input type="checkbox" disabled> <code>CHANGELOG.md</code> has a line under "Unreleased".</label></li></ul>
 <p>See <a href="../STYLE_GUIDE.md">STYLE_GUIDE.md</a> for how to write nodes, prose and code.</p>
 </main></div>
 </body></html>
