@@ -869,7 +869,7 @@
       "source": "src/spa/analytics/rate_mix.py"
     },
     "lib/spa/analytics/stats.py": {
-      "sha256": "028fcf9adffa558ea8204fca71754a11daf821ad11656d9f7b1a889e346af23e",
+      "sha256": "282e192b3cf481b822c63a7dc070bdea6d1bfbdcebaf2f27cb9236afeb4ec90a",
       "source": "src/spa/analytics/stats.py"
     },
     "lib/spa/cli.py": {

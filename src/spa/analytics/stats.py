@@ -16,6 +16,7 @@ from typing import Literal
 import numpy as np
 import pandas as pd
 
+from spa import periods
 from spa.analytics import has_module, optional_import
 
 Direction = Literal["higher_better", "lower_better", "neutral"]
@@ -601,7 +602,10 @@ def wow_change(
             raise ValueError("week labels must be present and date-like") from None
         if pd.isna(parsed):
             raise ValueError("week labels must be present and date-like")
-        week_dates.append(parsed.date())
+        week_date = parsed.date()
+        if week_date.weekday() != periods.WEEK_START:
+            raise ValueError(f"week labels must use {periods.WEEK_START_NAME}-start dates")
+        week_dates.append(week_date)
     labelled = weekly.assign(**{week_col: week_dates})
     agg = labelled.groupby(week_col)[[numerator, denominator]].sum().sort_index()
     aggregate_counts = agg[[numerator, denominator]].to_numpy(dtype=float)

@@ -328,6 +328,15 @@ def test_wow_change_rejects_rows_without_a_week_label():
         st.wow_change(weekly, "k", "n")
 
 
+def test_wow_change_requires_the_configured_week_start_day():
+    weekly = pd.DataFrame(
+        {"week": ["2025-01-06", "2025-01-13"], "k": [700, 600], "n": [1000, 1000]}
+    )
+
+    with pytest.raises(ValueError, match="week labels must use Sunday-start dates"):
+        st.wow_change(weekly, "k", "n")
+
+
 def test_wow_change_accepts_integral_float_counts():
     weekly = pd.DataFrame(
         {
