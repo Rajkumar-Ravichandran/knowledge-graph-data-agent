@@ -184,6 +184,14 @@ def _pick(name: str, given: str | None, from_brief: str | None) -> str:
     return value
 
 
+def _finite_outcome_values(data: pd.DataFrame, column: str) -> np.ndarray:
+    """Return an outcome array or reject non-finite values with a column-specific error."""
+    values = data[column].to_numpy(dtype=float)
+    if not np.isfinite(values).all():
+        raise ValueError(f"outcome column '{column}' must contain only finite values")
+    return values
+
+
 def _validate_binary_treatment(values: np.ndarray) -> None:
     """Reject treatment columns that cannot represent the documented 0/1 contrast."""
     if not np.isfinite(values).all() or not np.isin(values, (0.0, 1.0)).all():
@@ -368,6 +376,7 @@ def did_twfe(
 
     _validate_panel_keys(df, u_col, t_col)
     data = df[[y_col, d_col, u_col, t_col, *covs]].dropna()
+    _finite_outcome_values(data, y_col)
     treatment_values = data[d_col].to_numpy(float)
     _validate_binary_treatment(treatment_values)
     M = data[[y_col, d_col, *covs]].to_numpy(float)
@@ -489,9 +498,7 @@ def event_study(
     _validate_panel_keys(df, u_col, t_col)
     _validate_unit_constant(df, u_col, cohort, "treatment cohort")
     data = df[[y_col, u_col, t_col, cohort]].dropna(subset=[y_col, u_col, t_col]).copy()
-    outcome_values = data[y_col].to_numpy(dtype=float)
-    if not np.isfinite(outcome_values).all():
-        raise ValueError(f"outcome column '{y_col}' must contain only finite values")
+    outcome_values = _finite_outcome_values(data, y_col)
     time_labels = data[t_col].to_numpy(float)
     cohort_labels = data[cohort].to_numpy(float)
     _validate_period_labels(time_labels, cohort_labels)
@@ -700,6 +707,8 @@ def staggered_did(
     coh_raw = df.groupby(u_col)[cohort].first().reindex(wide.index).astype(float)
     coh = coh_raw.replace(0, np.inf).fillna(np.inf).to_numpy()
     Y = wide.to_numpy(float)
+    if not np.isfinite(Y).all():
+        raise ValueError(f"outcome column '{y_col}' must contain only finite values")
     if not np.isfinite(coh).any():
         raise ValueError("no treated cohorts found")
     if control_group == "never_treated" and np.isfinite(coh).all():
@@ -860,9 +869,7 @@ def psm_att(
     X = data[covs].to_numpy(float)
     d = data[d_col].to_numpy(float)
     _validate_binary_treatment(d)
-    y = data[y_col].to_numpy(float)
-    if not np.isfinite(y).all():
-        raise ValueError(f"outcome column '{y_col}' must contain only finite values")
+    y = _finite_outcome_values(data, y_col)
     coef = _logit_fit(X, d)
     score = coef[0] + X @ coef[1:]
     t_idx = np.flatnonzero(d == 1)
@@ -945,12 +952,12 @@ def iv_2sls(
 
     data = df[[y_col, d_col, *ex, *inst]].dropna()
     n = len(data)
+    y = _finite_outcome_values(data, y_col)
     one = np.ones((n, 1))
     W = np.column_stack([one, data[ex].to_numpy(float)]) if ex else one
     Zi = data[inst].to_numpy(float)
     Z = np.column_stack([W, Zi])
     d = data[d_col].to_numpy(float)
-    y = data[y_col].to_numpy(float)
 
     # First stage.
     pi, Vpi, u_full, _ = _ols(Z, d)
@@ -1019,6 +1026,12 @@ def dml(
     if not covs:
         raise BriefMismatch("DML needs covariates")
 
+    data = df[[y_col, d_col, *covs]].dropna()
+    X = data[covs].to_numpy(float)
+    d = data[d_col].to_numpy(float)
+    y = _finite_outcome_values(data, y_col)
+    n = len(data)
+
     ensemble = optional_import("sklearn.ensemble", "DML", "stats")
     linear = optional_import("sklearn.linear_model", "DML", "stats")
     model_sel = optional_import("sklearn.model_selection", "DML", "stats")
@@ -1033,12 +1046,6 @@ def dml(
         if learner == "linear":
             return linear.LinearRegression()
         raise ValueError("learner must be 'forest', 'boosting' or 'linear'")
-
-    data = df[[y_col, d_col, *covs]].dropna()
-    X = data[covs].to_numpy(float)
-    d = data[d_col].to_numpy(float)
-    y = data[y_col].to_numpy(float)
-    n = len(data)
 
     use_econml = backend == "econml" or (backend == "auto" and has_module("econml"))
     if use_econml:

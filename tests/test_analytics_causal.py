@@ -157,6 +157,30 @@ def test_event_study_still_drops_missing_outcomes():
     assert result.n_obs == len(df) - 1
 
 
+@pytest.mark.parametrize("invalid_outcome", [np.inf, -np.inf])
+def test_did_twfe_rejects_infinite_outcomes(invalid_outcome):
+    df = panel(n_units=60, n_periods=8, start=4)
+    df.loc[df.index[0], "y"] = invalid_outcome
+
+    with pytest.raises(ValueError, match="outcome column 'y' must contain only finite values"):
+        ca.did_twfe(df, brief=brief("did"))
+
+
+@pytest.mark.parametrize("invalid_outcome", [np.inf, -np.inf])
+def test_staggered_did_rejects_infinite_outcomes(invalid_outcome):
+    df = staggered_panel(n_units=60, n_periods=8)
+    df.loc[df.index[0], "y"] = invalid_outcome
+
+    with pytest.raises(ValueError, match="outcome column 'y' must contain only finite values"):
+        ca.staggered_did(
+            df,
+            brief=brief("staggered_did"),
+            cohort="cohort",
+            control_group="not_yet_treated",
+            n_boot=0,
+        )
+
+
 @pytest.mark.parametrize(
     ("arguments", "message"),
     [
@@ -616,6 +640,22 @@ def test_iv_flags_weak_instrument():
     assert r.details["weak_instrument"]
 
 
+@pytest.mark.parametrize("invalid_outcome", [np.inf, -np.inf])
+def test_iv_rejects_infinite_outcomes(invalid_outcome):
+    rng = np.random.default_rng(41)
+    df = pd.DataFrame(
+        {
+            "y": rng.normal(size=100),
+            "d": rng.integers(0, 2, size=100),
+            "z": rng.normal(size=100),
+        }
+    )
+    df.loc[0, "y"] = invalid_outcome
+
+    with pytest.raises(ValueError, match="outcome column 'y' must contain only finite values"):
+        ca.iv_2sls(df, brief=brief("iv"), instruments=["z"])
+
+
 # --- DML ----------------------------------------------------------------------
 
 
@@ -636,6 +676,21 @@ def test_dml_partialling_out_recovers_effect():
     )
     assert r.estimate == pytest.approx(1.0, abs=0.15)
     assert r.ci[0] < 1.0 < r.ci[1]
+
+
+@pytest.mark.parametrize("invalid_outcome", [np.inf, -np.inf])
+def test_dml_rejects_infinite_outcomes_before_loading_optional_models(invalid_outcome):
+    df = pd.DataFrame(
+        {
+            "y": [1.0, 2.0, 3.0, 4.0],
+            "d": [0.0, 1.0, 0.0, 1.0],
+            "x": [0.2, 0.4, 0.6, 0.8],
+        }
+    )
+    df.loc[0, "y"] = invalid_outcome
+
+    with pytest.raises(ValueError, match="outcome column 'y' must contain only finite values"):
+        ca.dml(df, brief=brief("dml", covariates=["x"]))
 
 
 # --- sensitivity --------------------------------------------------------------
