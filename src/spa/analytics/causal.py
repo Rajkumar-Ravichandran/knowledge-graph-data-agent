@@ -861,6 +861,8 @@ def psm_att(
     d = data[d_col].to_numpy(float)
     _validate_binary_treatment(d)
     y = data[y_col].to_numpy(float)
+    if not np.isfinite(y).all():
+        raise ValueError(f"outcome column '{y_col}' must contain only finite values")
     coef = _logit_fit(X, d)
     score = coef[0] + X @ coef[1:]
     t_idx = np.flatnonzero(d == 1)
