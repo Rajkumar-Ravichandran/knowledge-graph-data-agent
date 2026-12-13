@@ -1175,6 +1175,10 @@ def e_value(rr: float, ci_limit: float | None = None) -> dict[str, float]:
 
 def e_value_from_smd(d: float, se: float | None = None) -> dict[str, float]:
     """E-value for a standardized mean difference using ``RR ~= exp(0.91 d)``."""
+    if not math.isfinite(d):
+        raise ValueError("standardized mean difference must be finite")
+    if se is not None and not (math.isfinite(se) and se > 0):
+        raise ValueError("standard error must be finite and positive")
     rr = math.exp(0.91 * d)
     lim = None
     if se is not None:

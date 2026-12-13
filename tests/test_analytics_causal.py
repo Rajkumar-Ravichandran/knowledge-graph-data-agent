@@ -752,6 +752,18 @@ def test_e_value_rejects_invalid_confidence_limits(ci_limit):
         ca.e_value(2.0, ci_limit=ci_limit)
 
 
+@pytest.mark.parametrize("d", [np.nan, np.inf, -np.inf])
+def test_e_value_from_smd_rejects_nonfinite_effect_sizes(d):
+    with pytest.raises(ValueError, match="standardized mean difference must be finite"):
+        ca.e_value_from_smd(d)
+
+
+@pytest.mark.parametrize("se", [np.nan, np.inf, -np.inf, 0.0, -0.1])
+def test_e_value_from_smd_rejects_invalid_standard_errors(se):
+    with pytest.raises(ValueError, match="standard error must be finite and positive"):
+        ca.e_value_from_smd(0.5, se=se)
+
+
 def _rv_alpha_by_search(estimate, se, dof, q=1.0, alpha=0.05):
     """RV_{q,alpha} straight from its definition: the smallest r such that some confounder
     with partial R^2 <= r with both treatment and outcome makes the adjusted estimate
