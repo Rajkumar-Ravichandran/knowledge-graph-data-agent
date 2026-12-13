@@ -32,6 +32,19 @@ def test_frontmatter_errors():
     assert meta == {"id": "a"} and body == "body"
 
 
+@pytest.mark.parametrize(
+    "frontmatter",
+    [
+        "mandatory_filters:\n  - sql: c.is_test = FALSE\n"
+        "mandatory_filters:\n  - sql: c.is_test = TRUE\n",
+        "metadata:\n  owner: analytics\n  owner: untrusted\n",
+    ],
+)
+def test_frontmatter_rejects_duplicate_mapping_keys(frontmatter):
+    with pytest.raises(FrontmatterError, match="duplicate key"):
+        parse_markdown(f"---\n{frontmatter}---\nbody")
+
+
 def test_loader_skips_symlinked_nodes_and_directories(tmp_path):
     from spa.kg.loader import load_graph
 
