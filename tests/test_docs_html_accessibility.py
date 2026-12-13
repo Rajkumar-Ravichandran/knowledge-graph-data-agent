@@ -82,3 +82,15 @@ def test_cheatsheet_warning_color_meets_text_contrast_in_both_themes() -> None:
         background = re.search(r"--bg:(#[0-9a-fA-F]{6})", theme)
         assert warning and background
         assert _contrast_ratio(warning.group(1), background.group(1)) >= 4.5
+
+
+def test_cheatsheet_tables_have_column_and_row_headers() -> None:
+    content = (ROOT / "docs" / "cheatsheet.html").read_text()
+    tables = re.findall(r"<table>(.*?)</table>", content, re.DOTALL)
+
+    assert len(tables) == 4
+    for table in tables:
+        assert re.search(r'<thead>\s*<tr>\s*<th scope="col">', table)
+        rows = re.findall(r"<tr>(.*?)</tr>", table, re.DOTALL)
+        assert len(rows) > 1
+        assert all(re.match(r'\s*<th scope="row">', row) for row in rows[1:])
