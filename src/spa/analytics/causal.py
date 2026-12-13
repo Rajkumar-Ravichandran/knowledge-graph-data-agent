@@ -677,6 +677,12 @@ def staggered_did(
     u_col = _pick("unit", unit, brief.unit if brief else None)
     t_col = _pick("time", time, brief.time if brief else None)
     require_confirmed(brief, "staggered_did", df, [y_col, u_col, t_col, cohort])
+    if (
+        isinstance(anticipation, bool)
+        or not isinstance(anticipation, (int, np.integer))
+        or anticipation < 0
+    ):
+        raise ValueError("anticipation must be a nonnegative integer")
     if control_group not in ("never_treated", "not_yet_treated"):
         raise ValueError("control_group must be 'never_treated' or 'not_yet_treated'")
 

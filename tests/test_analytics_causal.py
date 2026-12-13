@@ -432,6 +432,20 @@ def test_staggered_did_requires_controls():
         ca.staggered_did(df, brief=brief("staggered_did"), cohort="cohort", n_boot=0)
 
 
+@pytest.mark.parametrize("anticipation", [-1, 0.5, True])
+def test_staggered_did_rejects_invalid_anticipation_periods(anticipation):
+    df = staggered_panel(n_units=60, n_periods=8)
+
+    with pytest.raises(ValueError, match="anticipation must be a nonnegative integer"):
+        ca.staggered_did(
+            df,
+            brief=brief("staggered_did"),
+            cohort="cohort",
+            anticipation=anticipation,
+            n_boot=0,
+        )
+
+
 @pytest.mark.parametrize("method", ["did", "event_study", "staggered_did"])
 def test_panel_estimators_reject_duplicate_unit_period_rows(method):
     df = panel(n_units=60, n_periods=8, start=4)
