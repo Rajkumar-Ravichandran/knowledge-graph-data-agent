@@ -23,12 +23,38 @@ class FrontmatterError(ValueError):
     pass
 
 
+def _construct_unique_mapping(
+    loader: yaml.SafeLoader, node: yaml.MappingNode, deep: bool = False
+) -> dict[str, Any]:
+    seen: list[Any] = []
+    for key_node, _ in node.value:
+        key = loader.construct_object(key_node, deep=deep)
+        if key in seen:
+            raise yaml.constructor.ConstructorError(
+                "while constructing a mapping",
+                node.start_mark,
+                f"found duplicate key {key!r}",
+                key_node.start_mark,
+            )
+        seen.append(key)
+    return yaml.SafeLoader.construct_mapping(loader, node, deep=deep)
+
+
+class _UniqueKeySafeLoader(yaml.SafeLoader):
+    pass
+
+
+_UniqueKeySafeLoader.add_constructor(
+    yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _construct_unique_mapping
+)
+
+
 def parse_markdown(text: str) -> tuple[dict[str, Any], str]:
     m = FRONTMATTER_RE.match(text)
     if not m:
         raise FrontmatterError("missing YAML frontmatter")
     try:
-        meta = yaml.safe_load(m.group(1)) or {}
+        meta = yaml.load(m.group(1), Loader=_UniqueKeySafeLoader) or {}
     except yaml.YAMLError as e:
         raise FrontmatterError(f"invalid YAML: {e}") from e
     if not isinstance(meta, dict):
