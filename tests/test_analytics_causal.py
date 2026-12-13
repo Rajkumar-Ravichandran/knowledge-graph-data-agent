@@ -740,6 +740,18 @@ def test_e_values():
     assert ca.e_value_from_smd(0.5, se=0.1)["e_value"] > 1
 
 
+@pytest.mark.parametrize("rr", [np.nan, np.inf, -np.inf, 0.0, -1.0])
+def test_e_value_rejects_invalid_risk_ratios(rr):
+    with pytest.raises(ValueError, match="risk ratios must be finite and positive"):
+        ca.e_value(rr)
+
+
+@pytest.mark.parametrize("ci_limit", [np.nan, np.inf, -np.inf, 0.0, -1.0])
+def test_e_value_rejects_invalid_confidence_limits(ci_limit):
+    with pytest.raises(ValueError, match="confidence limits must be finite and positive"):
+        ca.e_value(2.0, ci_limit=ci_limit)
+
+
 def _rv_alpha_by_search(estimate, se, dof, q=1.0, alpha=0.05):
     """RV_{q,alpha} straight from its definition: the smallest r such that some confounder
     with partial R^2 <= r with both treatment and outcome makes the adjusted estimate
