@@ -576,9 +576,7 @@ def test_psm_marks_constant_covariate_with_group_separation_unbalanced():
     assert not result.balanced
 
     same_covariate = df.assign(x=0)
-    equal_groups = ca.psm_att(
-        same_covariate, brief=brief("psm", covariates=["x"]), caliper=None
-    )
+    equal_groups = ca.psm_att(same_covariate, brief=brief("psm", covariates=["x"]), caliper=None)
     assert equal_groups.balance.loc[0, "smd_before"] == 0
     assert equal_groups.balanced
 
