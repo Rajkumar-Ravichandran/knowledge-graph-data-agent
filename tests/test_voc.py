@@ -101,6 +101,29 @@ def test_write_transcripts_errors(tmp_path):
         load_transcripts(empty)
 
 
+def test_load_transcripts_includes_the_full_end_day_for_timestamp_columns(tmp_path):
+    db = tmp_path / "timestamp-transcripts.duckdb"
+    con = duckdb.connect(str(db))
+    con.execute(
+        "CREATE TABLE transcripts ("
+        "contact_id INTEGER, contact_date TIMESTAMP, topic VARCHAR, transcript VARCHAR)"
+    )
+    con.executemany(
+        "INSERT INTO transcripts VALUES (?, ?, ?, ?)",
+        [
+            (1, "2025-04-30 00:00:00", "billing", "midnight"),
+            (2, "2025-04-30 15:30:00", "billing", "afternoon"),
+            (3, "2025-05-01 00:00:00", "billing", "next day"),
+        ],
+    )
+    con.close()
+
+    result = load_transcripts(db, start="2025-04-30", end="2025-04-30")
+
+    assert result["contact_id"].tolist() == [1, 2]
+    assert result["transcript"].tolist() == ["midnight", "afternoon"]
+
+
 def test_tokenize():
     assert tokenize("Charged twice!", bigrams=False) == ["charg", "twice"]
     assert "charg_twice" in tokenize("charged twice")
