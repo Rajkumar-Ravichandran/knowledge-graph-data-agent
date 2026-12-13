@@ -1119,8 +1119,16 @@ def robustness_value(
       minimises the needed strength explains *all* residual outcome variance, and the paper's
       extreme-scenario bound applies instead: ``RV_{q,alpha} = (f_q^2 - f*^2) / (1 + f_q^2)``.
     """
-    if not (se > 0 and math.isfinite(se)) or dof <= 1:
-        raise ValueError("need a finite se > 0 and dof > 1")
+    if not math.isfinite(estimate):
+        raise ValueError("estimate must be finite")
+    if not (se > 0 and math.isfinite(se)):
+        raise ValueError("need a finite se > 0")
+    if not (math.isfinite(dof) and dof > 1):
+        raise ValueError("need a finite dof > 1")
+    if not (math.isfinite(q) and 0 <= q <= 1):
+        raise ValueError("q must be finite and between 0 and 1")
+    if not (math.isfinite(alpha) and 0 < alpha < 1):
+        raise ValueError("alpha must be finite and between 0 and 1")
     t = estimate / se
     fq = q * abs(t) / math.sqrt(dof)
 

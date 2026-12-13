@@ -710,6 +710,28 @@ def test_robustness_value_formula():
         ca.robustness_value(1.0, 0.0, 100)
 
 
+@pytest.mark.parametrize("q", [-0.1, 1.1, np.nan, np.inf, -np.inf])
+def test_robustness_value_rejects_invalid_q(q):
+    with pytest.raises(ValueError, match="q must be finite and between 0 and 1"):
+        ca.robustness_value(2.0, 0.5, 400, q=q)
+
+
+@pytest.mark.parametrize(
+    ("estimate", "se", "dof", "q", "alpha"),
+    [
+        (np.nan, 0.5, 400, 1.0, 0.05),
+        (np.inf, 0.5, 400, 1.0, 0.05),
+        (2.0, 0.5, np.inf, 1.0, 0.05),
+        (2.0, 0.5, 400, 1.0, np.nan),
+        (2.0, 0.5, 400, 1.0, 0.0),
+        (2.0, 0.5, 400, 1.0, 1.0),
+    ],
+)
+def test_robustness_value_rejects_nonfinite_or_out_of_range_inputs(estimate, se, dof, q, alpha):
+    with pytest.raises(ValueError):
+        ca.robustness_value(estimate, se, dof, q=q, alpha=alpha)
+
+
 def test_e_values():
     assert ca.e_value(3.9)["e_value"] == pytest.approx(3.9 + math.sqrt(3.9 * 2.9))
     assert ca.e_value(0.5)["e_value"] == pytest.approx(2 + math.sqrt(2))
