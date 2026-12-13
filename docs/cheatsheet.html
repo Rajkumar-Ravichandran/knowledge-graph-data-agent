@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cheatsheet: service performance data agent</title>
 <style>
-:root{--fg:#1d2433;--muted:#5b6478;--bg:#ffffff;--panel:#f6f7f9;--line:#e3e6ec;--accent:#0072b2;--code:#f1f3f6;--warn:#d55e00}
+:root{--fg:#1d2433;--muted:#5b6478;--bg:#ffffff;--panel:#f6f7f9;--line:#e3e6ec;--accent:#0072b2;--code:#f1f3f6;--warn:#9c3d00}
 @media (prefers-color-scheme:dark){:root{--fg:#e6e8ee;--muted:#a2a9b8;--bg:#14171d;--panel:#1b1f27;--line:#2c323d;--accent:#56b4e9;--code:#1f242d;--warn:#e69f00}}
 *{box-sizing:border-box}
 body{margin:0;font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--fg);background:var(--bg)}
@@ -101,21 +101,23 @@ virtual environment is active (<code>source .venv/bin/activate</code>); otherwis
 <section>
 <h2>Node types (type = directory)</h2>
 <table>
-<tr><th>Directory</th><th>Required beyond universal fields</th></tr>
-<tr><td><code>metrics/</code></td><td>table, numerator, unit, direction, valid_range, date_column</td></tr>
-<tr><td><code>tables/</code></td><td>full_name, alias, grain, date_column, columns</td></tr>
-<tr><td><code>segments/</code></td><td>table, filter</td></tr>
-<tr><td><code>dimensions/</code></td><td>table, column</td></tr>
-<tr><td><code>dimension-values/</code></td><td>group, available</td></tr>
-<tr><td><code>sql-patterns/</code></td><td>queries_tables, computes_metrics</td></tr>
-<tr><td><code>lexicon/</code></td><td>term, means</td></tr>
-<tr><td><code>entities/</code></td><td>primary_table, key</td></tr>
-<tr><td><code>vendors/</code></td><td>vendor_literal</td></tr>
-<tr><td><code>analysis-patterns/</code></td><td>analyzes</td></tr>
-<tr><td><code>data-incidents/</code></td><td>affects_metrics, start, end, status</td></tr>
-<tr><td><code>findings/</code></td><td>finding_type, date, status, metrics</td></tr>
-<tr><td><code>reference/</code></td><td>reference_kind</td></tr>
-<tr><td><code>analytical/</code>, <code>business-context/</code></td><td>none</td></tr>
+<thead><tr><th scope="col">Directory</th><th scope="col">Required beyond universal fields</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>metrics/</code></th><td>table, numerator, unit, direction, valid_range, date_column</td></tr>
+<tr><th scope="row"><code>tables/</code></th><td>full_name, alias, grain, date_column, columns</td></tr>
+<tr><th scope="row"><code>segments/</code></th><td>table, filter</td></tr>
+<tr><th scope="row"><code>dimensions/</code></th><td>table, column</td></tr>
+<tr><th scope="row"><code>dimension-values/</code></th><td>group, available</td></tr>
+<tr><th scope="row"><code>sql-patterns/</code></th><td>queries_tables, computes_metrics</td></tr>
+<tr><th scope="row"><code>lexicon/</code></th><td>term, means</td></tr>
+<tr><th scope="row"><code>entities/</code></th><td>primary_table, key</td></tr>
+<tr><th scope="row"><code>vendors/</code></th><td>vendor_literal</td></tr>
+<tr><th scope="row"><code>analysis-patterns/</code></th><td>analyzes</td></tr>
+<tr><th scope="row"><code>data-incidents/</code></th><td>affects_metrics, start, end, status</td></tr>
+<tr><th scope="row"><code>findings/</code></th><td>finding_type, date, status, metrics</td></tr>
+<tr><th scope="row"><code>reference/</code></th><td>reference_kind</td></tr>
+<tr><th scope="row"><code>analytical/</code>, <code>business-context/</code></th><td>none</td></tr>
+</tbody>
 </table>
 <p style="margin:6px 0 0">Universal: <code>id</code>, <code>title</code>, <code>type</code>, <code>last_verified</code>, <code>related</code> (bare ids).</p>
 </section>
@@ -123,14 +125,15 @@ virtual environment is active (<code>source .venv/bin/activate</code>); otherwis
 <section>
 <h2>Enums</h2>
 <div class="table-scroll" role="region" aria-label="Knowledge graph enum values" tabindex="0"><table>
-<tr><td><code>metric.direction</code></td><td>higher_better, lower_better, neutral</td></tr>
-<tr><td><code>metric.unit</code></td><td>count, rate, minutes, score, dollars</td></tr>
-<tr><td><code>data-incident.status</code></td><td>open, resolved, monitoring</td></tr>
-<tr><td><code>finding.status</code></td><td>active, superseded, stale</td></tr>
-<tr><td><code>finding.finding_type</code></td><td>rca, trend, anomaly, experiment, data-quality</td></tr>
-<tr><td><code>reference.reference_kind</code></td><td>taxonomy, friction-point</td></tr>
-<tr><td><code>staging.change_type</code></td><td>new, update, deprecate</td></tr>
-</table></div>
+<thead><tr><th scope="col">Field</th><th scope="col">Allowed values</th></tr></thead><tbody>
+<tr><th scope="row"><code>metric.direction</code></th><td>higher_better, lower_better, neutral</td></tr>
+<tr><th scope="row"><code>metric.unit</code></th><td>count, rate, minutes, score, dollars</td></tr>
+<tr><th scope="row"><code>data-incident.status</code></th><td>open, resolved, monitoring</td></tr>
+<tr><th scope="row"><code>finding.status</code></th><td>active, superseded, stale</td></tr>
+<tr><th scope="row"><code>finding.finding_type</code></th><td>rca, trend, anomaly, experiment, data-quality</td></tr>
+<tr><th scope="row"><code>reference.reference_kind</code></th><td>taxonomy, friction-point</td></tr>
+<tr><th scope="row"><code>staging.change_type</code></th><td>new, update, deprecate</td></tr>
+</tbody></table></div>
 </section>
 
 <section>
@@ -171,25 +174,27 @@ virtual environment is active (<code>source .venv/bin/activate</code>); otherwis
 <section>
 <h2>Environment variables</h2>
 <div class="table-scroll" role="region" aria-label="Environment variable descriptions" tabindex="0"><table>
-<tr><td><code>SPA_HOME</code></td><td>Data, caches, outputs (default <code>~/.spa</code>)</td></tr>
-<tr><td><code>SPA_DEMO_DB</code></td><td>Demo DuckDB file</td></tr>
-<tr><td><code>SPA_KG_ROOT</code></td><td>Knowledge graph to read</td></tr>
-<tr><td><code>SPA_BACKEND</code></td><td>Backend name (overrides the config)</td></tr>
-<tr><td><code>SPA_WAREHOUSE_CONFIG</code></td><td>Config file (default <code>config/warehouse.yaml</code>)</td></tr>
-<tr><td><code>SPA_DENYLIST</code></td><td>Private scan terms, outside the repo</td></tr>
-<tr><td><code>SPA_TRACE</code></td><td><code>1</code> for JSONL traces, <code>otel</code> for OpenTelemetry</td></tr>
-<tr><td><code>SPA_EXTRAS</code></td><td>Plugin launcher: extra dependency groups</td></tr>
-</table></div>
+<thead><tr><th scope="col">Variable</th><th scope="col">Description</th></tr></thead><tbody>
+<tr><th scope="row"><code>SPA_HOME</code></th><td>Data, caches, outputs (default <code>~/.spa</code>)</td></tr>
+<tr><th scope="row"><code>SPA_DEMO_DB</code></th><td>Demo DuckDB file</td></tr>
+<tr><th scope="row"><code>SPA_KG_ROOT</code></th><td>Knowledge graph to read</td></tr>
+<tr><th scope="row"><code>SPA_BACKEND</code></th><td>Backend name (overrides the config)</td></tr>
+<tr><th scope="row"><code>SPA_WAREHOUSE_CONFIG</code></th><td>Config file (default <code>config/warehouse.yaml</code>)</td></tr>
+<tr><th scope="row"><code>SPA_DENYLIST</code></th><td>Private scan terms, outside the repo</td></tr>
+<tr><th scope="row"><code>SPA_TRACE</code></th><td><code>1</code> for JSONL traces, <code>otel</code> for OpenTelemetry</td></tr>
+<tr><th scope="row"><code>SPA_EXTRAS</code></th><td>Plugin launcher: extra dependency groups</td></tr>
+</tbody></table></div>
 </section>
 
 <section>
 <h2>Tiers</h2>
 <table>
-<tr><td>1</td><td>Definition or lookup. Read the node; no SQL</td></tr>
-<tr><td>2</td><td>One metric, optionally one segment or filter</td></tr>
-<tr><td>3</td><td>Breakdowns, comparisons, reviews, root cause</td></tr>
-<tr><td>4</td><td>Significance, forecasts, causal estimates: Modeling Brief confirmed first</td></tr>
-</table>
+<thead><tr><th scope="col">Tier</th><th scope="col">Scope</th></tr></thead><tbody>
+<tr><th scope="row">1</th><td>Definition or lookup. Read the node; no SQL</td></tr>
+<tr><th scope="row">2</th><td>One metric, optionally one segment or filter</td></tr>
+<tr><th scope="row">3</th><td>Breakdowns, comparisons, reviews, root cause</td></tr>
+<tr><th scope="row">4</th><td>Significance, forecasts, causal estimates: Modeling Brief confirmed first</td></tr>
+</tbody></table>
 </section>
 
 </div>
