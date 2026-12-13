@@ -25,6 +25,8 @@ def test_dashboard_without_crawls(tmp_path):
     assert "minmax(min(150px,100%),1fr)" in page
     assert "minmax(min(300px,100%),1fr)" in page
     assert "<td>table</td><td class='num'>2</td>" in page
+    assert "<thead><tr><th scope='col'>type</th>" in page
+    assert "<th scope='col'>canonical headings present</th></tr></thead><tbody>" in page
 
 
 def test_dashboard_shows_gaps_and_crawls(tmp_path):

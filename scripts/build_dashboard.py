@@ -170,7 +170,7 @@ code{{font-size:13px}}
 {_card("crawls", len(crawls))}
 </div>
 <h2>Coverage by type</h2>
-<table class='coverage-table'><tr><th>type</th><th>nodes</th><th>canonical headings present</th></tr>{"".join(type_rows)}</table>
+<table class='coverage-table'><thead><tr><th scope='col'>type</th><th scope='col'>nodes</th><th scope='col'>canonical headings present</th></tr></thead><tbody>{"".join(type_rows)}</tbody></table>
 <h2>Quality gaps</h2>
 <div class="grid">
 <div><h3>Stale nodes</h3>{_list([f"{s.id} ({s.reason})" for s in kg["stale"]])}</div>
