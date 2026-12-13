@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import stat
 import subprocess
 import sys
 from collections.abc import Callable, Iterable
@@ -236,23 +237,57 @@ def scan_files(
     findings: list[Finding] = []
     scanned = 0
     rules = list(rules)
+    try:
+        root_fd = os.open(
+            root,
+            os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0),
+        )
+    except OSError:
+        return findings, scanned
     for rel in files:
         shown = rel
         if denylist is not None and denylist.search(rel):
             shown = denylist.sub(lambda m: m.group(0)[0] + "*" * (len(m.group(0)) - 1), rel)
             m = denylist.search(rel)
             findings.append(Finding(shown, 0, DENYLIST_RULE + "-path", mask(m.group(0), keep=1)))
-        p = root / rel
+        parts = Path(rel).parts
+        if Path(rel).is_absolute() or not parts or any(part in {".", ".."} for part in parts):
+            continue
+        directory_fd = os.dup(root_fd)
+        file_fd = -1
         try:
-            if not p.is_file() or p.stat().st_size > MAX_BYTES:
+            for part in parts[:-1]:
+                next_fd = os.open(
+                    part,
+                    os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0),
+                    dir_fd=directory_fd,
+                )
+                os.close(directory_fd)
+                directory_fd = next_fd
+            file_fd = os.open(
+                parts[-1],
+                os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0),
+                dir_fd=directory_fd,
+            )
+            info = os.fstat(file_fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_BYTES:
                 continue
-            data = p.read_bytes()
+            with os.fdopen(file_fd, "rb") as stream:
+                file_fd = -1
+                data = stream.read(MAX_BYTES + 1)
         except OSError:
+            continue
+        finally:
+            if file_fd >= 0:
+                os.close(file_fd)
+            os.close(directory_fd)
+        if len(data) > MAX_BYTES:
             continue
         if is_binary(data):
             continue
         scanned += 1
         findings.extend(scan_text(data.decode("utf-8", "replace"), shown, rules, denylist))
+    os.close(root_fd)
     return findings, scanned
 
 

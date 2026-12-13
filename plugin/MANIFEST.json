@@ -1101,7 +1101,7 @@
       "source": "generated"
     },
     "scripts/scan_sensitive.py": {
-      "sha256": "818392b190a008f5742b72c5340c205613a514677dd3b9fedbe4b45ec08e91e0",
+      "sha256": "2d4e9e6148b4d6f9e85d7f4a968e7996b849d4f9a762ed68b2468ed7f04fff98",
       "source": "scripts/scan_sensitive.py"
     },
     "scripts/slack_bridge.py": {
