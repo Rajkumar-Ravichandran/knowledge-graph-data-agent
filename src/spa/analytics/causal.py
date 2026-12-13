@@ -1159,13 +1159,15 @@ def e_value(rr: float, ci_limit: float | None = None) -> dict[str, float]:
     """
 
     def ev(x: float) -> float:
-        if x <= 0:
-            raise ValueError("risk ratios must be positive")
+        if not (math.isfinite(x) and x > 0):
+            raise ValueError("risk ratios must be finite and positive")
         x = 1 / x if x < 1 else x
         return x + math.sqrt(x * (x - 1))
 
     out = {"rr": rr, "e_value": ev(rr)}
     if ci_limit is not None:
+        if not (math.isfinite(ci_limit) and ci_limit > 0):
+            raise ValueError("confidence limits must be finite and positive")
         covers = (rr >= 1 and ci_limit <= 1) or (rr < 1 and ci_limit >= 1)
         out["e_value_ci"] = 1.0 if covers else ev(ci_limit)
     return out
