@@ -474,6 +474,17 @@ def test_staggered_did_requires_controls():
         ca.staggered_did(df, brief=brief("staggered_did"), cohort="cohort", n_boot=0)
 
 
+@pytest.mark.parametrize("n_boot", [-1, 1, 1.5, True])
+def test_staggered_did_rejects_invalid_bootstrap_counts(n_boot):
+    with pytest.raises(ValueError, match="n_boot must be zero or an integer of at least two"):
+        ca.staggered_did(
+            staggered_panel(n_units=60),
+            brief=brief("staggered_did"),
+            cohort="cohort",
+            n_boot=n_boot,
+        )
+
+
 @pytest.mark.parametrize("anticipation", [-1, 0.5, True])
 def test_staggered_did_rejects_invalid_anticipation_periods(anticipation):
     df = staggered_panel(n_units=60, n_periods=8)

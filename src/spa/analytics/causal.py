@@ -693,6 +693,12 @@ def staggered_did(
         or anticipation < 0
     ):
         raise ValueError("anticipation must be a nonnegative integer")
+    if (
+        isinstance(n_boot, bool)
+        or not isinstance(n_boot, (int, np.integer))
+        or (n_boot != 0 and n_boot < 2)
+    ):
+        raise ValueError("n_boot must be zero or an integer of at least two")
     if control_group not in ("never_treated", "not_yet_treated"):
         raise ValueError("control_group must be 'never_treated' or 'not_yet_treated'")
 
