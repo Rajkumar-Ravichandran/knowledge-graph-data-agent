@@ -66,6 +66,13 @@ def test_unparseable_sql_is_reported_not_raised_raw():
     ("sql", "dialect"),
     [
         ("SELECT pg_read_file('/etc/passwd')", "postgres"),
+        ("SELECT lo_unlink(123)", "postgres"),
+        ("SELECT lo_create(123)", "postgres"),
+        ("SELECT lo_creat(-1)", "postgres"),
+        ("SELECT lo_from_bytea(0, '\\x00')", "postgres"),
+        ("SELECT lo_put(123, 0, '\\x00')", "postgres"),
+        ("SELECT lowrite(1, '\\x00')", "postgres"),
+        ("SELECT lo_truncate(1, 0)", "postgres"),
         ("SELECT * FROM dblink('host=x', 'select 1') AS t(a int)", "postgres"),
         ("SELECT set_config('search_path', 'x', false)", "postgres"),
         ("SELECT pg_advisory_lock(42)", "postgres"),
