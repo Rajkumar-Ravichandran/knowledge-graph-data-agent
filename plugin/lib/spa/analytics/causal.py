@@ -184,6 +184,14 @@ def _pick(name: str, given: str | None, from_brief: str | None) -> str:
     return value
 
 
+def _finite_outcome_values(data: pd.DataFrame, column: str) -> np.ndarray:
+    """Return an outcome array or reject non-finite values with a column-specific error."""
+    values = data[column].to_numpy(dtype=float)
+    if not np.isfinite(values).all():
+        raise ValueError(f"outcome column '{column}' must contain only finite values")
+    return values
+
+
 def _validate_binary_treatment(values: np.ndarray) -> None:
     """Reject treatment columns that cannot represent the documented 0/1 contrast."""
     if not np.isfinite(values).all() or not np.isin(values, (0.0, 1.0)).all():
@@ -368,6 +376,7 @@ def did_twfe(
 
     _validate_panel_keys(df, u_col, t_col)
     data = df[[y_col, d_col, u_col, t_col, *covs]].dropna()
+    _finite_outcome_values(data, y_col)
     treatment_values = data[d_col].to_numpy(float)
     _validate_binary_treatment(treatment_values)
     M = data[[y_col, d_col, *covs]].to_numpy(float)
@@ -489,6 +498,7 @@ def event_study(
     _validate_panel_keys(df, u_col, t_col)
     _validate_unit_constant(df, u_col, cohort, "treatment cohort")
     data = df[[y_col, u_col, t_col, cohort]].dropna(subset=[y_col, u_col, t_col]).copy()
+    outcome_values = _finite_outcome_values(data, y_col)
     time_labels = data[t_col].to_numpy(float)
     cohort_labels = data[cohort].to_numpy(float)
     _validate_period_labels(time_labels, cohort_labels)
@@ -511,7 +521,7 @@ def event_study(
     keep = D.std(axis=0) > 0
     ks = [k for k, ok in zip(ks, keep, strict=True) if ok]
     D = D[:, keep]
-    M = np.column_stack([data[y_col].to_numpy(float), D])
+    M = np.column_stack([outcome_values, D])
     Z = _demean_twoway(M, data[u_col].to_numpy(), data[t_col].to_numpy())
     n_t = data[t_col].nunique()
     beta, V, _, dof = _ols(Z[:, 1:], Z[:, 0], clusters=data[u_col].to_numpy(), absorbed=n_t - 1)
@@ -697,6 +707,8 @@ def staggered_did(
     coh_raw = df.groupby(u_col)[cohort].first().reindex(wide.index).astype(float)
     coh = coh_raw.replace(0, np.inf).fillna(np.inf).to_numpy()
     Y = wide.to_numpy(float)
+    if not np.isfinite(Y).all():
+        raise ValueError(f"outcome column '{y_col}' must contain only finite values")
     if not np.isfinite(coh).any():
         raise ValueError("no treated cohorts found")
     if control_group == "never_treated" and np.isfinite(coh).all():
@@ -786,8 +798,14 @@ def _logit_fit(
 
 
 def _smd(a: np.ndarray, b: np.ndarray, wb: np.ndarray | None, pooled_sd: float) -> float:
+    """Compute an SMD; report infinite imbalance when zero variance separates group means."""
     mb = np.average(b, weights=wb) if wb is not None else b.mean()
-    return float((a.mean() - mb) / pooled_sd) if pooled_sd > 0 else 0.0
+    difference = float(a.mean() - mb)
+    if not math.isfinite(pooled_sd):
+        return math.inf
+    if pooled_sd == 0:
+        return 0.0 if difference == 0 else math.copysign(math.inf, difference)
+    return difference / pooled_sd
 
 
 @dataclass
@@ -799,8 +817,8 @@ class PSMResult:
         balance: Frame with ``covariate``, ``smd_before``, ``smd_after``.
         n_treated: Treated units in the data.
         n_matched: Treated units that found a match within the caliper.
-        max_smd_after: Largest absolute post-match SMD.
-        balanced: ``max_smd_after < 0.1`` (the conventional threshold).
+        max_smd_after: Largest absolute post-match SMD; infinity marks zero-variance separation.
+        balanced: True only when finite post-match SMDs are below ``0.1``.
     """
 
     result: EstimateResult
@@ -851,7 +869,7 @@ def psm_att(
     X = data[covs].to_numpy(float)
     d = data[d_col].to_numpy(float)
     _validate_binary_treatment(d)
-    y = data[y_col].to_numpy(float)
+    y = _finite_outcome_values(data, y_col)
     coef = _logit_fit(X, d)
     score = coef[0] + X @ coef[1:]
     t_idx = np.flatnonzero(d == 1)
@@ -934,12 +952,12 @@ def iv_2sls(
 
     data = df[[y_col, d_col, *ex, *inst]].dropna()
     n = len(data)
+    y = _finite_outcome_values(data, y_col)
     one = np.ones((n, 1))
     W = np.column_stack([one, data[ex].to_numpy(float)]) if ex else one
     Zi = data[inst].to_numpy(float)
     Z = np.column_stack([W, Zi])
     d = data[d_col].to_numpy(float)
-    y = data[y_col].to_numpy(float)
 
     # First stage.
     pi, Vpi, u_full, _ = _ols(Z, d)
@@ -1008,6 +1026,12 @@ def dml(
     if not covs:
         raise BriefMismatch("DML needs covariates")
 
+    data = df[[y_col, d_col, *covs]].dropna()
+    X = data[covs].to_numpy(float)
+    d = data[d_col].to_numpy(float)
+    y = _finite_outcome_values(data, y_col)
+    n = len(data)
+
     ensemble = optional_import("sklearn.ensemble", "DML", "stats")
     linear = optional_import("sklearn.linear_model", "DML", "stats")
     model_sel = optional_import("sklearn.model_selection", "DML", "stats")
@@ -1022,12 +1046,6 @@ def dml(
         if learner == "linear":
             return linear.LinearRegression()
         raise ValueError("learner must be 'forest', 'boosting' or 'linear'")
-
-    data = df[[y_col, d_col, *covs]].dropna()
-    X = data[covs].to_numpy(float)
-    d = data[d_col].to_numpy(float)
-    y = data[y_col].to_numpy(float)
-    n = len(data)
 
     use_econml = backend == "econml" or (backend == "auto" and has_module("econml"))
     if use_econml:
@@ -1101,8 +1119,16 @@ def robustness_value(
       minimises the needed strength explains *all* residual outcome variance, and the paper's
       extreme-scenario bound applies instead: ``RV_{q,alpha} = (f_q^2 - f*^2) / (1 + f_q^2)``.
     """
-    if not (se > 0 and math.isfinite(se)) or dof <= 1:
-        raise ValueError("need a finite se > 0 and dof > 1")
+    if not math.isfinite(estimate):
+        raise ValueError("estimate must be finite")
+    if not (se > 0 and math.isfinite(se)):
+        raise ValueError("need a finite se > 0")
+    if not (math.isfinite(dof) and dof > 1):
+        raise ValueError("need a finite dof > 1")
+    if not (math.isfinite(q) and 0 <= q <= 1):
+        raise ValueError("q must be finite and between 0 and 1")
+    if not (math.isfinite(alpha) and 0 < alpha < 1):
+        raise ValueError("alpha must be finite and between 0 and 1")
     t = estimate / se
     fq = q * abs(t) / math.sqrt(dof)
 
@@ -1133,13 +1159,15 @@ def e_value(rr: float, ci_limit: float | None = None) -> dict[str, float]:
     """
 
     def ev(x: float) -> float:
-        if x <= 0:
-            raise ValueError("risk ratios must be positive")
+        if not (math.isfinite(x) and x > 0):
+            raise ValueError("risk ratios must be finite and positive")
         x = 1 / x if x < 1 else x
         return x + math.sqrt(x * (x - 1))
 
     out = {"rr": rr, "e_value": ev(rr)}
     if ci_limit is not None:
+        if not (math.isfinite(ci_limit) and ci_limit > 0):
+            raise ValueError("confidence limits must be finite and positive")
         covers = (rr >= 1 and ci_limit <= 1) or (rr < 1 and ci_limit >= 1)
         out["e_value_ci"] = 1.0 if covers else ev(ci_limit)
     return out
@@ -1147,6 +1175,10 @@ def e_value(rr: float, ci_limit: float | None = None) -> dict[str, float]:
 
 def e_value_from_smd(d: float, se: float | None = None) -> dict[str, float]:
     """E-value for a standardized mean difference using ``RR ~= exp(0.91 d)``."""
+    if not math.isfinite(d):
+        raise ValueError("standardized mean difference must be finite")
+    if se is not None and not (math.isfinite(se) and se > 0):
+        raise ValueError("standard error must be finite and positive")
     rr = math.exp(0.91 * d)
     lim = None
     if se is not None:

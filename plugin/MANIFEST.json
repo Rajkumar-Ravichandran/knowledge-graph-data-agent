@@ -849,7 +849,7 @@
       "source": "src/spa/analytics/business_review.py"
     },
     "lib/spa/analytics/causal.py": {
-      "sha256": "7106b2f764052182195df7423b8a86a85e6fc02d2d8608587741827e72c0a786",
+      "sha256": "bb0e19c2d50930639e45cb236742b8e2efdcff80253a29d56eddce972b216b5d",
       "source": "src/spa/analytics/causal.py"
     },
     "lib/spa/analytics/data_quality.py": {
@@ -869,7 +869,7 @@
       "source": "src/spa/analytics/rate_mix.py"
     },
     "lib/spa/analytics/stats.py": {
-      "sha256": "de82b7fc04369b8b4e5ab8fefff834454959928b09ec1c47a41162020cc1c1f8",
+      "sha256": "992a83fa8bc05354955f57d0f645a856cde4febd461206d4d83b2143ff06ca7a",
       "source": "src/spa/analytics/stats.py"
     },
     "lib/spa/cli.py": {
@@ -1045,7 +1045,7 @@
       "source": "src/spa/sql/executor.py"
     },
     "lib/spa/sql/guard.py": {
-      "sha256": "f19cd3758cda0aa5a86d4ba214ef8b05e1ece4abfe82f8b34bdd05a69c8b0cfa",
+      "sha256": "570686820369f078da4cea828a8558d7a7869e338ec48ed9acbdbf33b315edfc",
       "source": "src/spa/sql/guard.py"
     },
     "lib/spa/sql/schema_cache.py": {
@@ -1073,7 +1073,7 @@
       "source": "src/spa/voc/search.py"
     },
     "lib/spa/voc/store.py": {
-      "sha256": "b3ae6da7e49240e33251e9c216af9ca3c33a3bf357463320f871b5e3d1a4e9a8",
+      "sha256": "14f709f66be9e5eb1f347d2db1a6b20f58cefb541d1e7556e98339cabb08ab65",
       "source": "src/spa/voc/store.py"
     },
     "lib/spa/voc/trending.py": {
