@@ -308,6 +308,26 @@ def test_wow_change_uses_last_two_weeks():
     assert st.wow_change(weekly.head(1), "k", "n").verdict == "insufficient_data"
 
 
+def test_wow_change_rejects_a_gap_between_the_last_two_weeks():
+    weekly = pd.DataFrame(
+        {
+            "week": ["2025-01-05", "2025-01-19"],
+            "k": [700, 600],
+            "n": [1000, 1000],
+        }
+    )
+
+    with pytest.raises(ValueError, match="last two weekly buckets must be consecutive"):
+        st.wow_change(weekly, "k", "n")
+
+
+def test_wow_change_rejects_rows_without_a_week_label():
+    weekly = pd.DataFrame({"week": ["2025-01-05", None], "k": [700, 600], "n": [1000, 1000]})
+
+    with pytest.raises(ValueError, match="week labels must be present and date-like"):
+        st.wow_change(weekly, "k", "n")
+
+
 def test_wow_change_accepts_integral_float_counts():
     weekly = pd.DataFrame(
         {

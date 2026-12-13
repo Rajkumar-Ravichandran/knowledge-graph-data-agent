@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from typing import Literal
 
 import numpy as np
@@ -589,7 +589,21 @@ def wow_change(
         or np.any(raw_counts != np.floor(raw_counts))
     ):
         raise ValueError("weekly counts must be finite non-negative integers")
-    agg = weekly.groupby(week_col)[[numerator, denominator]].sum().sort_index()
+    if weekly[week_col].isna().any():
+        raise ValueError("week labels must be present and date-like")
+    week_dates = []
+    for label in weekly[week_col]:
+        if not isinstance(label, (str, date, pd.Timestamp, np.datetime64)):
+            raise ValueError("week labels must be present and date-like")
+        try:
+            parsed = pd.Timestamp(label)
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError("week labels must be present and date-like") from None
+        if pd.isna(parsed):
+            raise ValueError("week labels must be present and date-like")
+        week_dates.append(parsed.date())
+    labelled = weekly.assign(**{week_col: week_dates})
+    agg = labelled.groupby(week_col)[[numerator, denominator]].sum().sort_index()
     aggregate_counts = agg[[numerator, denominator]].to_numpy(dtype=float)
     if (
         not np.isfinite(aggregate_counts).all()
@@ -607,6 +621,8 @@ def wow_change(
             None,
             "insufficient_data",
         )
+    if agg.index[-1] - agg.index[-2] != timedelta(days=7):
+        raise ValueError("the last two weekly buckets must be consecutive weeks")
     prior, cur = agg.iloc[-2], agg.iloc[-1]
     return proportion_change(
         int(prior[numerator]),
