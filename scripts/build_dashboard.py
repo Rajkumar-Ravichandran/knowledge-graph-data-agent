@@ -122,8 +122,12 @@ def render(kg: dict, crawls: list[dict], today: dt.date) -> str:
         for c in reversed(crawls)
     )
     crawl_html = (
-        "<table><tr><th>crawl</th><th>source</th><th>files</th><th>fetched</th><th>unchanged</th>"
-        f"<th>artifacts</th><th>staged</th><th>promoted</th><th>rejected</th><th>errors</th></tr>{crawl_rows}</table>"
+        "<div class='table-scroll' role='region' aria-label='Crawl history' tabindex='0'>"
+        "<table class='crawl-history'><thead><tr><th scope='col'>crawl</th>"
+        "<th scope='col'>source</th><th scope='col'>files</th><th scope='col'>fetched</th>"
+        "<th scope='col'>unchanged</th><th scope='col'>artifacts</th><th scope='col'>staged</th>"
+        "<th scope='col'>promoted</th><th scope='col'>rejected</th><th scope='col'>errors</th>"
+        f"</tr></thead><tbody>{crawl_rows}</tbody></table></div>"
         if crawls
         else "<p class='muted'>No crawls recorded yet. Run <code>python scripts/crawl_github.py crawl "
         "&lt;owner&gt;/&lt;repo&gt;</code>, then rebuild this page.</p>"
@@ -142,6 +146,9 @@ h1{{margin:0}} h2{{margin-top:32px;border-bottom:1px solid #e3e6ec;padding-botto
 .card b{{display:block;font-size:26px}} .card span{{color:#6b7385;font-size:13px}}
 .card.warn{{border-color:#e8a33d;background:#fff8ec}}
 table{{border-collapse:collapse;width:100%}} td,th{{padding:6px 8px;border-bottom:1px solid #eef0f4;text-align:left}}
+.table-scroll{{max-width:100%;overflow-x:auto}}
+.table-scroll:focus-visible{{outline:2px solid #4e79a7;outline-offset:2px}}
+.crawl-history{{min-width:760px}}
 .num{{text-align:right;font-variant-numeric:tabular-nums}}
 .bar{{display:inline-block;width:140px;height:8px;background:#eef0f4;border-radius:4px;margin-right:6px}}
 .bar span{{display:block;height:8px;background:#4e79a7;border-radius:4px}}
