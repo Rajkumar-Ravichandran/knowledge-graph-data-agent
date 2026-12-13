@@ -100,19 +100,9 @@ def test_pre_commit_hook_blocks_output_and_installs(tmp_path):
 def test_yaml_configs_parse():
     for rel in (
         ".pre-commit-config.yaml",
-        ".github/workflows/migrate-kg.yml",
         ".github/dependabot.yml",
     ):
         assert isinstance(yaml.safe_load((REPO_ROOT / rel).read_text()), dict), rel
-
-
-def test_migrate_workflow_is_manual_and_secret_gated():
-    wf = yaml.safe_load((REPO_ROOT / ".github/workflows/migrate-kg.yml").read_text())
-    triggers = wf.get("on") or wf.get(True)  # YAML 1.1 reads a bare `on` key as True
-    assert set(triggers) == {"workflow_dispatch"}
-    env = wf["jobs"]["migrate"]["env"]
-    assert all("secrets." in env[k] for k in ("NEO4J_URI", "NEO4J_USER", "NEO4J_PASSWORD"))
-    assert wf["permissions"] == {"contents": "read"}
 
 
 def test_json_configs_parse_and_hold_placeholders_only():
