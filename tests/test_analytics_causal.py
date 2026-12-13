@@ -559,6 +559,36 @@ def test_psm_marks_constant_covariate_with_group_separation_unbalanced():
     assert equal_groups.balanced
 
 
+@pytest.mark.parametrize("invalid_outcome", [np.inf, -np.inf])
+def test_psm_rejects_infinite_outcomes(invalid_outcome):
+    df = pd.DataFrame(
+        {
+            "y": [1.0, 2.0, 1.5, 2.5, 3.0, 4.0, 3.5, 4.5],
+            "d": [0, 0, 0, 0, 1, 1, 1, 1],
+            "x": [0.0] * 8,
+        }
+    )
+    df.loc[0, "y"] = invalid_outcome
+
+    with pytest.raises(ValueError, match="outcome column 'y' must contain only finite values"):
+        ca.psm_att(df, brief=brief("psm", covariates=["x"]), caliper=None)
+
+
+def test_psm_still_drops_missing_outcomes():
+    df = pd.DataFrame(
+        {
+            "y": [1.0, 2.0, 1.5, 2.5, 3.0, 4.0, 3.5, 4.5],
+            "d": [0, 0, 0, 0, 1, 1, 1, 1],
+            "x": [0.0] * 8,
+        }
+    )
+    df.loc[0, "y"] = np.nan
+
+    result = ca.psm_att(df, brief=brief("psm", covariates=["x"]), caliper=None)
+
+    assert result.result.n_obs == len(df) - 1
+
+
 # --- IV -----------------------------------------------------------------------
 
 
