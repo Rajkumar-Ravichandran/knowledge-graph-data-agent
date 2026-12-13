@@ -873,7 +873,7 @@
       "source": "src/spa/analytics/stats.py"
     },
     "lib/spa/cli.py": {
-      "sha256": "cad3da58ff94139f96cd607cded954a39eadeb028d42288b4bbb6d3efa8826aa",
+      "sha256": "bd1d2887e3c5d25f38913b3e7db28f1e389503dda7830aa1813106ea7ee446df",
       "source": "src/spa/cli.py"
     },
     "lib/spa/crawler/__init__.py": {
