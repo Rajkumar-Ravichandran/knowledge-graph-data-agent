@@ -18,7 +18,9 @@ dl{margin:0;display:grid;grid-template-columns:auto;row-gap:2px}
 dt{font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code);padding:2px 6px;border-radius:4px;margin-top:6px;overflow-wrap:anywhere}
 dd{margin:1px 0 0 6px;color:var(--muted)}
 code{font:12.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code);padding:0 3px;border-radius:3px}
-table{display:block;max-width:100%;overflow-x:auto;border-collapse:collapse;width:100%;font-size:13px}
+.table-scroll{max-width:100%;overflow-x:auto}
+.table-scroll:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+table{border-collapse:collapse;width:100%;font-size:13px}
 td,th{border-bottom:1px solid var(--line);padding:3px 4px;text-align:left;vertical-align:top}
 ul{margin:4px 0 0;padding-left:18px}
 li{margin:2px 0}
@@ -120,7 +122,7 @@ virtual environment is active (<code>source .venv/bin/activate</code>); otherwis
 
 <section>
 <h2>Enums</h2>
-<table>
+<div class="table-scroll" role="region" aria-label="Knowledge graph enum values" tabindex="0"><table>
 <tr><td><code>metric.direction</code></td><td>higher_better, lower_better, neutral</td></tr>
 <tr><td><code>metric.unit</code></td><td>count, rate, minutes, score, dollars</td></tr>
 <tr><td><code>data-incident.status</code></td><td>open, resolved, monitoring</td></tr>
@@ -128,7 +130,7 @@ virtual environment is active (<code>source .venv/bin/activate</code>); otherwis
 <tr><td><code>finding.finding_type</code></td><td>rca, trend, anomaly, experiment, data-quality</td></tr>
 <tr><td><code>reference.reference_kind</code></td><td>taxonomy, friction-point</td></tr>
 <tr><td><code>staging.change_type</code></td><td>new, update, deprecate</td></tr>
-</table>
+</table></div>
 </section>
 
 <section>
@@ -168,7 +170,7 @@ virtual environment is active (<code>source .venv/bin/activate</code>); otherwis
 
 <section>
 <h2>Environment variables</h2>
-<table>
+<div class="table-scroll" role="region" aria-label="Environment variable descriptions" tabindex="0"><table>
 <tr><td><code>SPA_HOME</code></td><td>Data, caches, outputs (default <code>~/.spa</code>)</td></tr>
 <tr><td><code>SPA_DEMO_DB</code></td><td>Demo DuckDB file</td></tr>
 <tr><td><code>SPA_KG_ROOT</code></td><td>Knowledge graph to read</td></tr>
@@ -177,7 +179,7 @@ virtual environment is active (<code>source .venv/bin/activate</code>); otherwis
 <tr><td><code>SPA_DENYLIST</code></td><td>Private scan terms, outside the repo</td></tr>
 <tr><td><code>SPA_TRACE</code></td><td><code>1</code> for JSONL traces, <code>otel</code> for OpenTelemetry</td></tr>
 <tr><td><code>SPA_EXTRAS</code></td><td>Plugin launcher: extra dependency groups</td></tr>
-</table>
+</table></div>
 </section>
 
 <section>
