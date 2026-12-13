@@ -518,6 +518,29 @@ def test_psm_recovers_att_and_balances():
     assert r.n_matched <= r.n_treated
 
 
+def test_psm_marks_constant_covariate_with_group_separation_unbalanced():
+    df = pd.DataFrame(
+        {
+            "y": [1.0, 2.0, 1.5, 2.5, 3.0, 4.0, 3.5, 4.5],
+            "d": [0, 0, 0, 0, 1, 1, 1, 1],
+            "x": [0, 0, 0, 0, 1, 1, 1, 1],
+        }
+    )
+
+    result = ca.psm_att(df, brief=brief("psm", covariates=["x"]), caliper=None)
+
+    assert math.isinf(result.balance.loc[0, "smd_before"])
+    assert math.isinf(result.balance.loc[0, "smd_after"])
+    assert not result.balanced
+
+    same_covariate = df.assign(x=0)
+    equal_groups = ca.psm_att(
+        same_covariate, brief=brief("psm", covariates=["x"]), caliper=None
+    )
+    assert equal_groups.balance.loc[0, "smd_before"] == 0
+    assert equal_groups.balanced
+
+
 # --- IV -----------------------------------------------------------------------
 
 
