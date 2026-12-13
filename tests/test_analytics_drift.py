@@ -159,6 +159,46 @@ def test_drift_cli_rejects_duplicate_csv_headers_in_either_cohort(
     assert "duplicate column names" in captured.err
 
 
+@pytest.mark.parametrize("non_finite", [np.inf, -np.inf])
+def test_drift_cli_fails_when_numeric_cohort_contains_infinity(
+    tmp_path, capsys, monkeypatch, non_finite
+):
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(
+        drift,
+        "optional_import",
+        lambda *args, **kwargs: SimpleNamespace(
+            ks_2samp=lambda *args, **kwargs: SimpleNamespace(statistic=0.0, pvalue=1.0)
+        ),
+    )
+    reference = tmp_path / "reference.csv"
+    current = tmp_path / "current.csv"
+    pd.DataFrame({"value": np.ones(40)}).to_csv(reference, index=False)
+    pd.DataFrame({"value": [1.0] * 39 + [non_finite]}).to_csv(current, index=False)
+
+    result = main(
+        [
+            "quality",
+            "drift",
+            "--reference",
+            str(reference),
+            "--current",
+            str(current),
+            "--columns",
+            "value",
+            "--json",
+        ]
+    )
+
+    output = json.loads(capsys.readouterr().out)
+    assert result == 1
+    assert output["status"] == "fail"
+    invalid = next(check for check in output["checks"] if check["check"] == "finite-values:value")
+    assert invalid["status"] == "fail"
+    assert "0 reference and 1 current" in invalid["detail"]
+
+
 def test_drift_cli_reports_missing_optional_dependency(tmp_path, capsys, monkeypatch):
     reference = tmp_path / "reference.csv"
     current = tmp_path / "current.csv"

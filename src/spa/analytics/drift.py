@@ -149,7 +149,8 @@ def compare_cohorts(
 ) -> DriftReport:
     """Compare explicitly selected columns in two cohorts without modifying either frame.
 
-    Numeric distributions use a two-sided Kolmogorov–Smirnov test (D as effect size). Categorical
+    Numeric distributions use a two-sided Kolmogorov–Smirnov test (D as effect size); infinite
+    numeric values are reported as invalid inputs instead of being silently dropped. Categorical
     distributions use chi-square (Cramér's V as effect size) only when every expected cell count
     is at least five; sparse tables return a warning with descriptive Cramér's V and no p-value.
     Missing-rate changes are tested separately with a two-proportion z-test. Valid p-values are
@@ -242,6 +243,28 @@ def compare_cohorts(
         ref_values = ref.dropna()
         cur_values = cur.dropna()
         nonmissing_ref_n, nonmissing_cur_n = len(ref_values), len(cur_values)
+        if ref_numeric:
+            ref_array = pd.to_numeric(ref_values, errors="coerce").to_numpy(dtype=float)
+            cur_array = pd.to_numeric(cur_values, errors="coerce").to_numpy(dtype=float)
+            ref_nonfinite_n = int((~np.isfinite(ref_array)).sum())
+            cur_nonfinite_n = int((~np.isfinite(cur_array)).sum())
+            if ref_nonfinite_n or cur_nonfinite_n:
+                checks.append(
+                    DriftCheck(
+                        f"finite-values:{column}",
+                        "fail",
+                        "finite-value validation",
+                        nonmissing_ref_n,
+                        nonmissing_cur_n,
+                        None,
+                        None,
+                        None,
+                        f"non-finite values: {ref_nonfinite_n} reference and "
+                        f"{cur_nonfinite_n} current",
+                    )
+                )
+            ref_array = ref_array[np.isfinite(ref_array)]
+            cur_array = cur_array[np.isfinite(cur_array)]
         if nonmissing_ref_n < min_samples or nonmissing_cur_n < min_samples:
             checks.append(
                 DriftCheck(
@@ -259,10 +282,6 @@ def compare_cohorts(
             continue
 
         if ref_numeric:
-            ref_array = pd.to_numeric(ref_values, errors="coerce").to_numpy(dtype=float)
-            cur_array = pd.to_numeric(cur_values, errors="coerce").to_numpy(dtype=float)
-            ref_array = ref_array[np.isfinite(ref_array)]
-            cur_array = cur_array[np.isfinite(cur_array)]
             if len(ref_array) < min_samples or len(cur_array) < min_samples:
                 checks.append(
                     DriftCheck(
