@@ -728,7 +728,7 @@ stay stable.
 
 ```bash
 spa kg validate --files knowledge_graph/core/metrics/chat_share.md   # just your file
-spa kg validate --strict                                              # the whole graph, as CI runs it
+spa kg validate --strict                                              # validate the whole graph
 spa kg index                                                          # regenerate INDEX.md
 ```
 
