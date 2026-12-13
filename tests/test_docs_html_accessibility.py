@@ -60,6 +60,17 @@ def test_onboarding_checklist_boxes_have_text_labels() -> None:
     assert len(parser.unlabelled_checkboxes) == 0
 
 
+def test_onboarding_has_a_keyboard_skip_link_to_main_content() -> None:
+    content = (ROOT / "docs" / "onboarding.html").read_text()
+
+    assert re.search(
+        r'<body>\s*<a class="skip-link" href="#main-content">Skip to main content</a>',
+        content,
+    )
+    assert '<main id="main-content" tabindex="-1">' in content
+    assert ".skip-link:focus" in content
+
+
 def test_cheatsheet_warning_color_meets_text_contrast_in_both_themes() -> None:
     content = (ROOT / "docs" / "cheatsheet.html").read_text()
     light_theme = re.search(r":root\{([^}]+)\}", content)
