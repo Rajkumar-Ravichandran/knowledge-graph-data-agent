@@ -259,9 +259,7 @@ def scan_files(
             for part in parts[:-1]:
                 next_fd = os.open(
                     part,
-                    os.O_RDONLY
-                    | getattr(os, "O_DIRECTORY", 0)
-                    | getattr(os, "O_NOFOLLOW", 0),
+                    os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0),
                     dir_fd=directory_fd,
                 )
                 os.close(directory_fd)
