@@ -21,7 +21,8 @@ node type, see [ONBOARDING.md](ONBOARDING.md#5-authoring-each-node-type); for th
 5. Regenerate the index: `spa kg index`.
 6. Check it does what you meant: `spa kg resolve "<a real question>"`, and for metrics
    `spa metric <id> --start ... --end ... --show-sql`.
-7. Open a pull request. CI runs the same validation.
+7. Run `spa kg validate --strict` locally before you open a pull request. GitHub Actions are
+   disabled for this repository.
 
 Agents follow the same rules but stage drafts instead (`spa kg review`), so a person always
 approves what enters the graph. A pending draft ID can only be staged once; edit that draft

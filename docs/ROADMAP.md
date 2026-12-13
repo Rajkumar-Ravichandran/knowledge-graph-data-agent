@@ -12,9 +12,9 @@ contract (including opt-in case-sensitive matching for quoted identifiers), a me
 builder, rate/mix root cause analysis, statistics and causal
 estimators behind a Modeling Brief, a deterministic L1 judge, a staged curation flow, voice of
 customer search, a repository crawler, an MCP server, evals, a leak scanner and a Claude Code
-plugin bundle, all running offline on a synthetic DuckDB warehouse. CI runs the baseline
-`spa eval-agent` suites and checks generated plugin parity; warehouse free text is documented
-as untrusted input throughout the agent guidance.
+plugin bundle, all running offline on a synthetic DuckDB warehouse. Run `make check` locally
+to validate the baseline eval suites and generated plugin parity; warehouse free text is
+documented as untrusted input throughout the agent guidance.
 
 ## Next
 

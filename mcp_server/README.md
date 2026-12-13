@@ -108,5 +108,5 @@ GRANT ROLE reader TO kg_reader;
 
 `scripts/sync_kg.sh` rebuilds the graph only when markdown is newer than the last migration;
 it fails open, so it is safe in a session-start hook. `docs/neo4j-cookbook.md` has example
-Cypher queries. The `migrate-kg` GitHub workflow runs the migration on demand against a
-database you configure through repository secrets.
+Cypher queries. GitHub Actions are disabled for this repository. Run the migration locally
+with `scripts/sync_kg.sh` and configure the database in your local environment.
