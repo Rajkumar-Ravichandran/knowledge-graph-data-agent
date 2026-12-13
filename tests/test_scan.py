@@ -140,6 +140,28 @@ def _git_repo(tmp_path: Path) -> Path:
     return repo
 
 
+@pytest.mark.parametrize("link_kind", ["file", "directory"])
+def test_scan_files_never_follows_symlinks_outside_repository(tmp_path, link_kind):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    secret = outside / "secret.txt"
+    secret.write_text(POSITIVES["private-key"] + "\n")
+
+    if link_kind == "file":
+        (repo / "secret.txt").symlink_to(secret)
+        paths = ["secret.txt"]
+    else:
+        (repo / "linked").symlink_to(outside, target_is_directory=True)
+        paths = ["linked/secret.txt"]
+
+    findings, scanned = scan.scan_files(repo, paths)
+
+    assert findings == []
+    assert scanned == 0
+
+
 def test_main_end_to_end(tmp_path, denylist_file, capsys):
     repo = _git_repo(tmp_path)
     (repo / ".gitignore").write_text("ignored.txt\n")
