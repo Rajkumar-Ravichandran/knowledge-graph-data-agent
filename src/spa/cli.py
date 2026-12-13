@@ -340,8 +340,8 @@ def cmd_quality_drift(a: argparse.Namespace) -> int:
     from spa.analytics.drift import compare_cohorts
 
     try:
-        reference = pd.read_csv(a.reference)
-        current = pd.read_csv(a.current)
+        reference = _read_drift_cohort(a.reference, pd)
+        current = _read_drift_cohort(a.current, pd)
     except (OSError, ValueError) as exc:
         raise SpaError(f"could not read cohort CSV: {exc}") from exc
     columns = [column.strip() for column in a.columns.split(",")]
@@ -358,6 +358,24 @@ def cmd_quality_drift(a: argparse.Namespace) -> int:
         raise SpaError(str(exc)) from exc
     print(json.dumps(report.to_dict(), indent=2) if a.json else report.to_markdown())
     return 1 if report.status == "fail" else 0
+
+
+def _read_drift_cohort(path: str, pandas_module):
+    """Reject duplicate raw CSV headers before pandas silently renames them."""
+    header_frame = pandas_module.read_csv(
+        path, header=None, nrows=1, dtype=str, keep_default_na=False
+    )
+    if not header_frame.empty:
+        header = header_frame.iloc[0].tolist()
+        seen: set[str] = set()
+        duplicates: list[str] = []
+        for name in header:
+            if name in seen and name not in duplicates:
+                duplicates.append(name)
+            seen.add(name)
+        if duplicates:
+            raise ValueError(f"CSV has duplicate column names: {', '.join(duplicates)}")
+    return pandas_module.read_csv(path)
 
 
 def cmd_eval(a: argparse.Namespace) -> int:

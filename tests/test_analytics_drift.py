@@ -1,3 +1,4 @@
+import gzip
 import json
 
 import numpy as np
@@ -116,6 +117,46 @@ def test_drift_cli_prints_json_and_fails_on_material_shift(tmp_path, capsys):
     assert result == 1
     assert output["status"] == "fail"
     assert any(check["check"] == "distribution:value" for check in output["checks"])
+
+
+@pytest.mark.parametrize("duplicate_cohort", ["reference", "current"])
+@pytest.mark.parametrize(("suffix", "leading_blank_lines"), [(".csv", ""), (".csv.gz", "\n\n")])
+def test_drift_cli_rejects_duplicate_csv_headers_in_either_cohort(
+    tmp_path, capsys, duplicate_cohort, suffix, leading_blank_lines
+):
+    reference = tmp_path / f"reference{suffix}"
+    current = tmp_path / f"current{suffix}"
+    duplicate_csv = leading_blank_lines + "value,value\n" + "1,0\n" * 40
+    unique_csv = leading_blank_lines + "value,other\n" + "1,0\n" * 40
+
+    def write_csv(path, contents):
+        if suffix.endswith(".gz"):
+            with gzip.open(path, "wt", encoding="utf-8", newline="") as stream:
+                stream.write(contents)
+        else:
+            path.write_text(contents, encoding="utf-8")
+
+    write_csv(reference, duplicate_csv if duplicate_cohort == "reference" else unique_csv)
+    write_csv(current, duplicate_csv if duplicate_cohort == "current" else unique_csv)
+
+    result = main(
+        [
+            "quality",
+            "drift",
+            "--reference",
+            str(reference),
+            "--current",
+            str(current),
+            "--columns",
+            "value",
+            "--json",
+        ]
+    )
+
+    captured = capsys.readouterr()
+    assert result == 1
+    assert captured.out == ""
+    assert "duplicate column names" in captured.err
 
 
 def test_drift_cli_reports_missing_optional_dependency(tmp_path, capsys, monkeypatch):
