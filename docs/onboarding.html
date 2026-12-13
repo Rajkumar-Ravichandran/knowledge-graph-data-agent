@@ -22,7 +22,9 @@ code{font:13.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;backgr
 :not(pre)>code{overflow-wrap:anywhere}
 pre{background:var(--code);border:1px solid var(--line);border-radius:6px;padding:12px 14px;overflow:auto}
 pre code{background:none;padding:0}
-table{display:block;max-width:100%;overflow-x:auto;border-collapse:collapse;margin:12px 0;width:100%;font-size:14.5px}
+.table-scroll{max-width:100%;overflow-x:auto;margin:12px 0}
+.table-scroll:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
 th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
 th{background:var(--panel)}
 .note{color:var(--muted);font-size:14px}
@@ -53,7 +55,7 @@ make setup PYTHON=python3.12        # creates .venv and installs '.[dev]'</code>
 <pre><code class="language-bash">scripts/setup.sh                    # core + dev tools
 scripts/setup.sh --extras mcp,graph # plus optional extras</code></pre>
 <p>Optional dependency groups (<code>pyproject.toml</code>):</p>
-<table><thead><tr><th>Extra</th><th>Adds</th><th>Needed for</th></tr></thead><tbody><tr><td><code>stats</code></td><td>scipy, statsmodels, scikit-learn</td><td>Exact test tails, ETS forecasts, double machine learning</td></tr><tr><td><code>causal-ml</code></td><td>econml</td><td>The econml backend for double machine learning</td></tr><tr><td><code>voc</code></td><td>sentence-transformers</td><td>The embedding backend for voice-of-customer search (TF-IDF needs nothing)</td></tr><tr><td><code>mcp</code></td><td>mcp</td><td>The MCP server</td></tr><tr><td><code>graph</code></td><td>networkx, neo4j</td><td>Graph export, the optional Neo4j backend</td></tr><tr><td><code>integrations</code></td><td>boto3, requests, opentelemetry-api</td><td>S3 archive, the GitHub crawler over HTTP, OpenTelemetry tracing</td></tr><tr><td><code>google</code></td><td>Google API client libraries</td><td>Google Drive and Docs delivery</td></tr></tbody></table>
+<div class="table-scroll" role="region" aria-label="Optional dependency extras" tabindex="0"><table><thead><tr><th>Extra</th><th>Adds</th><th>Needed for</th></tr></thead><tbody><tr><td><code>stats</code></td><td>scipy, statsmodels, scikit-learn</td><td>Exact test tails, ETS forecasts, double machine learning</td></tr><tr><td><code>causal-ml</code></td><td>econml</td><td>The econml backend for double machine learning</td></tr><tr><td><code>voc</code></td><td>sentence-transformers</td><td>The embedding backend for voice-of-customer search (TF-IDF needs nothing)</td></tr><tr><td><code>mcp</code></td><td>mcp</td><td>The MCP server</td></tr><tr><td><code>graph</code></td><td>networkx, neo4j</td><td>Graph export, the optional Neo4j backend</td></tr><tr><td><code>integrations</code></td><td>boto3, requests, opentelemetry-api</td><td>S3 archive, the GitHub crawler over HTTP, OpenTelemetry tracing</td></tr><tr><td><code>google</code></td><td>Google API client libraries</td><td>Google Drive and Docs delivery</td></tr></tbody></table></div>
 <p>Install one with <code>.venv/bin/python -m pip install -e '.[stats]'</code>.</p>
 <h3 id="where-things-are-written">Where things are written</h3>
 <p>Nothing generated goes into the repository. Everything lives under <code>$SPA_HOME</code> (default <code>~/.spa</code>):</p>
