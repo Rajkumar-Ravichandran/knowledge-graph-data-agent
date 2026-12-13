@@ -15,6 +15,7 @@ Use this checklist before the first push to a **public** remote. Maintainer plan
 
 ## After push
 
-- Enable GitHub Actions and confirm CI on Python 3.11 and 3.12.
+- GitHub Actions are disabled for this repository. Run the project checks locally before
+  release; do not enable hosted workflows.
 - Turn on dependency updates if you use `dependabot.yml`.
 - Optional: generate `requirements.txt` from `pyproject.toml` for readers who prefer pip locks.

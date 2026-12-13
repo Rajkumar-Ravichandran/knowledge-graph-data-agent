@@ -35,9 +35,8 @@ as untrusted input throughout the agent guidance.
 **Knowledge graph**
 - More domain examples under `knowledge_graph/domains/`.
 
-The weekly freshness workflow is implemented in
-[`.github/workflows/freshness.yml`](../.github/workflows/freshness.yml) and can also be run
-manually from GitHub Actions.
+Check table freshness locally with `python scripts/check_freshness.py` against the configured
+warehouse. This repository has no scheduled freshness workflow.
 
 ## Not planned
 
