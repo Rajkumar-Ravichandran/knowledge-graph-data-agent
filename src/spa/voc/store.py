@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -46,8 +46,8 @@ def load_transcripts(
             clauses.append("contact_date >= ?")
             params.append(pd.Timestamp(start).date())
         if end is not None:
-            clauses.append("contact_date <= ?")
-            params.append(pd.Timestamp(end).date())
+            clauses.append("contact_date < ?")
+            params.append(pd.Timestamp(end).date() + timedelta(days=1))
         if clauses:
             sql += " WHERE " + " AND ".join(clauses)
         df = con.execute(sql + " ORDER BY contact_id", params).fetchdf()
