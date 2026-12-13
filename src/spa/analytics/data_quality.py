@@ -224,7 +224,10 @@ def null_rates(
         if c not in df.columns:
             out.append(CheckResult(f"nulls:{c}", "fail", "column missing", None))
             continue
-        rate = float(df[c].isna().mean()) if n else 0.0
+        if n == 0:
+            out.append(CheckResult(f"nulls:{c}", "fail", "no rows available to measure null rate"))
+            continue
+        rate = float(df[c].isna().mean())
         status: Status = "fail" if rate > max_rate else ("warn" if rate > warn_at else "pass")
         out.append(CheckResult(f"nulls:{c}", status, f"{rate:.2%} null ({n} rows)", rate))
     return out
@@ -235,6 +238,10 @@ def duplicate_keys(df: pd.DataFrame, keys: Sequence[str], sample: int = 10) -> C
     missing = [k for k in keys if k not in df.columns]
     if missing:
         return CheckResult("duplicates", "fail", f"key columns missing: {missing}", None)
+    if df.empty:
+        return CheckResult(
+            f"duplicates:{'+'.join(keys)}", "fail", "no rows available to check key uniqueness"
+        )
     dup_mask = df.duplicated(list(keys), keep=False)
     n_dup_rows = int(dup_mask.sum())
     n_extra = int(df.duplicated(list(keys), keep="first").sum())
@@ -396,6 +403,8 @@ def test_record_leakage(
     """
     max_rate = _validate_rate(max_rate, "max_rate")
     n = len(df)
+    if n == 0:
+        return CheckResult("test_records", "fail", "no rows available to check test-record leakage")
     mask = pd.Series(False, index=df.index)
     reasons = []
     if flag_column and flag_column in df.columns:
@@ -450,6 +459,10 @@ def run_checks(
     volume: bool = True,
 ) -> DataQualityReport:
     """Run the standard battery on one frame and return a :class:`DataQualityReport`."""
+    if df.empty:
+        return DataQualityReport(
+            [CheckResult("row_count", "fail", "no rows available for data-quality checks", 0)]
+        )
     results: list[CheckResult] = []
     if date_column and as_of is not None:
         mx = pd.to_datetime(df[date_column]).max() if len(df) else None
@@ -478,12 +491,13 @@ def run_table_checks(
     graph: Any | None = None,
 ) -> DataQualityReport:
     """Pull ``table`` through ``run_sql`` (optionally limited) and run :func:`run_checks`.
-    ``limit=None`` reads all rows; a non-negative integer bounds the rows read. ``graph``
+    ``limit=None`` reads all rows; a positive integer bounds the rows read. A zero-row
+    result cannot support meaningful data-quality checks, so a zero limit is rejected. ``graph``
     defaults to the live knowledge graph."""
     if limit is not None and (
-        isinstance(limit, bool) or not isinstance(limit, Integral) or limit < 0
+        isinstance(limit, bool) or not isinstance(limit, Integral) or limit <= 0
     ):
-        raise ValueError("limit must be a non-negative integer or None")
+        raise ValueError("limit must be a positive integer or None")
     frm, where, _ = _source(table, graph)
     limit_clause = f" LIMIT {int(limit)}" if limit is not None else ""
     sql = f"SELECT * FROM {frm}{where}{limit_clause}"

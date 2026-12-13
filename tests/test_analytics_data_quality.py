@@ -48,6 +48,13 @@ def test_null_rates():
     assert lenient.status == "warn"
 
 
+def test_null_rates_empty_data_does_not_pass():
+    result = dq.null_rates(pd.DataFrame(columns=["value"]), ["value"])[0]
+
+    assert result.status == "fail"
+    assert result.detail == "no rows available to measure null rate"
+
+
 @pytest.mark.parametrize("rate", [-0.1, 1.1, np.inf, np.nan, True, "0.5"])
 def test_null_rates_rejects_invalid_thresholds(rate):
     with pytest.raises(ValueError, match="max_rate must be a finite number between 0 and 1"):
@@ -67,6 +74,13 @@ def test_duplicate_keys():
     assert r.status == "fail" and r.value == 3
     assert r.data.iloc[0]["id"] == 3 and r.data.iloc[0]["rows"] == 3
     assert dq.duplicate_keys(df.drop_duplicates("id"), ["id"]).ok
+
+
+def test_duplicate_keys_empty_data_does_not_pass():
+    result = dq.duplicate_keys(pd.DataFrame(columns=["id"]), ["id"])
+
+    assert result.status == "fail"
+    assert result.detail == "no rows available to check key uniqueness"
 
 
 def test_duplicate_keys_reports_groups_with_missing_key_values():
@@ -188,6 +202,13 @@ def test_test_record_leakage_empty_patterns_disable_text_matching():
     assert result.data is None
 
 
+def test_test_record_leakage_empty_data_does_not_pass():
+    result = dq.test_record_leakage(pd.DataFrame(columns=["is_test"]), text_columns=[])
+
+    assert result.status == "fail"
+    assert result.detail == "no rows available to check test-record leakage"
+
+
 def test_test_record_leakage_empty_patterns_still_checks_flag_column():
     frame = pd.DataFrame({"is_test": [False, True], "comment": ["ordinary", "ordinary"]})
 
@@ -224,6 +245,22 @@ def test_run_checks_report(demo_tables):
     assert "| test_records | fail |" in rep.to_markdown()
 
 
+def test_run_checks_rejects_empty_results_instead_of_reporting_false_passes():
+    empty = pd.DataFrame(columns=["contact_id", "topic", "is_test"])
+
+    report = dq.run_checks(empty, keys=["contact_id"], required_columns=["topic"])
+
+    assert report.status == "fail"
+    assert report.to_frame().to_dict("records") == [
+        {
+            "check": "row_count",
+            "status": "fail",
+            "value": 0,
+            "detail": "no rows available for data-quality checks",
+        }
+    ]
+
+
 def test_sql_checks_on_kg_tables_pass_the_query_contract(graph):
     from spa.sql.contract import check_contract
 
@@ -240,12 +277,25 @@ def test_sql_checks_on_kg_tables_pass_the_query_contract(graph):
     assert "c.contact_date" in seen[0] and "c.is_test = FALSE" in seen[0]
     dq.run_table_checks(run, "contacts", limit=10, graph=graph)
     assert seen[1] == "SELECT * FROM contacts c WHERE (c.is_test = FALSE) LIMIT 10"
-    dq.run_table_checks(run, "contacts", limit=0, graph=graph)
-    assert seen[2] == "SELECT * FROM contacts c WHERE (c.is_test = FALSE) LIMIT 0"
-    for invalid_limit in (-1, 1.5, True, "10"):
-        with pytest.raises(ValueError, match="limit must be a non-negative integer or None"):
+    for invalid_limit in (0, -1, 1.5, True, "10"):
+        with pytest.raises(ValueError, match="limit must be a positive integer or None"):
             dq.run_table_checks(run, "contacts", limit=invalid_limit, graph=graph)
-    assert len(seen) == 3
+    assert len(seen) == 2
+
+
+def test_run_table_checks_fails_when_query_returns_no_rows(graph):
+    from spa.sql.contract import check_contract
+
+    def run(sql: str) -> pd.DataFrame:
+        result = check_contract(sql, graph)
+        assert result.ok, result.errors
+        return pd.DataFrame(columns=["contact_id", "is_test"])
+
+    report = dq.run_table_checks(run, "contacts", limit=10, graph=graph)
+
+    assert report.status == "fail"
+    assert report.results[0].check == "row_count"
+    assert report.results[0].value == 0
 
 
 def test_sql_checks_group_each_mandatory_filter_before_and(graph):
