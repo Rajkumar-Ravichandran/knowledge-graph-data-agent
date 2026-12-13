@@ -786,8 +786,14 @@ def _logit_fit(
 
 
 def _smd(a: np.ndarray, b: np.ndarray, wb: np.ndarray | None, pooled_sd: float) -> float:
+    """Compute an SMD; report infinite imbalance when zero variance separates group means."""
     mb = np.average(b, weights=wb) if wb is not None else b.mean()
-    return float((a.mean() - mb) / pooled_sd) if pooled_sd > 0 else 0.0
+    difference = float(a.mean() - mb)
+    if not math.isfinite(pooled_sd):
+        return math.inf
+    if pooled_sd == 0:
+        return 0.0 if difference == 0 else math.copysign(math.inf, difference)
+    return difference / pooled_sd
 
 
 @dataclass
@@ -799,8 +805,8 @@ class PSMResult:
         balance: Frame with ``covariate``, ``smd_before``, ``smd_after``.
         n_treated: Treated units in the data.
         n_matched: Treated units that found a match within the caliper.
-        max_smd_after: Largest absolute post-match SMD.
-        balanced: ``max_smd_after < 0.1`` (the conventional threshold).
+        max_smd_after: Largest absolute post-match SMD; infinity marks zero-variance separation.
+        balanced: True only when finite post-match SMDs are below ``0.1``.
     """
 
     result: EstimateResult
