@@ -123,7 +123,7 @@ def render(kg: dict, crawls: list[dict], today: dt.date) -> str:
     )
     crawl_html = (
         "<table><tr><th>crawl</th><th>source</th><th>files</th><th>fetched</th><th>unchanged</th>"
-        f"<th>drafts</th><th>staged</th><th>promoted</th><th>rejected</th><th>errors</th></tr>{crawl_rows}</table>"
+        f"<th>artifacts</th><th>staged</th><th>promoted</th><th>rejected</th><th>errors</th></tr>{crawl_rows}</table>"
         if crawls
         else "<p class='muted'>No crawls recorded yet. Run <code>python scripts/crawl_github.py crawl "
         "&lt;owner&gt;/&lt;repo&gt;</code>, then rebuild this page.</p>"

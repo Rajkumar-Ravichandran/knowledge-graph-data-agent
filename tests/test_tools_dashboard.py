@@ -40,6 +40,8 @@ def test_dashboard_shows_gaps_and_crawls(tmp_path):
     assert "emea -&gt; ghost" in page
     assert "teams" in page.split("Tables without mandatory filters")[1]
     assert "crawl-2026-01-10-001" in page
+    assert "<th>artifacts</th>" in page
+    assert "<th>drafts</th>" not in page
     assert "tables: 1" in page  # one staged draft awaiting review
 
 
