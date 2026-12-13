@@ -22,6 +22,8 @@ def test_dashboard_without_crawls(tmp_path):
     page = out.read_text()
     assert "Generated 2026-01-10" in page and "No crawls recorded yet" in page
     assert "<script" not in page and "http" not in page
+    assert "minmax(min(150px,100%),1fr)" in page
+    assert "minmax(min(300px,100%),1fr)" in page
     assert "<td>table</td><td class='num'>2</td>" in page
 
 
@@ -49,3 +51,5 @@ def test_dashboard_is_deterministic(tmp_path):
 def test_committed_dashboard_exists_and_is_self_contained():
     page = (REPO_ROOT / "docs" / "dashboard" / "index.html").read_text()
     assert page.startswith("<!doctype html>") and "<script" not in page
+    assert "minmax(min(150px,100%),1fr)" in page
+    assert "minmax(min(300px,100%),1fr)" in page
