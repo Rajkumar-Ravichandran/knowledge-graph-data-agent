@@ -354,6 +354,31 @@ def test_fetch_local_file_limit_preserves_unchanged_files(tmp_path):
     assert result.skipped_unchanged == 1
 
 
+def test_fetch_local_zero_file_limit_does_not_read_new_files(tmp_path, monkeypatch):
+    import os
+
+    source = tmp_path / "project"
+    source.mkdir()
+    skipped = source / "a.sql"
+    skipped.write_text("SELECT 1 FROM new_table")
+    unchanged = source / "z.sql"
+    unchanged.write_text("SELECT 1 FROM known_table")
+    unchanged_sha = hashlib.sha256(unchanged.read_bytes()).hexdigest()
+    original_open = os.open
+
+    def reject_skipped_file(path, flags, *args, **kwargs):
+        if Path(path) == skipped:
+            raise AssertionError("a new file beyond max_files was opened")
+        return original_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", reject_skipped_file)
+
+    result = fetch(str(source), known={"z.sql": unchanged_sha}, max_files=0)
+
+    assert [(file.path, file.content) for file in result.files] == [("z.sql", None)]
+    assert result.skipped_unchanged == 1
+
+
 @pytest.mark.parametrize("max_files", [-1, True, 1.5, "2"])
 def test_fetch_rejects_invalid_file_limits(tmp_path, max_files):
     with pytest.raises(ValueError, match="max_files must be a non-negative integer"):

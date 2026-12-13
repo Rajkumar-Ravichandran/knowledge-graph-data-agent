@@ -178,6 +178,8 @@ def fetch_local(
         if discovered.st_size > MAX_FILE_BYTES:
             result.skipped_filtered += 1
             continue
+        if max_files is not None and fetched_count >= max_files and rel not in known:
+            continue
         try:
             fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
             try:
@@ -207,7 +209,7 @@ def fetch_local(
             result.files.append(SourceFile(rel, sha, len(data)))
             continue
         if max_files is not None and fetched_count >= max_files:
-            break
+            continue
         text = _decode(data)
         if text is None:
             result.skipped_filtered += 1
