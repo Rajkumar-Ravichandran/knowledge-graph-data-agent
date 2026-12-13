@@ -200,6 +200,41 @@ def test_stage_draft_writes_only_under_staged(store, kg):
     assert result["next"] == "review with: spa kg review diff aht"  # `show` is not a command
 
 
+def test_stage_draft_write_failure_leaves_no_partial_file_and_can_retry(store, kg, monkeypatch):
+    real_fdopen = staging.os.fdopen
+
+    class FailingWriter:
+        def __init__(self, stream):
+            self.stream = stream
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return self.stream.__exit__(*args)
+
+        def write(self, text):
+            self.stream.write(text[:12])
+            self.stream.flush()
+            raise OSError("simulated disk write failure")
+
+    def fail_after_partial_write(fd, *args, **kwargs):
+        return FailingWriter(real_fdopen(fd, *args, **kwargs))
+
+    node_id = "retry_after_write_failure"
+    draft_dir = kg / "_staged" / "lexicon"
+    with monkeypatch.context() as patch:
+        patch.setattr(staging.os, "fdopen", fail_after_partial_write)
+        failed = _stage(store, kg, id=node_id)
+
+    assert "error" in failed and "simulated disk write failure" in failed["error"]
+    assert not (draft_dir / f"{node_id}.md").exists()
+    assert not list(draft_dir.glob(f".{node_id}.*.tmp"))
+
+    retried = _stage(store, kg, id=node_id)
+    assert retried["staged"] == f"_staged/lexicon/{node_id}.md"
+
+
 @pytest.mark.parametrize("link_at", ["root", "type", "draft"])
 def test_stage_draft_refuses_symlinks_that_escape_kg(store, kg, tmp_path, link_at):
     outside = tmp_path / "outside"
