@@ -206,24 +206,24 @@ def two_proportion_z(
     diff = p1 - p0
     pooled = (k0 + k1) / (n0 + n1)
     se_pool = math.sqrt(pooled * (1 - pooled) * (1 / n0 + 1 / n1))
-    if se_pool == 0:
-        return TestResult(
-            "two_proportion_z",
-            diff,
-            0.0,
-            1.0,
-            (diff, diff),
-            False,
-            "both groups are all-0 or all-1; no variance",
-        )
-    z = diff / se_pool
-    p = 2 * normal_sf(abs(z))
     conf = 1 - alpha
     l0, u0 = wilson_interval(k0, n0, conf)
     l1, u1 = wilson_interval(k1, n1, conf)
     # Newcombe (1998) method 10: hybrid score interval for a difference.
     lo = diff - math.sqrt((p1 - l1) ** 2 + (u0 - p0) ** 2)
     hi = diff + math.sqrt((u1 - p1) ** 2 + (p0 - l0) ** 2)
+    if se_pool == 0:
+        return TestResult(
+            "two_proportion_z",
+            diff,
+            0.0,
+            1.0,
+            (lo, hi),
+            False,
+            "both groups are all-0 or all-1; no variance",
+        )
+    z = diff / se_pool
+    p = 2 * normal_sf(abs(z))
     return TestResult("two_proportion_z", diff, z, p, (lo, hi), p < alpha)
 
 
