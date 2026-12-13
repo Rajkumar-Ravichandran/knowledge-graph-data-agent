@@ -64,6 +64,10 @@ def test_two_proportion_detects_large_move():
 def test_two_proportion_zero_counts():
     both_zero = st.two_proportion_z(0, 100, 0, 100)
     assert not both_zero.significant and both_zero.p_value == 1.0
+    assert both_zero.ci[0] < 0 < both_zero.ci[1]
+    both_one = st.two_proportion_z(100, 100, 100, 100)
+    assert not both_one.significant and both_one.p_value == 1.0
+    assert both_one.ci[0] < 0 < both_one.ci[1]
     one_zero = st.two_proportion_z(0, 100, 10, 100)
     assert one_zero.significant
     assert one_zero.ci[0] > 0  # hybrid interval stays informative at a zero cell
