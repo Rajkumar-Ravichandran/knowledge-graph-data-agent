@@ -48,7 +48,10 @@ class ClientError(Exception):
 
 class CloseFailingBody(io.BytesIO):
     def close(self):
-        raise OSError("fake close failure")
+        already_closed = self.closed
+        super().close()
+        if not already_closed:
+            raise OSError("fake close failure")
 
 
 class FakeS3:
