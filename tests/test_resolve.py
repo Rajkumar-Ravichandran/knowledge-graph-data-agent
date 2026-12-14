@@ -254,6 +254,23 @@ def test_rolling_windows_compare_as_independent_periods(graph):
     assert not any("Which period?" in item for item in r.needs_clarification)
 
 
+@pytest.mark.parametrize(
+    "question",
+    [
+        "FCR for previous 2 weeks vs previous 2 weeks",
+        "FCR for last 7 days vs rolling 1 week",
+        "FCR on 2025-08-04 vs 2025-08-04",
+    ],
+)
+def test_identical_comparison_windows_require_clarification(graph, question):
+    r = resolve(question, graph, as_of=dt.date(2026, 1, 4))
+
+    assert (r.start, r.end, r.compare_start, r.compare_end) == (None, None, None, None)
+    assert r.needs_clarification == [
+        "Both comparison periods resolve to the same date range; specify distinct periods."
+    ]
+
+
 def test_rolling_week_windows_compare_as_independent_periods(graph):
     r = resolve("FCR for the last 2 weeks vs previous 2 weeks", graph, as_of=dt.date(2026, 1, 4))
 

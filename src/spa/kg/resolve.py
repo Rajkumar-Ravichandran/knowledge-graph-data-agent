@@ -344,6 +344,14 @@ def _periods(
         if lp or rp:
             return (None, None), (None, None), lp + rp
         if left and right:
+            if span(left) == span(right):
+                return (
+                    (None, None),
+                    (None, None),
+                    [
+                        "Both comparison periods resolve to the same date range; specify distinct periods."
+                    ],
+                )
             for period_text, period, other, other_text in (
                 (left_text, left, right, right_text),
                 (right_text, right, left, left_text),
@@ -533,7 +541,7 @@ def resolve(question: str, graph: Graph, as_of: dt.date | None = None) -> Resolu
         )
     if not metrics and tier != 1 and not unavailable:
         res.needs_clarification.append("Which metric? None of the words matched a metric node.")
-    if tier >= 2 and metrics and not start:
+    if tier >= 2 and metrics and not start and not date_problems:
         res.needs_clarification.append("Which period? No date range was given.")
     if tier == 2 and len(metrics) > 1:
         res.needs_clarification.append(
