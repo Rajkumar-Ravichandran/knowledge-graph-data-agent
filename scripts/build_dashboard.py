@@ -159,7 +159,7 @@ table{{border-collapse:collapse;width:100%}} td,th{{padding:6px 8px;border-botto
 .coverage-table .bar{{display:block;width:min(140px,100%);margin-right:0}}
 .grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:16px}}
 code{{font-size:13px}}
-</style></head><body>
+</style></head><body><main id="main-content">
 <h1>Knowledge graph dashboard</h1>
 <p class="muted">Generated {today.isoformat()} by <code>scripts/build_dashboard.py</code>. Facets: {facets}.</p>
 <div class="cards">
@@ -183,7 +183,7 @@ code{{font-size:13px}}
 {_list(staged_list, "Nothing awaiting review.")}
 <h2>Crawler</h2>
 {crawl_html}
-</body></html>
+</main></body></html>
 """
 
 
