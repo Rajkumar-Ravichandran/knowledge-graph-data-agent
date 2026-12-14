@@ -138,6 +138,35 @@ def test_cli_redacts_connection_error_details(capsys, monkeypatch):
     assert secret not in message
 
 
+def test_filter_parser_rejects_repeated_dimensions_and_normalizes_keys(spa_env, capsys):
+    assert cli._filters([" channel = chat ", "vendor=partner_b"]) == {
+        "channel": "chat",
+        "vendor": "partner_b",
+    }
+
+    with pytest.raises(cli.SpaError, match="filter dimension 'channel'.*more than once"):
+        cli._filters(["channel=chat", "channel=email"])
+
+    assert (
+        main(
+            [
+                "metric",
+                "fcr_rate",
+                "--start",
+                "2025-08-01",
+                "--end",
+                "2025-08-31",
+                "--filter",
+                "channel=chat",
+                "--filter",
+                " channel = email",
+            ]
+        )
+        == 1
+    )
+    assert "filter dimension 'channel'" in capsys.readouterr().err
+
+
 def test_passthrough_cli_redacts_os_error_details(capsys, monkeypatch):
     secret = "synthetic-private-dsn"
 

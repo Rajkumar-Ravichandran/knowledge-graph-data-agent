@@ -214,12 +214,18 @@ def cmd_metric(a: argparse.Namespace) -> int:
 
 
 def _filters(items: list[str] | None) -> dict[str, str]:
-    out = {}
+    out: dict[str, str] = {}
     for kv in items or []:
         key, sep, value = kv.partition("=")
+        key = key.strip()
+        value = value.strip()
         if not sep or not key or not value:
             raise SpaError(f"--filter expects dimension=value, got {kv!r}")
-        out[key.strip()] = value.strip()
+        if key in out:
+            raise SpaError(
+                f"--filter dimension {key!r} was specified more than once; use one value per dimension"
+            )
+        out[key] = value
     return out
 
 
