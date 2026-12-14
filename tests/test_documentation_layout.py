@@ -55,3 +55,12 @@ def test_onboarding_keeps_navigation_and_names_keyboard_scroll_regions():
     )
     assert ".table-scroll:focus-visible{outline:2px solid var(--accent);outline-offset:2px}" in page
     assert "pre{background:var(--code)" in page and "overflow:auto}" in page
+
+
+def test_onboarding_toc_is_expanded_on_desktop_and_collapsed_on_small_screens():
+    page = (ROOT / "docs" / "onboarding.html").read_text()
+
+    assert '<details open><summary>On this page</summary>' in page
+    assert "const desktopLayout = window.matchMedia('(min-width: 861px)')" in page
+    assert "syncGuideNavigation(desktopLayout)" in page
+    assert "nav details>summary{display:block" in page
