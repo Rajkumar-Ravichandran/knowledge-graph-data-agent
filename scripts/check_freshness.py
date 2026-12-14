@@ -82,7 +82,12 @@ def main(argv: list[str] | None = None) -> int:
                             str(p.max_date or "n/a"),
                             str(p.days_stale if p.days_stale is not None else "n/a"),
                             p.refresh,
-                            p.status.upper() + (f" ({p.error})" if p.error else ""),
+                            p.status.upper()
+                            + (
+                                f" ({'; '.join(message for message in (p.warning, p.error) if message)})"
+                                if p.warning or p.error
+                                else ""
+                            ),
                         )
                         for p in probes
                     ],

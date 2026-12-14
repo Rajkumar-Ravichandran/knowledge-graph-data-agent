@@ -130,7 +130,11 @@ def main(argv: list[str] | None = None) -> int:
     for p in probes:
         print(
             f"{p.id}: {p.rows} rows, newest {p.max_date}, {p.status}"
-            + (f" ({p.error})" if p.error else "")
+            + (
+                f" ({'; '.join(message for message in (p.warning, p.error) if message)})"
+                if p.warning or p.error
+                else ""
+            )
         )
         if p.undocumented_columns:
             gaps += 1

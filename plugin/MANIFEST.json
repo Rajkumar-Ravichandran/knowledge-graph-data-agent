@@ -961,7 +961,7 @@
       "source": "src/spa/kg/__init__.py"
     },
     "lib/spa/kg/freshness.py": {
-      "sha256": "287f611f25828cf39e990c6b53aeaf25fd83b32bd57816cc7a539b8f2d3771c4",
+      "sha256": "9a7fb72576899658738617b8d8dc0da7c609860a8890e55dc57c72f347b0198e",
       "source": "src/spa/kg/freshness.py"
     },
     "lib/spa/kg/index.py": {
@@ -1085,7 +1085,7 @@
       "source": "generated"
     },
     "scripts/check_freshness.py": {
-      "sha256": "e287ae6bfe58a62b611c09e2419855937d0173e96707a0cfba4705ad31390f0b",
+      "sha256": "35db7e817e7d4a828cfe6777b649b7df25e30647a1cabd640f1e7f5bfec05230",
       "source": "scripts/check_freshness.py"
     },
     "scripts/crawl_github.py": {

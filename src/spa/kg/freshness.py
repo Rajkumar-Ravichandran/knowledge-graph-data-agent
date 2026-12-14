@@ -204,6 +204,7 @@ class TableProbe:
     status: str = "unknown"  # ok | warn | critical | error | unknown | untracked
     missing_columns: list[str] = field(default_factory=list)
     undocumented_columns: list[str] = field(default_factory=list)
+    warning: str = ""
     error: str = ""
 
 
@@ -295,6 +296,13 @@ def probe_tables(
             continue
         if not freshness_column(node):
             probe.status = "untracked"
+        elif probe.max_date is None:
+            probe.status = "warn"
+            probe.warning = (
+                "tracked table has no rows; freshness cannot be determined"
+                if probe.rows == 0
+                else "tracked table has no valid freshness date; freshness cannot be determined"
+            )
         elif probe.max_date is not None:
             probe.days_stale = (today - probe.max_date).days
             warn, critical = REFRESH_BUDGET_DAYS.get(refresh, DEFAULT_REFRESH_BUDGET)
