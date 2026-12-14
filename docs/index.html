@@ -12,7 +12,7 @@ h1{font-size:32px;line-height:1.2;margin:0 0 10px}
 .lead{font-size:18px;color:var(--muted);margin:0 0 28px}
 h2{font-size:20px;margin:36px 0 10px}
 a{color:var(--accent)}
-pre{background:var(--code);border:1px solid var(--line);border-radius:6px;padding:12px 14px;overflow:auto;font:13.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:6px;padding:12px 14px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:13.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 code{font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code);padding:1px 4px;border-radius:4px}
 pre code{background:none;padding:0;font-size:inherit}
 pre:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -34,10 +34,17 @@ deterministic code enforces those definitions on every query; an LLM agent plans
 top. It ships with a fictional support company, Acme Support, on a synthetic offline warehouse.</p>
 
 <h2>Start in four commands</h2>
-<pre tabindex="0"><code>python3 --version                # Confirm Python 3.11 or newer
-make setup PYTHON=python3        # .venv + editable install
-.venv/bin/spa data generate      # synthetic warehouse in ~/.spa/demo
-make check                       # lint, tests, KG validation, leak scan, evals</code></pre>
+<pre tabindex="0"><code># Confirm Python 3.11 or newer
+python3 --version
+
+# Create the virtual environment and install the project
+make setup PYTHON=python3
+
+# Generate the synthetic warehouse in ~/.spa/demo
+.venv/bin/spa data generate
+
+# Run lint, tests, KG validation, leak scan and evals
+make check</code></pre>
 
 <h2>Guides</h2>
 <div class="cards">
