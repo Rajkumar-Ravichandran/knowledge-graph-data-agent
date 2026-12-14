@@ -145,6 +145,9 @@ matter which agent is driving.
   `.agents/skills/` and are generated from `skills/` with
   `python scripts/build_codex_skills.py`. The repository `AGENTS.md` remains the shared
   routing and safety policy.
+- **Gemini CLI.** Run Gemini CLI from the repository. `GEMINI.md` imports the shared
+  `AGENTS.md` policy, and Gemini CLI discovers the project skills in `.agents/skills/`.
+  Run `/skills list` to check the discovered skills. Gemini asks before it activates a skill.
 - **Claude Code, as a plugin.** The repository root is a plugin marketplace
   (`.claude-plugin/marketplace.json`) that installs the bundle in `plugin/`. The bundle
   carries the skills, commands, hooks, the knowledge graph and the library, and creates its
