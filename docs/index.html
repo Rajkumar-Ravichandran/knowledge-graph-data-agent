@@ -63,9 +63,11 @@ make check                       # lint, tests, KG validation, leak scan, evals<
 </ol>
 
 <h2>Use it from your agent</h2>
-<p>Open the repository in Claude Code (<code>CLAUDE.md</code> points at <code>AGENTS.md</code>) or Cursor
-(<code>.cursor/rules/</code>), install the bundled Claude Code plugin from the repository's marketplace,
-or serve the graph to any MCP client with <code>python -m mcp_server</code>. Every route ends at the same
+<p>Open the repository in Claude Code (<code>CLAUDE.md</code> points at <code>AGENTS.md</code>), Cursor
+(<code>.cursor/rules/</code>), or Gemini CLI (<code>GEMINI.md</code> imports <code>AGENTS.md</code>; skills are discovered from
+<code>.agents/skills/</code>). Run <code>/skills list</code> in Gemini CLI to check the discovered skills.
+You can also install the bundled Claude Code plugin from the repository's marketplace or serve the graph
+to any MCP client with <code>python -m mcp_server</code>. Every route ends at the same
 <code>spa</code> commands, so the guard, contract and judge always apply.</p>
 
 <footer>MIT licence. The Acme Support company, its data and its people are fictional.
