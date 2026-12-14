@@ -22,6 +22,12 @@ def test_setup_examples_do_not_pin_one_python_minor_version():
         assert not re.search(r"make setup PYTHON=python3\.\d+", page)
 
 
+def test_homepage_command_heading_matches_setup_steps():
+    page = (ROOT / "docs" / "index.html").read_text()
+
+    assert "<h2>Start in four commands</h2>" in page
+
+
 def test_cheatsheet_stacks_sections_and_names_keyboard_scroll_regions():
     page = (ROOT / "docs" / "cheatsheet.html").read_text()
 
