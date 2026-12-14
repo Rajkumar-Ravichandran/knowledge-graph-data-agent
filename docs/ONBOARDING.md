@@ -401,7 +401,7 @@ The agent called on the scheduled date and nobody picked up.
 ### SQL pattern (`core/sql-patterns/`)
 
 A vetted query to adapt. Every `sql` block is checked by the guard and the contract during
-validation, so a pattern that forgets a mandatory filter fails CI.
+validation, so a pattern that forgets a mandatory filter fails `spa kg validate` locally.
 
 ````markdown
 ---

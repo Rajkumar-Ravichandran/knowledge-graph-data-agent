@@ -17,7 +17,7 @@
       "source": "CLAUDE.md"
     },
     "README.md": {
-      "sha256": "720b7756ae8be9460ea815a3fec797da28bf6836b03e774fc6a1c87cead3413e",
+      "sha256": "dae6199b7f8a7ac358c2a517465131a0a798ba780738d3c96c8011dafb35e740",
       "source": "generated"
     },
     "agents/analyst.md": {
@@ -57,7 +57,7 @@
       "source": "config/warehouse.yaml"
     },
     "eval/README.md": {
-      "sha256": "553d4c31da0b7744112cd7e6d71ec5e572114942d1f48fdeffcafcc3a8572e57",
+      "sha256": "67d33773cc2118384e86558981aa9d6ab34657b01edc515e4188be99ab6a388d",
       "source": "eval/README.md"
     },
     "eval/__init__.py": {
@@ -101,7 +101,7 @@
       "source": "knowledge_graph/README.md"
     },
     "knowledge_graph/SCHEMA.md": {
-      "sha256": "013d342422e9089fa8a627a1197d359dd3d7fb9cf2db04f0f4eaebed3c7a9409",
+      "sha256": "d480cb4eae80be1cb3aa8cb2f0cfe4987b5f173a80edce4c14faa9761f9875a6",
       "source": "knowledge_graph/SCHEMA.md"
     },
     "knowledge_graph/SOURCES.md": {
@@ -893,7 +893,7 @@
       "source": "src/spa/crawler/extract.py"
     },
     "lib/spa/crawler/fetcher.py": {
-      "sha256": "1e8e9a19ee5f5827751bbe0373784adee815800297f4b6d732577ba9d0bda5c1",
+      "sha256": "26598cf65f5fd7ee1f73b8a17a3df446123f4d7fc8363490cdba959e0c44dc41",
       "source": "src/spa/crawler/fetcher.py"
     },
     "lib/spa/crawler/generator.py": {

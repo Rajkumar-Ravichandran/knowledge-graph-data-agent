@@ -1,21 +1,15 @@
-# Publishing the public template
+# Release checklist
 
-Use this checklist before the first push to a **public** remote. Maintainer planning files
-(`PLAN.md`, `PARITY.md`) must not ship; they describe a private twin and internal layout.
+This repository is public. Use normal commits on a branch and open a pull request. Do not
+rewrite published history, change commit authors or timestamps, or force-push.
 
-## Pre-push
+## Before a release
 
-1. Run `python scripts/verify_publish_ready.py` (fails if maintainer files remain).
-2. Run `make check` on a fresh virtual environment with a temp `SPA_HOME`.
-3. Run `python scripts/scan_sensitive.py` and confirm **0** findings.
-4. Optional: `SPA_INTERNAL_REF=~/private/repo python scripts/verify_no_verbatim_internal.py`.
-5. Squash history to a single root commit with a neutral author and UTC timestamps
-   (`bash scripts/squash_for_publish.sh` on a clean tree after step 1 passes).
-6. Set your real git identity locally; the template uses placeholder commits only until then.
+1. Run `make setup` to create the local environment.
+2. Run `SPA_HOME="$(mktemp -d)" make check`.
+3. Run `make publish-check` to confirm that maintainer-only root files are absent.
+4. Run `python scripts/scan_sensitive.py` and review any findings before release.
+5. Review the full diff. Do not include credentials, `.env` files, private data, or generated
+   local state.
 
-## After push
-
-- GitHub Actions are disabled for this repository. Run the project checks locally before
-  release; do not enable hosted workflows.
-- Turn on dependency updates if you use `dependabot.yml`.
-- Optional: generate `requirements.txt` from `pyproject.toml` for readers who prefer pip locks.
+GitHub Actions are disabled for this repository. Run all checks locally.

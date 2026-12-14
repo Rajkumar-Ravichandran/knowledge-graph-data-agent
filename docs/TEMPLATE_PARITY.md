@@ -16,7 +16,7 @@ plugin), not the internal business domain or infrastructure.
 | Estimators | DiD, event study, staggered DiD, PSM, IV, DML, sensitivity (RV, E-value) |
 | Skills / orchestration | 24 skills, analyst + specialist subagents |
 | VOC (Mode A/C style) | `skills/voc`, transcript store |
-| Plugin bundle + parity CI | `scripts/build_plugin.py`, `check_plugin_parity.py` |
+| Plugin bundle + parity validation | `scripts/build_plugin.py`, `check_plugin_parity.py` |
 
 ## Intentionally dropped or thinner
 
