@@ -54,7 +54,8 @@ th{background:var(--panel)}
 <h3 id="install">Install</h3>
 <pre tabindex="0"><code class="language-bash">git clone &lt;your-fork-url&gt; service_performance_data_agent_public
 cd service_performance_data_agent_public
-make setup PYTHON=python3.12        # creates .venv and installs '.[dev]'</code></pre>
+python3 --version                   # confirm Python 3.11 or newer
+make setup PYTHON=python3           # creates .venv and installs '.[dev]'</code></pre>
 <p><code>scripts/setup.sh</code> is an alternative that also generates the demo data, validates the graph, installs the git hooks, copies <code>.env.example</code> to <code>.env</code> and runs <code>spa doctor</code>:</p>
 <pre tabindex="0"><code class="language-bash">scripts/setup.sh                    # core + dev tools
 scripts/setup.sh --extras mcp,graph # plus optional extras</code></pre>

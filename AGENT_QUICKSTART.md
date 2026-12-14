@@ -19,7 +19,8 @@ unzip service_performance_data_agent_public-0.1.0.zip
 cd service_performance_data_agent_public
 
 # Editable install is required so Python can see knowledge_graph/
-make setup PYTHON=python3.12          # creates .venv/
+python3 --version                     # Confirm this interpreter is Python 3.11 or newer.
+make setup PYTHON=python3             # Use any installed Python 3.11+ interpreter.
 
 # Synthetic warehouse + transcripts (writes outside the repo)
 .venv/bin/spa data generate           # default: ~/.spa/demo/acme.duckdb

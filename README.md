@@ -36,7 +36,8 @@ Requires Python 3.11 or newer and `make`. Use an **editable** install (`make set
 `pip install -e '.[dev]'`); a plain `pip install .` does not bundle `knowledge_graph/`.
 
 ```bash
-make setup PYTHON=python3.12     # .venv + editable install with dev tools (any Python >= 3.11)
+python3 --version                # Confirm this interpreter is Python 3.11 or newer.
+make setup PYTHON=python3        # Use any installed Python 3.11+ interpreter.
 .venv/bin/spa data generate      # synthetic warehouse in $SPA_HOME/demo (default ~/.spa, outside the repo)
 make check                       # lint, tests, KG validation, leak scan, both evals
 ```

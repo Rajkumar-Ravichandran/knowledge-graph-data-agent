@@ -15,10 +15,10 @@ The virtual environment is not on your `PATH`. Use `.venv/bin/spa`, run
 `source .venv/bin/activate`, or call `.venv/bin/python -m spa.cli`.
 
 **`make setup` fails, or installs into an old Python**
-`make setup` uses `python3` unless you pass `PYTHON`. Pick a 3.11+ interpreter explicitly:
-`make setup PYTHON=python3.12`. `scripts/setup.sh` searches for `python3.13`, `python3.12`,
-`python3.11` and `python3` and stops with `error: need Python 3.11+ on PATH (or set
-PYTHON=...)` if none qualifies.
+`make setup` uses `python3` unless you pass `PYTHON`. Use any installed Python 3.11+ interpreter.
+For example, run `make setup PYTHON=python3.11` if Python 3.11 is installed under that name.
+`scripts/setup.sh` searches for `python3.13`, `python3.12`, `python3.11` and `python3`. It stops
+with `error: need Python 3.11+ on PATH (or set PYTHON=...)` if none qualifies.
 
 **`spa-python: Python 3.11 or newer is required (set SPA_PYTHON to use a specific one).`**
 The plugin launcher found no suitable `python3`. Install one, or set `SPA_PYTHON` to its path.
