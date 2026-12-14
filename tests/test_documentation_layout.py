@@ -1,8 +1,25 @@
 """Responsive layout contracts for the standalone HTML guides."""
 
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_setup_examples_do_not_pin_one_python_minor_version():
+    pages = (
+        "README.md",
+        "AGENT_QUICKSTART.md",
+        "docs/ONBOARDING.md",
+        "docs/index.html",
+        "docs/onboarding.html",
+        "docs/cheatsheet.html",
+    )
+
+    for path in pages:
+        page = (ROOT / path).read_text()
+        assert re.search(r"make setup PYTHON=python3(?![.\d])", page)
+        assert not re.search(r"make setup PYTHON=python3\.\d+", page)
 
 
 def test_cheatsheet_stacks_sections_and_names_keyboard_scroll_regions():

@@ -34,7 +34,8 @@ deterministic code enforces those definitions on every query; an LLM agent plans
 top. It ships with a fictional support company, Acme Support, on a synthetic offline warehouse.</p>
 
 <h2>Start in three commands</h2>
-<pre tabindex="0"><code>make setup PYTHON=python3.12     # .venv + editable install (Python 3.11+)
+<pre tabindex="0"><code>python3 --version                # Confirm Python 3.11 or newer
+make setup PYTHON=python3        # .venv + editable install
 .venv/bin/spa data generate      # synthetic warehouse in ~/.spa/demo
 make check                       # lint, tests, KG validation, leak scan, evals</code></pre>
 

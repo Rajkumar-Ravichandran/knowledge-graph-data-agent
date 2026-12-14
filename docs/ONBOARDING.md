@@ -51,7 +51,8 @@ Three rules hold everywhere:
 ```bash
 git clone <your-fork-url> service_performance_data_agent_public
 cd service_performance_data_agent_public
-make setup PYTHON=python3.12        # creates .venv and installs '.[dev]'
+python3 --version                   # Confirm this interpreter is Python 3.11 or newer.
+make setup PYTHON=python3           # Use any installed Python 3.11+ interpreter.
 ```
 
 `scripts/setup.sh` is an alternative that also generates the demo data, validates the
