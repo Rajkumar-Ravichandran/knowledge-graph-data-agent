@@ -100,6 +100,36 @@ def test_probe_tables_with_duckdb(kg, db):
     assert set(teams.missing_columns) == {"region"}
 
 
+def test_empty_tracked_table_warns_and_strict_check_fails(kg, tmp_path, capsys):
+    db = tmp_path / "empty-tickets.duckdb"
+    con = duckdb.connect(str(db))
+    con.execute(
+        "CREATE TABLE tickets (ticket_id INT, opened_on DATE, channel VARCHAR, resolved BOOLEAN,"
+        " is_test BOOLEAN, team_id INT)"
+    )
+    con.execute("CREATE TABLE teams (team_id INT, region VARCHAR, created_on DATE)")
+    con.execute("INSERT INTO teams VALUES (1, 'west', DATE '2026-01-10')")
+    con.close()
+
+    query, columns_of, close = fr.duckdb_probe_fns(db)
+    try:
+        probes = {p.id: p for p in fr.probe_tables(load_graph(kg), query, columns_of, TODAY)}
+    finally:
+        close()
+
+    tickets = probes["tickets"]
+    assert tickets.rows == 0 and tickets.max_date is None
+    assert tickets.status == "warn"
+    assert tickets.warning == "tracked table has no rows; freshness cannot be determined"
+
+    script = load_script("check_freshness")
+    args = ["--kg-root", str(kg), "--db", str(db), "--as-of", "2026-01-10"]
+    assert script.main(args) == 0
+    output = capsys.readouterr().out
+    assert "WARN (tracked table has no rows; freshness cannot be determined)" in output
+    assert script.main(args + ["--strict"]) == 1
+
+
 def test_probe_reports_errors_per_table(kg):
     def broken(sql):
         raise RuntimeError("connection password=synthetic-private-value")
