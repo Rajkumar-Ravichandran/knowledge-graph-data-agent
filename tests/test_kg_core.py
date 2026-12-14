@@ -757,6 +757,12 @@ def test_pending_index_lists_drafts(mini_kg):
     assert "`q`" in text and "evidence \\| with pipe" in text and "| no |" in text
 
 
+def test_committed_pending_index_matches_staged_drafts():
+    path = review.pending_index_path()
+
+    assert path.read_text(encoding="utf-8") == review.render_pending_index()
+
+
 def test_pending_index_keeps_multiline_evidence_in_one_table_row(mini_kg):
     review.stage(
         {"id": "multiline", "title": "Multiline", "type": "metric", "related": []},
