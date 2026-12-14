@@ -61,15 +61,17 @@ The scanner has two layers:
   never appear, such as your employer, internal systems and colleagues. It is deliberately not
   committed: a public denylist would reveal exactly what the repo was scrubbed of.
 
-Run it in CI and before every push. Also check the git identity you are about to publish:
+Run it locally before every push. Check the configured git identity before you commit:
 
 ```bash
 spa scan
-git log --format='%an <%ae>' | sort -u
+git config user.name
+git config user.email
 ```
 
-If something sensitive was ever committed, scrubbing the file is not enough: rewrite history
-(or start a fresh repository from a clean tree) before publishing.
+If sensitive data was committed, revoke or rotate the credential at its provider immediately.
+Removing a file in a later commit does not remove its earlier copy from history. Do not rewrite
+or force-push repository history; follow the provider's incident response guidance.
 
 ## Prompt injection through data
 

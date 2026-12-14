@@ -1,8 +1,8 @@
 # Knowledge graph schema
 
 Every node is one markdown file: YAML frontmatter, then a body. `spa kg validate` enforces
-this schema in CI, using the taxonomy in `src/spa/kg/taxonomy.py`. When this page and the
-code disagree, the code wins; fix the page.
+this schema locally, using the taxonomy in `src/spa/kg/taxonomy.py`. Run `make check` before
+opening a pull request. When this page and the code disagree, the code wins; fix the page.
 
 ## How a node's type is determined
 

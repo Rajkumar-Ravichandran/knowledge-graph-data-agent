@@ -102,7 +102,7 @@ The nodes that make the agent better than a fresh analyst are not metrics:
 - **Analysis patterns** and **analytical** rules (`methodology/`): how your team decides a
   move is real, and what a deliverable must contain.
 - **SQL patterns** (`sql-patterns/`): queries that took effort to get right. Each one is
-  validated against the contract in CI.
+  validated against the contract by `make check` before you open a pull request.
 
 ## 6. Add golden questions
 

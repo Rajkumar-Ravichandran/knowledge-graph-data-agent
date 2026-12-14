@@ -25,8 +25,9 @@ The frontmatter is machine-readable and drives the code:
 - **Data incidents** and **findings** are dated, so the resolver can attach them to any
   question whose window they overlap.
 
-`spa kg validate` enforces `SCHEMA.md` in CI: required fields, enums, id rules, every
-reference resolving, and every SQL pattern passing the query contract.
+`spa kg validate` enforces `SCHEMA.md` during local checks: required fields, enums, id rules,
+every reference resolving, and every SQL pattern passing the query contract. Run `make check`
+before opening a pull request; GitHub Actions are disabled for this repository.
 
 ### 2. Resolver (`spa.kg.resolve`): the mandatory gate
 

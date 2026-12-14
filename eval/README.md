@@ -25,8 +25,9 @@ Both modes write `scorecard_<mode>.json` and `scorecard_<mode>.md` to `$SPA_HOME
 **`gold`** runs every `gold_sql` against the warehouse and validates its programmatic checks. For
 trap prompts it also runs `trap_sql` (the plausible but wrong query) and confirms the checks
 reject it (see Executor below). For root cause prompts it confirms the `ground_truth_id` exists in the generator's
-private ground-truth file. A green gold run proves the golden set agrees with the data. Run
-`make eval` locally to execute this mode and the agent evals.
+private ground-truth file. A passing gold run proves the golden set agrees with the data. Run
+`make eval` locally to execute this mode and the agent evals; GitHub Actions are disabled for
+this repository.
 
 **`answers`** scores an agent. Give it a JSONL file with one object per line:
 

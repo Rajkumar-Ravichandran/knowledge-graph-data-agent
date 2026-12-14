@@ -231,7 +231,7 @@ predicate: cb.outcome = 'no_answer'
 
 The agent called on the scheduled date and nobody picked up.</code></pre>
 <h3 id="sql-pattern-coresql-patterns">SQL pattern (<code>core/sql-patterns/</code>)</h3>
-<p>A vetted query to adapt. Every <code>sql</code> block is checked by the guard and the contract during validation, so a pattern that forgets a mandatory filter fails CI.</p>
+<p>A vetted query to adapt. Every <code>sql</code> block is checked by the guard and the contract during validation, so a pattern that forgets a mandatory filter fails local validation.</p>
 <pre tabindex="0"><code class="language-markdown">---
 id: callback_completion_weekly
 title: Weekly callback completion rate
@@ -457,7 +457,7 @@ spa kg review reindex                           # regenerate KG_PENDING_COMMITS.
 <p>Agents never edit live nodes during an analysis: the resolution they are working from must stay stable.</p>
 <h2 id="7-validation">7. Validation</h2>
 <pre tabindex="0"><code class="language-bash">spa kg validate --files knowledge_graph/core/metrics/chat_share.md   # just your file
-spa kg validate --strict                                              # the whole graph, as CI runs it
+spa kg validate --strict                                              # validate the whole graph
 spa kg index                                                          # regenerate INDEX.md</code></pre>
 <ul><li>Without <code>--strict</code>, missing body headings are warnings. With <code>--strict</code>, warnings fail too.</li><li>Nodes whose <code>last_verified</code> is more than 180 days old are reported as <code>STALE</code>, but only fail with <code>--fail-stale</code>. Run that on a schedule, not in <code>make check</code>, so a calendar date never breaks a build.</li><li>A full-graph run also fails when <code>INDEX.md</code> is out of date.</li><li>SQL patterns are checked by the guard and the query contract, not executed.</li></ul>
 <p>Examples of real messages (the full list is in <a href="KG_AUTHORING.md">KG_AUTHORING.md</a> and <a href="TROUBLESHOOTING.md">TROUBLESHOOTING.md</a>):</p>
