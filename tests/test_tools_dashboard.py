@@ -42,7 +42,15 @@ def test_dashboard_shows_gaps_and_crawls(tmp_path):
     run_crawl(str(src), kg_root=kg, manifest_path=manifest, today=DAY)
     page = dash.build(kg, manifest, DAY)
     assert "emea -&gt; ghost" in page
-    assert "teams" in page.split("Tables without mandatory filters")[1]
+    assert "Filter policy inventory" in page
+    filter_inventory = page.split("Filter policy inventory", maxsplit=1)[1].split(
+        "Review queue", maxsplit=1
+    )[0]
+    assert "teams" in filter_inventory
+    quality_gaps = page.split("Quality gaps", maxsplit=1)[1].split(
+        "Filter policy inventory", maxsplit=1
+    )[0]
+    assert "teams" not in quality_gaps
     assert "crawl-2026-01-10-001" in page
     assert "<th scope='col'>artifacts</th>" in page
     assert (

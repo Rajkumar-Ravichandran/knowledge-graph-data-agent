@@ -175,9 +175,12 @@ code{{font-size:13px}}
 <div class="grid">
 <div><h3>Stale nodes</h3>{_list([f"{s.id} ({s.reason})" for s in kg["stale"]])}</div>
 <div><h3>Dangling references</h3>{_list(kg["dangling"])}</div>
-<div><h3>Tables without mandatory filters</h3>{_list(kg["no_filters"])}</div>
 <div><h3>Metrics without caveats</h3>{_list(kg["no_caveats"])}</div>
 </div>
+<h2>Filter policy inventory</h2>
+<p class="muted">Some tables do not need a mandatory filter. Review this list only when a table should require one.</p>
+<h3>Tables without a mandatory filter</h3>
+{_list(kg["no_filters"], "Every table has a mandatory filter.")}
 <h2>Review queue</h2>
 <p>{staged_total} staged draft(s), {kg["rejected"]} rejected. Review with <code>spa kg review list</code>.</p>
 {_list(staged_list, "Nothing awaiting review.")}
