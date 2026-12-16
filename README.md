@@ -122,7 +122,7 @@ flowchart LR
 | Business review against targets with intention-to-target bands | `src/spa/analytics/business_review.py`, `knowledge_graph/TARGETS.md` | skill `business-review` |
 | L1 and L2 quality gates | `src/spa/judge.py`, `src/spa/judge_l2.py` | `spa judge <report> [--l2-review FILE]` |
 | Staged curation flow | `src/spa/kg/review.py`, `knowledge_graph/_staged/` | `spa kg review` |
-| Voice of customer: TF-IDF search, trending, friction points | `src/spa/voc/`, `scripts/voc_query.py` | `scripts/voc_setup.sh` |
+| Voice of customer: TF-IDF and hybrid local search, trending, friction points | `src/spa/voc/`, `scripts/voc_query.py` | `scripts/voc_setup.sh` |
 | Repository crawler that stages table and SQL-pattern drafts | `src/spa/crawler/`, `scripts/crawl_github.py` | `python scripts/crawl_github.py crawl <path>` |
 | Agent layer: routing core, 24 skills, 2 subagents, 5 commands, hooks | `AGENTS.md`, `skills/`, `agents/`, `commands/`, `hooks/` | open the repo in your agent |
 | Codex project skills generated from the shared skill sources | `.agents/skills/`, `scripts/build_codex_skills.py` | automatically discovered when Codex opens the repo |
@@ -132,6 +132,22 @@ flowchart LR
 | Leak scanner with a private denylist | `scripts/scan_sensitive.py` | `spa scan` |
 | Plugin bundle built from the sources | `scripts/build_plugin.py`, `plugin/` | `python scripts/build_plugin.py` |
 | Environment check | `src/spa/doctor.py` | `spa doctor` |
+
+## Hybrid transcript retrieval
+
+Voice-of-customer search can combine sparse TF-IDF and dense embedding ranks with reciprocal
+rank fusion. This follows a retrieval pattern also used by [Hindsight](https://github.com/hindsightai/hindsight),
+adapted to the local transcript corpus and its topic/date filters. It does not compare raw scores
+from different models, and its fused score is not a probability. Install the optional local model
+and run:
+
+```sh
+scripts/voc_setup.sh --embeddings
+.venv/bin/python scripts/voc_query.py --backend hybrid search "password reset link expired"
+```
+
+The embedding model downloads from the public model hub on first use. Inference runs locally and
+does not require an API key. The default TF-IDF backend remains dependency-free.
 
 ## How agents use it
 

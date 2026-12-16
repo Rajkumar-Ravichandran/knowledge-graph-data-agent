@@ -162,8 +162,9 @@ append-only evidence log before locking the brief (`causal-analysis-workflow`,
 ### 9. Supporting components
 
 - **Voice of customer** (`spa.voc`, `scripts/voc_query.py`): search, trending and
-  friction-point monitoring over a transcripts table; TF-IDF by default, embeddings with the
-  `voc` extra. Counts still come from queries.
+  friction-point monitoring over a transcripts table; TF-IDF by default, optional local
+  embeddings with the `voc` extra, or hybrid TF-IDF/embedding results fused with reciprocal
+  rank fusion. Counts still come from queries.
 - **Crawler** (`spa.crawler`, `scripts/crawl_github.py`): reads SQL models from a local path
   or a public repository and stages table and SQL-pattern drafts for review, with a manifest
   so re-crawls are incremental.

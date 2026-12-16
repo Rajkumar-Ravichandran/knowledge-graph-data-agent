@@ -62,6 +62,12 @@ Run `.venv/bin/python -m spa.data.transcripts` (or `scripts/voc_setup.sh --db <p
 `~/.spa/demo/acme.duckdb` unless `SPA_DEMO_DB` or `--db` is given, so pass `--db` when you use
 a custom `SPA_HOME`.
 
+To use hybrid retrieval, install the local embedding extra with `scripts/voc_setup.sh --embeddings`
+or `.venv/bin/python -m pip install -e '.[voc]'`, then run
+`python scripts/voc_query.py --backend hybrid search "your question"`. Hybrid search combines
+TF-IDF and embedding ranks. Its score is a ranking aid, not a probability. The first embedding
+run may download model weights from the public model hub; later runs use the local cache.
+
 ## Queries (`spa sql`, `spa metric`)
 
 **`` Missing mandatory filter on contacts: add `c.is_test = FALSE` as a top-level AND condition where `c` is read (in WHERE, or in the ON of an inner join or of the LEFT JOIN that brings `c` in) (...) ``**

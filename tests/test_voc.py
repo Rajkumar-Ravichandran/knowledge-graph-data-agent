@@ -23,6 +23,7 @@ from spa.data.transcripts import (
     write_transcripts,
 )
 from spa.voc import (
+    HybridIndex,
     TfidfIndex,
     build_index,
     detect_trending,
@@ -30,7 +31,7 @@ from spa.voc import (
     monitor_friction,
     topic_counts,
 )
-from spa.voc.search import EmbeddingIndex, load_index, tokenize
+from spa.voc.search import EmbeddingIndex, SearchHit, load_index, tokenize
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -158,6 +159,74 @@ def test_search_filters_and_encode(index):
     vec = index.encode("charged twice")
     assert vec and abs(sum(v * v for v in vec.values()) - 1) < 1e-9
     assert index.search("zzzz qqqq", k=5) == []
+
+
+def test_hybrid_search_fuses_sparse_and_dense_ranks_deterministically(transcripts):
+    lexical = TfidfIndex.build(transcripts.head(3))
+    semantic = EmbeddingIndex(lexical.meta.copy(), np.ones((3, 2), dtype=np.float32))
+    first, second, third = lexical.meta["contact_id"].tolist()
+
+    def hit(contact_id: int, score: float) -> SearchHit:
+        row = lexical.meta.loc[lexical.meta["contact_id"] == contact_id].iloc[0]
+        return SearchHit(
+            contact_id,
+            score,
+            row["topic"],
+            row.get("friction_point"),
+            row["contact_date"],
+            row["transcript"],
+        )
+
+    lexical.search = lambda *args, **kwargs: [hit(first, 0.9), hit(second, 0.8), hit(second, 0.7)]
+    semantic.search = lambda *args, **kwargs: [hit(second, 0.95), hit(third, 0.8)]
+    hybrid = HybridIndex(lexical, semantic)
+
+    results = hybrid.search("paraphrase", k=3)
+
+    assert [result.contact_id for result in results] == [second, first, third]
+    assert results[0].score == pytest.approx(1 / 62 + 1 / 61)
+    assert results[1].score == pytest.approx(1 / 61)
+    assert results[2].score == pytest.approx(1 / 62)
+    assert results[0].text == hit(second, 0).text
+
+
+def test_hybrid_search_applies_same_filters_and_candidate_depth(monkeypatch, transcripts):
+    lexical = TfidfIndex.build(transcripts.head(3))
+    semantic = EmbeddingIndex(lexical.meta.copy(), np.ones((3, 2), dtype=np.float32))
+    calls = []
+
+    def search(*args, **kwargs):
+        calls.append((args, kwargs))
+        return []
+
+    monkeypatch.setattr(lexical, "search", search)
+    monkeypatch.setattr(semantic, "search", search)
+
+    HybridIndex(lexical, semantic).search("refund", k=4, topic="billing", start="2025-01-01")
+
+    assert len(calls) == 2
+    for args, kwargs in calls:
+        assert args[1] == 20
+        assert kwargs == {"topic": "billing", "start": "2025-01-01", "end": None}
+
+
+def test_hybrid_index_rejects_misaligned_corpora(transcripts):
+    lexical = TfidfIndex.build(transcripts.head(3))
+    other_meta = lexical.meta.copy()
+    other_meta.loc[0, "transcript"] = "different corpus row"
+    semantic = EmbeddingIndex(other_meta, np.ones((3, 2), dtype=np.float32))
+
+    with pytest.raises(ValueError, match="same rows and metadata"):
+        HybridIndex(lexical, semantic)
+
+
+@pytest.mark.parametrize("kwargs", [{"rrf_constant": 0}, {"candidate_multiplier": 0}])
+def test_hybrid_index_rejects_invalid_fusion_settings(transcripts, kwargs):
+    lexical = TfidfIndex.build(transcripts.head(3))
+    semantic = EmbeddingIndex(lexical.meta.copy(), np.ones((3, 2), dtype=np.float32))
+
+    with pytest.raises(ValueError):
+        HybridIndex(lexical, semantic, **kwargs)
 
 
 def test_index_round_trip(index, tmp_path):
@@ -295,6 +364,21 @@ def test_voc_query_cli(voc_db, capsys):
     assert cli.main(["--db", missing, "--health-check"]) == 1
     capsys.readouterr()
     assert cli.main(["--db", missing, "search", "x y z"]) == 1
+
+
+def test_hybrid_cli_requires_local_embedding_extra_and_parses_backend(voc_db, monkeypatch):
+    cli = _load_script("voc_query")
+    args = cli.build_parser().parse_args(["search", "password reset", "--backend", "hybrid"])
+    assert args.backend == "hybrid"
+
+    monkeypatch.setattr(cli, "has_module", lambda _name: False)
+    unavailable = cli.health_check(str(voc_db), "hybrid")
+    assert not unavailable["ready"]
+    assert "--embeddings" in unavailable["fix"]
+
+    monkeypatch.setattr(cli, "has_module", lambda _name: True)
+    available = cli.health_check(str(voc_db), "hybrid")
+    assert available["ready"]
 
 
 def test_voc_health_check_does_not_expose_database_exception_text(voc_db, monkeypatch):

@@ -69,7 +69,7 @@ Optional dependency groups (`pyproject.toml`):
 |---|---|---|
 | `stats` | scipy, statsmodels, scikit-learn | Exact test tails, ETS forecasts, double machine learning |
 | `causal-ml` | econml | The econml backend for double machine learning |
-| `voc` | sentence-transformers | The embedding backend for voice-of-customer search (TF-IDF needs nothing) |
+| `voc` | sentence-transformers | Embedding or hybrid TF-IDF/embedding voice-of-customer search (TF-IDF needs nothing) |
 | `mcp` | mcp | The MCP server |
 | `graph` | networkx, neo4j | Graph export, the optional Neo4j backend |
 | `integrations` | boto3, requests, opentelemetry-api | S3 archive, the GitHub crawler over HTTP, OpenTelemetry tracing |
