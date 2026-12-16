@@ -57,7 +57,7 @@
       "source": "config/warehouse.yaml"
     },
     "eval/README.md": {
-      "sha256": "67d33773cc2118384e86558981aa9d6ab34657b01edc515e4188be99ab6a388d",
+      "sha256": "d51b0412f5c05c23d720e24e1fa7d1a35da1a7677724e56accc3f73d859891ac",
       "source": "eval/README.md"
     },
     "eval/__init__.py": {
@@ -65,15 +65,15 @@
       "source": "eval/__init__.py"
     },
     "eval/golden.yaml": {
-      "sha256": "4af4b5a712a170fad028f0e0962747bfdce93db748aaddcdebea903e552be649",
+      "sha256": "b789157cd8662b0db39ba9573b08bb57d05d094f32e54580b86851f5b2fd68c8",
       "source": "eval/golden.yaml"
     },
     "eval/resolver_golden.yaml": {
-      "sha256": "360ec2aff38d120c7fa26a587357cffee14ebc6834c23154afc3673f0f9cb5c9",
+      "sha256": "5d518cface71ddad91f9b6d9c3b1b32404a219df7be48a0f20aff95c5b429291",
       "source": "eval/resolver_golden.yaml"
     },
     "eval/run_eval.py": {
-      "sha256": "008fdfc69d8e6b931a5e2120e4da52fb957fdbadbeb54b86a77e7247002c216c",
+      "sha256": "f4d5d8cc643ba62e272f54ea3566bb13cbb64a8d4ab2bafd953f9a8761ba7094",
       "source": "eval/run_eval.py"
     },
     "hooks/guard_mutating_sql.py": {
@@ -93,7 +93,7 @@
       "source": "hooks/session_start.sh"
     },
     "knowledge_graph/INDEX.md": {
-      "sha256": "f01b54a93724133dda9a67864367019aff8d84031e348bfc28a291b6eb096d93",
+      "sha256": "647582f7f9c8cb492084f10e254fe94b7a9ae19ef4dc1d959378fbb2e222fc00",
       "source": "knowledge_graph/INDEX.md"
     },
     "knowledge_graph/README.md": {
@@ -109,7 +109,7 @@
       "source": "knowledge_graph/SOURCES.md"
     },
     "knowledge_graph/TARGETS.md": {
-      "sha256": "272b0507c9ea1fae12bb7f689e6a8be6f0cc01e02c2e3dc18ae0f4d620019a58",
+      "sha256": "947bf52f1b0036c503d0d1949bc5d95b130f56fb1e6a22bf1ddfbfdd0985e2d6",
       "source": "knowledge_graph/TARGETS.md"
     },
     "knowledge_graph/_staged/_rejected/.gitkeep": {
@@ -281,12 +281,16 @@
       "source": "knowledge_graph/core/metrics/aht_minutes.md"
     },
     "knowledge_graph/core/metrics/contact_volume.md": {
-      "sha256": "bf4615742534b7cd8ad9b802548edfacb5402a2527a78a5815f4474199766fff",
+      "sha256": "6a29e1eef8ec8e03ba6d85e4d74b824dd9d49f84f69f732d68e05343807412ce",
       "source": "knowledge_graph/core/metrics/contact_volume.md"
     },
     "knowledge_graph/core/metrics/csat_rate.md": {
       "sha256": "84f9bb10d5f985d444d09584c83037ad6e3825e186817abfc6bd55734a57b4b6",
       "source": "knowledge_graph/core/metrics/csat_rate.md"
+    },
+    "knowledge_graph/core/metrics/customer_reach.md": {
+      "sha256": "37817d4a190c60b99e809d32c9e66aea4e248643a5269175ee9191003a7cf964",
+      "source": "knowledge_graph/core/metrics/customer_reach.md"
     },
     "knowledge_graph/core/metrics/fcr_rate.md": {
       "sha256": "546f427673dc159d6c865b3a89aef3f9d9292be4d0fd66f9b4326fd8806ef243",
@@ -305,7 +309,7 @@
       "source": "knowledge_graph/core/segments/_template.md"
     },
     "knowledge_graph/core/segments/enterprise.md": {
-      "sha256": "e1b9dc90dfe90a216eafa577f0b9081526dc3dbb4c129dd60e28a831a775a663",
+      "sha256": "774a3630be48a2f24feebcc06b3b34a227e8f8dd032acb214496685b1e2dd442",
       "source": "knowledge_graph/core/segments/enterprise.md"
     },
     "knowledge_graph/core/segments/new_customers.md": {
@@ -932,6 +936,10 @@
       "sha256": "df95f2d5d6458e9d6395d9ed14e4784424c656a2bc5bf666a52774f4f9663b66",
       "source": "src/spa/evals/baseline.py"
     },
+    "lib/spa/evals/local_ollama.py": {
+      "sha256": "1e32b7dd66b29fb27931755d8ef0b260b3b81d7389bdddc689985329375563ca",
+      "source": "src/spa/evals/local_ollama.py"
+    },
     "lib/spa/evals/runner.py": {
       "sha256": "b949af481305f6fa95ccb99c273bd0c43b2e84ef862b7ebc6e6cc5b50932ccde",
       "source": "src/spa/evals/runner.py"
@@ -973,7 +981,7 @@
       "source": "src/spa/kg/loader.py"
     },
     "lib/spa/kg/resolve.py": {
-      "sha256": "1773510bce223720bd7ca50f5127794967933b8ca312f9333f062f7bb16969f9",
+      "sha256": "6834a92edd521f9b53d254815f270b1e7d524712405fc42be7547114d461f454",
       "source": "src/spa/kg/resolve.py"
     },
     "lib/spa/kg/review.py": {

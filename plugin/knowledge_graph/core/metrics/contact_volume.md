@@ -2,9 +2,9 @@
 id: contact_volume
 title: Contact volume
 type: metric
-last_verified: 2026-11-24
+last_verified: 2026-12-16
 related: [contacts, volume-spike-triage]
-aliases: [volume, contact volume, how many contacts, contact count, number of contacts, demand]
+aliases: [volume, contact volume, how many contacts, contact count, number of contacts, demand, support contacts, how many support contacts, number of support contacts]
 table: contacts
 numerator: COUNT(*)
 volume: COUNT(*)

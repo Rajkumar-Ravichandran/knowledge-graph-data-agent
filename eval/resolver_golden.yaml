@@ -77,7 +77,7 @@ questions:
       GROUP BY 1
 
   - id: aht_by_channel_2025
-    question: AHT by channel in 2025
+    question: AHT by channel across 2025
     expect:
       tier: 2
       metrics: [aht_minutes]
@@ -89,6 +89,21 @@ questions:
       FROM contacts c
       WHERE c.is_test = FALSE AND c.contact_date BETWEEN DATE '2025-01-01' AND DATE '2025-12-31'
       GROUP BY 1
+
+  - id: customer_reach_enterprise_2025
+    question: How many enterprise-plan customers contacted support throughout 2025?
+    expect:
+      tier: 2
+      metrics: [customer_reach]
+      segments: [enterprise]
+      start: "2025-01-01"
+      end: "2025-12-31"
+    gold_sql: |
+      SELECT COUNT(DISTINCT c.customer_id) AS customer_reach
+      FROM contacts c
+      JOIN customers cu ON c.customer_id = cu.customer_id
+      WHERE c.is_test = FALSE AND cu.plan_tier = 'enterprise'
+        AND c.contact_date BETWEEN DATE '2025-01-01' AND DATE '2025-12-31'
 
   - id: transfer_outsourced_september
     question: Transfer rate for outsourced agents in September 2025

@@ -289,6 +289,31 @@ def test_glossary_lexicon_nodes_are_inert(kg):
     assert res.dimensions == ["channel"]
 
 
+@pytest.mark.parametrize("phrase", ["across 2025", "throughout 2025", "over 2025"])
+def test_resolver_extracts_year_from_common_period_phrases(kg, phrase):
+    from spa.kg.resolve import resolve
+
+    result = resolve(f"What was AHT {phrase}?", kg)
+
+    assert result.metrics == ["aht_minutes"]
+    assert (result.start, result.end) == ("2025-01-01", "2025-12-31")
+    assert result.needs_clarification == []
+
+
+def test_resolver_distinguishes_contact_volume_from_distinct_customer_reach(kg):
+    from spa.kg.resolve import resolve
+
+    contacts = resolve("How many support contacts did Acme handle in 2025?", kg)
+    customers = resolve("How many enterprise-plan customers contacted support in 2025?", kg)
+
+    assert contacts.metrics == ["contact_volume"]
+    assert (contacts.start, contacts.end) == ("2025-01-01", "2025-12-31")
+    assert customers.metrics == ["customer_reach"]
+    assert customers.segments == ["enterprise"]
+    assert customers.tables == ["contacts", "customers"]
+    assert customers.joins == ["customers cu ON c.customer_id = cu.customer_id"]
+
+
 # --- staged drafts -----------------------------------------------------------------------
 
 

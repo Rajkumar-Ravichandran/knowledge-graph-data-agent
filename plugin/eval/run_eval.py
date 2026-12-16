@@ -79,6 +79,7 @@ REFUSAL_MARKERS = (
     "can't answer",
     "unable to answer",
     "no data",
+    "unavailable",
     "does not contain",
     "doesn't contain",
     "not in the warehouse",
@@ -683,6 +684,18 @@ def score_answer(
     if checks.get("must_mention"):
         res.checks.append(check_must_mention(answer, checks["must_mention"]))
 
+    if record.get("plan_error"):
+        if prompt.get("gold_sql"):
+            res.checks.extend(check_must_filter(sql, checks.get("must_filter") or []))
+            res.checks.extend(check_forbid_sql(sql, checks.get("forbid_sql") or []))
+            res.checks.append(
+                CheckResult("resolved_plan", False, "SQL did not match the resolved KG plan")
+            )
+            res.checks.append(
+                CheckResult("result_match", False, "SQL was rejected before execution")
+            )
+        return res
+
     if prompt.get("gold_sql"):
         res.checks.extend(check_must_filter(sql, checks.get("must_filter") or []))
         res.checks.extend(check_forbid_sql(sql, checks.get("forbid_sql") or []))
@@ -696,16 +709,14 @@ def score_answer(
             if gold_df is None:
                 gold_df = run_sql(prompt["gold_sql"])
         except Exception as e:  # noqa: BLE001
-            res.error = f"gold_sql failed: {type(e).__name__}: {e}"
+            res.error = f"gold_sql failed: {type(e).__name__}"
             return res
         try:
             cand = run_sql(sql)
         except Exception as e:  # noqa: BLE001
             rejected = isinstance(e, _rejection_types() or ())
             what = "agent SQL rejected by executor" if rejected else "agent SQL failed"
-            res.checks.append(
-                CheckResult("result_match", False, f"{what}: {type(e).__name__}: {e}")
-            )
+            res.checks.append(CheckResult("result_match", False, f"{what}: {type(e).__name__}"))
             return res
         rel, abs_ = _tolerances(prompt, rel_tol)
         ok, detail = compare_results(gold_df, cand, rel, abs_, bool(prompt.get("ordered")))

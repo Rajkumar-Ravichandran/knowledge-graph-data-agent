@@ -59,7 +59,7 @@ _TIER3 = re.compile(
     # deflection did agents drive" (a value question).
     r"\b((?:what|which|who)\s+(?:\w+\s+){0,3}?(?:drove|driv(?:e|es|en))|"
     r"(?:drove|driv(?:e|es))\s+(?:the|this|that|these|those|it)|"
-    r"why|root[\s-]+caus\w*|driv(er|ers|ing)|explain|break\s*down|breakdown|compare|comparison|vs\.?|versus|review|across|decompos\w*)\b",
+    r"why|root[\s-]+caus\w*|driv(er|ers|ing)|explain|break\s*down|breakdown|compare|comparison|vs\.?|versus|review|across\s+(?:channels?|segments?|groups?|categories|dimensions)|decompos\w*)\b",
     re.I,
 )
 _GRAIN = [
@@ -78,7 +78,7 @@ _QUARTER = re.compile(r"\bq(\d+)\s*(\d{4})\b", re.I)
 _MONTH_YEAR = re.compile(
     r"\b(" + "|".join(sorted(_MONTHS, key=len, reverse=True)) + r")\.?\s+(\d{4})\b", re.I
 )
-_YEAR = re.compile(r"\b(?:in|for|during|of)\s+(20\d{2})\b(?!-\d)", re.I)
+_YEAR = re.compile(r"\b(?:in|for|during|of|across|throughout|over)\s+(20\d{2})\b(?!-\d)", re.I)
 
 _TIER4_METHODOLOGY = (
     "causal-dag",

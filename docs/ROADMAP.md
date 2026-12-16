@@ -11,9 +11,10 @@ graph with a validator, a deterministic resolver gate, a read-only SQL guard and
 contract (including opt-in case-sensitive matching for quoted identifiers), a metric SQL
 builder, rate/mix root cause analysis, statistics and causal
 estimators behind a Modeling Brief, a deterministic L1 judge, a staged curation flow, voice of
-customer search, a repository crawler, an MCP server, evals, a leak scanner and a Claude Code
-plugin bundle, all running offline on a synthetic DuckDB warehouse. Run `make check` locally
-to validate the baseline eval suites and generated plugin parity; warehouse free text is
+customer search, a repository crawler, an MCP server, evals (including an opt-in local Ollama
+answer runner), a leak scanner and a Claude Code plugin bundle, all running on a synthetic
+DuckDB warehouse. Run `make check` locally to validate the baseline eval suites and generated
+plugin parity; warehouse free text is
 documented as untrusted input throughout the agent guidance.
 
 ## Next
@@ -24,10 +25,6 @@ documented as untrusted input throughout the agent guidance.
 
 **Resolver**
 - Relative windows beyond the current set, guided by resolver eval misses.
-
-**Evals**
-- An answers-mode runner that drives a live LLM agent over `eval/golden.yaml` and records its
-  SQL and answers as JSONL.
 
 **Agent layer**
 - Packaging for more agent clients from the same sources.

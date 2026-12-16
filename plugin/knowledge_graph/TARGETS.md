@@ -34,6 +34,7 @@ Volume has no ITT. It is flagged when it is more than 10% away from plan in eith
 | csat_rate | higher_better | 100 x actual / target | target |
 | nps | higher_better | 100 + (actual - target) | target |
 | contact_volume | neutral | none; variance to plan in % | plan |
+| customer_reach | neutral | none; descriptive count | none |
 
 ## Annual targets by segment
 
