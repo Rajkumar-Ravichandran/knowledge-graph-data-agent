@@ -96,12 +96,55 @@ def test_staged_impact_reports_declared_dependents_and_is_advisory(tmp_path):
 
     report = review.impact("revenue", root)
     assert report["changed_fields"] == ["numerator"]
+    assert report["body_changed"] is False
     assert report["declared_direct_dependents"] == [
         {"node_id": "revenue_query", "node_type": "sql-pattern", "field": "computes_metrics"}
     ]
     assert report["declared_transitive_dependents"] == []
     assert any("No SQL" in warning for warning in report["warnings"])
     assert parse_markdown(metric.read_text())[0]["numerator"] == "sum"
+
+
+def test_staged_impact_detects_body_only_changes(tmp_path):
+    import yaml
+
+    root = tmp_path / "kg"
+    write_node(
+        root,
+        "core/metrics/revenue.md",
+        "---\n"
+        + yaml.safe_dump(
+            {
+                "id": "revenue",
+                "title": "Revenue",
+                "type": "metric",
+                "last_verified": "2026-01-01",
+                "related": [],
+                "table": "orders",
+                "numerator": "sum",
+                "unit": "dollars",
+                "direction": "higher_better",
+                "valid_range": [0, 100],
+                "date_column": "date",
+            },
+            sort_keys=False,
+        )
+        + "---\n\nRevenue means gross order value.\n",
+    )
+    live_meta, _ = parse_markdown((root / "core/metrics/revenue.md").read_text())
+    review.stage(
+        live_meta,
+        "Revenue means net order value after refunds.",
+        "core/metrics/revenue.md",
+        "update",
+        "Clarify refund treatment",
+        root,
+    )
+
+    report = review.impact("revenue", root)
+
+    assert report["changed_fields"] == []
+    assert report["body_changed"] is True
 
 
 def test_frontmatter_errors():

@@ -711,6 +711,9 @@ spa kg review --reject ces --note "Not measured; keep out until the survey asks 
 spa kg review reindex                           # regenerate KG_PENDING_COMMITS.md
 ```
 
+The impact report includes a `body_changed` flag for staged updates. It is `null` for new nodes.
+This flags explanatory text edits. It does not assess their meaning or data impact.
+
 The positional forms (`spa kg review approve ring_back`) work too. What each step does:
 
 - **Approve** validates the draft against its target type, refuses while any `TODO`
