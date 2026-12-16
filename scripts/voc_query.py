@@ -8,7 +8,7 @@ Usage:
     voc_query.py friction [--as-of YYYY-MM-DD] [--recent-days 14]
     voc_query.py --health-check                   # readiness report, exit 1 if not ready
 
-Common options: ``--db PATH`` (default: the demo warehouse), ``--backend tfidf|embedding``,
+Common options: ``--db PATH`` (default: the demo warehouse), ``--backend tfidf|embedding|hybrid``,
 ``--json`` for machine-readable output.
 """
 
@@ -116,12 +116,12 @@ def health_check(db: str, backend: str) -> dict[str, Any]:
             checks["transcripts_error"] = type(exc).__name__
     checks["sentence_transformers"] = has_module("sentence_transformers")
     ready = checks["database_exists"] and checks["transcripts_rows"] > 0
-    if backend == "embedding":
+    if backend in {"embedding", "hybrid"}:
         ready = ready and checks["sentence_transformers"]
     report["ready"] = bool(ready)
     if not ready:
         report["fix"] = "run scripts/voc_setup.sh" + (
-            " --embeddings" if backend == "embedding" else ""
+            " --embeddings" if backend in {"embedding", "hybrid"} else ""
         )
     return report
 
@@ -135,7 +135,7 @@ def _common(suppress: bool) -> argparse.ArgumentParser:
 
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--db", default=d(str(demo_db())), help="DuckDB file with transcripts")
-    common.add_argument("--backend", choices=["tfidf", "embedding"], default=d("tfidf"))
+    common.add_argument("--backend", choices=["tfidf", "embedding", "hybrid"], default=d("tfidf"))
     common.add_argument("--json", action="store_true", default=d(False), help="JSON output")
     common.add_argument("--start", default=d(None), help="first contact date (YYYY-MM-DD)")
     common.add_argument("--end", default=d(None), help="last contact date (YYYY-MM-DD)")
