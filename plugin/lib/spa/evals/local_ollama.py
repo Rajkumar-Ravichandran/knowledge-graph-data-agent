@@ -236,6 +236,128 @@ def _has_predicate(tree: exp.Expression, expected_sql: str) -> bool:
     )
 
 
+def _date_literal(node: exp.Expression) -> str | None:
+    while isinstance(node, (exp.Cast, exp.TryCast, exp.Paren)):
+        node = node.this
+    if isinstance(node, exp.Literal) and node.is_string:
+        value = str(node.this)
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2} 00:00:00(?:\.0+)?", value):
+            return value[:10]
+        return value
+    return None
+
+
+def _conditions_for_select(select: exp.Select) -> list[exp.Expression]:
+    conditions: list[exp.Expression] = []
+    where = select.args.get("where")
+    if where is not None:
+        conditions.append(where.this)
+    return conditions
+
+
+def _date_bounds(
+    condition: exp.Expression, expected_column: exp.Expression, start: str, end: str
+) -> tuple[bool, bool]:
+    if isinstance(condition, exp.Paren):
+        return _date_bounds(condition.this, expected_column, start, end)
+    if isinstance(condition, exp.And):
+        left = _date_bounds(condition.this, expected_column, start, end)
+        right = _date_bounds(condition.expression, expected_column, start, end)
+        return (left[0] or right[0], left[1] or right[1])
+    if isinstance(condition, exp.Or):
+        left = _date_bounds(condition.this, expected_column, start, end)
+        right = _date_bounds(condition.expression, expected_column, start, end)
+        return (left[0] and right[0], left[1] and right[1])
+    if isinstance(condition, exp.Between):
+        matches_column = condition.this.sql(
+            dialect="duckdb", normalize=True
+        ) == expected_column.sql(dialect="duckdb", normalize=True)
+        matches_bounds = (
+            _date_literal(condition.args["low"]) == start
+            and _date_literal(condition.args["high"]) == end
+        )
+        return (True, True) if matches_column and matches_bounds else (False, False)
+    if not isinstance(condition, (exp.GTE, exp.GT, exp.LTE, exp.LT)):
+        return (False, False)
+    left, right = condition.this, condition.expression
+    operator = condition.key
+    if right.sql(dialect="duckdb", normalize=True) == expected_column.sql(
+        dialect="duckdb", normalize=True
+    ):
+        left, right = right, left
+        operator = {"gte": "lte", "gt": "lt", "lte": "gte", "lt": "gt"}[operator]
+    if left.sql(dialect="duckdb", normalize=True) != expected_column.sql(
+        dialect="duckdb", normalize=True
+    ):
+        return (False, False)
+    value = _date_literal(right)
+    return (
+        operator == "gte" and value == start,
+        operator == "lte" and value == end or operator == "lt" and value == _next_iso_day(end),
+    )
+
+
+def _has_date_window(tree: exp.Expression, column_sql: str, start: str, end: str) -> bool:
+    try:
+        expected_column = sqlglot.parse_one(f"SELECT {column_sql}", read="duckdb").expressions[0]
+    except (IndexError, sqlglot.errors.ParseError):
+        return False
+    for select in tree.find_all(exp.Select):
+        for condition in _conditions_for_select(select):
+            lower, upper = _date_bounds(condition, expected_column, start, end)
+            if lower and upper:
+                return True
+    return False
+
+
+def _next_iso_day(value: str) -> str:
+    from datetime import date, timedelta
+
+    return (date.fromisoformat(value) + timedelta(days=1)).isoformat()
+
+
+def _strip_metric_wrappers(expression: exp.Expression) -> exp.Expression:
+    normalized = expression.copy()
+    for _ in range(4):
+        normalized = normalized.transform(
+            lambda node: (
+                node.this
+                if isinstance(node, exp.Paren)
+                or isinstance(node, exp.Cast)
+                and node.to.sql(dialect="duckdb").upper() in {"DOUBLE", "FLOAT", "REAL", "DECIMAL"}
+                else node
+            )
+        )
+    return normalized
+
+
+def _contains_metric_expression(root: exp.Expression, expected: exp.Expression) -> bool:
+    expected_normalized = _strip_metric_wrappers(expected)
+    return any(
+        type(candidate) is type(expected)
+        and _strip_metric_wrappers(candidate) == expected_normalized
+        for candidate in root.walk()
+    )
+
+
+def _expand_output_aliases(
+    root: exp.Expression, aliases: dict[str, exp.Expression]
+) -> exp.Expression:
+    expanded = root.copy()
+    for _ in range(5):
+        updated = expanded.transform(
+            lambda node: (
+                aliases[node.name].copy()
+                if isinstance(node, exp.Column) and not node.table and node.name in aliases
+                else node
+            )
+        )
+        if updated == expanded:
+            break
+        expanded = updated
+    return expanded
+
+
 def _resolved_plan_error(sql: str, resolution: Resolution, graph: Graph) -> str | None:
     """Reject SQL that passes the generic contract but ignores this resolver's plan."""
     try:
@@ -254,10 +376,7 @@ def _resolved_plan_error(sql: str, resolution: Resolution, graph: Graph) -> str 
             if graph.get(metric_id) is not None and graph.get(metric_id).get("date_column")
         }
         if not date_columns or not any(
-            _has_predicate(
-                tree,
-                f"{column} BETWEEN DATE '{resolution.start}' AND DATE '{resolution.end}'",
-            )
+            _has_date_window(tree, column, resolution.start, resolution.end)
             for column in date_columns
         ):
             return "SQL omitted the resolved date window."
@@ -278,26 +397,57 @@ def _resolved_plan_error(sql: str, resolution: Resolution, graph: Graph) -> str 
             return "A resolved dimension filter could not be validated."
         if not _has_predicate(tree, expected):
             return "SQL omitted a resolved dimension filter."
-    for metric_id, definition in resolution.metric_definitions.items():
+    for metric_id in resolution.metric_definitions:
+        metric = graph.get(metric_id)
+        numerator_sql = metric.get("numerator") if metric else None
+        denominator_sql = metric.get("denominator") if metric else None
+        if not numerator_sql:
+            return f"Resolved metric {metric_id} has no documented numerator."
         try:
-            expected = sqlglot.parse_one(f"SELECT {definition}", read="duckdb").expressions[0]
+            numerator = sqlglot.parse_one(f"SELECT {numerator_sql}", read="duckdb").expressions[0]
+            denominator = (
+                sqlglot.parse_one(f"SELECT {denominator_sql}", read="duckdb").expressions[0]
+                if denominator_sql
+                else None
+            )
         except sqlglot.errors.ParseError:
             return "A resolved metric definition could not be validated."
         actual_selects = [
             expression for select in tree.find_all(exp.Select) for expression in select.expressions
         ]
-
-        def strip_parens(expression: exp.Expression) -> exp.Expression:
-            return expression.copy().transform(
-                lambda node: node.this if isinstance(node, exp.Paren) else node
+        alias_candidates: dict[str, list[exp.Expression]] = {}
+        for select in tree.find_all(exp.Select):
+            for projection in select.expressions:
+                if isinstance(projection, exp.Alias):
+                    alias_candidates.setdefault(projection.alias, []).append(projection.this)
+        aliases = {
+            name: candidates[0]
+            for name, candidates in alias_candidates.items()
+            if len(candidates) == 1
+            and not any(
+                not column.table and column.name == name
+                for column in candidates[0].find_all(exp.Column)
             )
-
-        if not any(
-            strip_parens(expression.this if isinstance(expression, exp.Alias) else expression)
-            == strip_parens(expected)
-            for expression in actual_selects
-        ):
-            return f"SQL omitted the resolved metric definition for {metric_id}."
+        }
+        expressions = [
+            selected.this if isinstance(selected, exp.Alias) else selected
+            for selected in actual_selects
+        ]
+        if denominator is None:
+            matched = any(_contains_metric_expression(item, numerator) for item in expressions)
+        else:
+            matched = any(
+                _contains_metric_expression(
+                    _expand_output_aliases(division.this, aliases), numerator
+                )
+                and _contains_metric_expression(
+                    _expand_output_aliases(division.expression, aliases), denominator
+                )
+                for item in expressions
+                for division in item.find_all(exp.Div)
+            )
+        if not matched:
+            return f"SQL did not apply the documented formula for {metric_id}."
     for dimension_id in resolution.dimensions:
         node = graph.get(dimension_id)
         column = node.get("column") if node else None
@@ -351,8 +501,11 @@ def _sql_for_prompt(
         "sql. Its value must be a single SELECT statement, or null when the resolution needs "
         "clarification, the question needs no SQL, or the KG lacks required information. Do not "
         "use markdown fences, comments, multiple statements, fabricated constants in place of "
-        "warehouse queries, or write operations. Use a CTE for multi-stage aggregates. Never "
-        "nest aggregate functions at the same query level."
+        "warehouse queries, or write operations. Use a CTE for multi-stage aggregates, then "
+        "always add a complete final SELECT after the CTE. Never end the SQL after a closing "
+        "CTE parenthesis. Without resolved dimensions, return one aggregate row and do not add "
+        "GROUP BY, especially not GROUP BY 1. With dimensions, group by the actual dimension "
+        "columns. Never nest aggregate functions at the same query level."
     )
     value = client.chat_json(
         model,

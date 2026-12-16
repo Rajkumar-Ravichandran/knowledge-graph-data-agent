@@ -79,6 +79,13 @@ Review the answer JSONL beside the scorecard. Scores can vary with the local mod
 and its quantization. The driver is an opt-in experiment and does not change the offline test
 suite or add GitHub Actions.
 
+Repeated runs with the local `qwen3.5:4b` model on 2026-12-16 passed 5–6 of 17 questions
+(29–35%). The latest run passed both definition questions, direct FCR and AHT queries, one
+FCR-by-vendor query, and the out-of-scope refusal. The remaining failures show that this small model does not yet meet
+the full benchmark. They include incomplete CTEs, incorrect SQL results, missing filters, and
+insufficient answer detail. This baseline is evidence for evaluation, not a claim of production
+readiness. The exact answer and scorecard files remain in the local output directory above.
+
 ## Golden prompt schema
 
 ```yaml

@@ -80,6 +80,16 @@ def test_chat_json_sends_non_streaming_json_request_and_parses_result(monkeypatc
     assert result == {"sql": "SELECT 1"}
 
 
+def test_sql_prompt_requires_complete_cte_select_and_prevents_group_by_one(monkeypatch):
+    client = FakeClient({"sql": "SELECT COUNT(*) FROM contacts"})
+    prompt = {"question": "How many contacts?"}
+    result = local_ollama._sql_for_prompt(prompt, "resolved context", client, "model")
+    system = client.calls[0][1][0]["content"]
+    assert "complete final SELECT after the CTE" in system
+    assert "GROUP BY 1" in system
+    assert result == "SELECT COUNT(*) FROM contacts"
+
+
 def test_client_rejects_invalid_json_and_non_object_payload(monkeypatch):
     class Response:
         def __enter__(self):
@@ -268,13 +278,87 @@ def test_resolved_plan_accepts_documented_segment_predicate(graph):
         WHERE c.is_test = FALSE AND cu.plan_tier = 'enterprise'
         AND c.contact_date BETWEEN DATE '2025-01-01' AND DATE '2025-12-31'"""
     assert local_ollama._resolved_plan_error(sql, resolution, graph) == (
-        "SQL omitted the resolved metric definition for fcr_rate."
+        "SQL did not apply the documented formula for fcr_rate."
     )
-    sql = """SELECT SUM(CASE WHEN c.resolved_first_contact THEN 1 ELSE 0 END) / COUNT(*)
+    sql = """SELECT (SUM(CASE WHEN c.resolved_first_contact THEN 1 ELSE 0 END)::DOUBLE / COUNT(*))
         FROM contacts c JOIN customers cu ON c.customer_id = cu.customer_id
         WHERE c.is_test = FALSE AND cu.plan_tier = 'enterprise'
           AND c.contact_date BETWEEN DATE '2025-01-01' AND DATE '2025-12-31'"""
     assert local_ollama._resolved_plan_error(sql, resolution, graph) is None
+
+
+@pytest.mark.parametrize(
+    "predicate",
+    [
+        "c.contact_date > DATE '2025-01-01' AND c.contact_date <= DATE '2025-12-31'",
+        "c.contact_date >= DATE '2025-01-01' OR c.contact_date <= DATE '2025-12-31'",
+        "c.contact_date >= DATE '2025-01-01' AND "
+        "(c.contact_date <= DATE '2025-12-31' OR c.topic = 'login')",
+    ],
+)
+def test_date_window_requires_full_inclusive_range_in_one_and_group(predicate):
+    tree = local_ollama.sqlglot.parse_one(
+        f"SELECT COUNT(*) FROM contacts c WHERE {predicate}", read="duckdb"
+    )
+    assert not local_ollama._has_date_window(tree, "c.contact_date", "2025-01-01", "2025-12-31")
+    joined = local_ollama.sqlglot.parse_one(
+        "SELECT COUNT(*) FROM contacts c LEFT JOIN customers cu "
+        "ON c.customer_id = cu.customer_id "
+        "AND c.contact_date >= DATE '2025-01-01' "
+        "AND c.contact_date <= DATE '2025-12-31'",
+        read="duckdb",
+    )
+    assert not local_ollama._has_date_window(joined, "c.contact_date", "2025-01-01", "2025-12-31")
+
+
+def test_date_window_accepts_date_literals_reversed_bounds_and_exclusive_next_day():
+    tree = local_ollama.sqlglot.parse_one(
+        "SELECT COUNT(*) FROM contacts c WHERE DATE '2025-01-01' <= c.contact_date "
+        "AND TIMESTAMP '2026-01-01 00:00:00' > c.contact_date",
+        read="duckdb",
+    )
+    assert local_ollama._has_date_window(tree, "c.contact_date", "2025-01-01", "2025-12-31")
+
+
+def test_date_bounds_in_where_and_join_on_do_not_combine():
+    tree = local_ollama.sqlglot.parse_one(
+        "SELECT COUNT(*) FROM contacts c JOIN customers cu "
+        "ON c.customer_id = cu.customer_id AND c.contact_date <= DATE '2025-12-31' "
+        "WHERE c.contact_date >= DATE '2025-01-01'",
+        read="duckdb",
+    )
+    assert not local_ollama._has_date_window(tree, "c.contact_date", "2025-01-01", "2025-12-31")
+
+
+def test_metric_validator_requires_numerator_and_denominator_in_same_ratio(graph):
+    resolution = local_ollama.resolve("What was FCR in 2025?", graph)
+    query = """SELECT SUM(CASE WHEN c.resolved_first_contact THEN 1 ELSE 0 END) AS numerator,
+        COUNT(*) AS denominator,
+        SUM(CASE WHEN c.resolved_first_contact THEN 1 ELSE 0 END) + COUNT(*) AS fcr
+        FROM contacts c WHERE c.is_test = FALSE
+        AND c.contact_date BETWEEN DATE '2025-01-01' AND DATE '2025-12-31'"""
+    assert local_ollama._resolved_plan_error(query, resolution, graph) == (
+        "SQL did not apply the documented formula for fcr_rate."
+    )
+
+
+def test_metric_validator_resolves_cte_output_aliases(graph):
+    resolution = local_ollama.resolve("What was FCR in 2025?", graph)
+    query = """WITH fcr_calc AS (
+        SELECT COUNT(*) AS total_contacts,
+            SUM(CASE WHEN c.resolved_first_contact THEN 1 ELSE 0 END) AS resolved_first_contact
+        FROM contacts c WHERE c.is_test = FALSE
+          AND c.contact_date BETWEEN DATE '2025-01-01' AND DATE '2025-12-31'
+    )
+    SELECT CAST(resolved_first_contact AS DOUBLE) / total_contacts AS fcr_rate
+    FROM fcr_calc"""
+    assert local_ollama._resolved_plan_error(query, resolution, graph) is None
+    query = """SELECT SUM(CASE WHEN c.resolved_first_contact THEN 1 ELSE 0 END) / COUNT(DISTINCT c.customer_id)
+        FROM contacts c WHERE c.is_test = FALSE
+        AND c.contact_date BETWEEN DATE '2025-01-01' AND DATE '2025-12-31'"""
+    assert local_ollama._resolved_plan_error(query, resolution, graph) == (
+        "SQL did not apply the documented formula for fcr_rate."
+    )
 
 
 def test_plan_error_is_scored_without_reexecuting_candidate():
