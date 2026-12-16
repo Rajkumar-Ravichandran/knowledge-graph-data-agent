@@ -188,7 +188,9 @@ def scan_text(
         if denylist is not None:
             for m in denylist.finditer(line):
                 findings.append(Finding(path, lineno, DENYLIST_RULE, mask(m.group(0), keep=1)))
-        if ALLOW_MARKER in line:
+        if ALLOW_MARKER in line and not any(
+            rule.name == "unicode-bidi-control" and rule.pattern.search(line) for rule in rules
+        ):
             continue
         for rule in rules:
             for m in rule.pattern.finditer(line):

@@ -94,6 +94,14 @@ def test_generic_scanner_flags_bidi_controls_without_emitting_hidden_character(c
     assert hidden_control not in finding.format()
 
 
+def test_allow_marker_cannot_suppress_bidi_control_finding():
+    hidden_control = chr(0x202E)
+    [finding] = scan.scan_text(f"visible{hidden_control}hidden  # scan:allow", "SKILL.md")
+
+    assert finding.rule == "unicode-bidi-control"
+    assert hidden_control not in finding.format()
+
+
 def test_findings_are_masked():
     secret = POSITIVES["aws-access-key"].split(" = ")[1]
     [finding] = scan.scan_text(POSITIVES["aws-access-key"], "f.txt")
