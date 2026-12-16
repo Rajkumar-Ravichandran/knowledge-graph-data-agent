@@ -110,10 +110,12 @@ def cmd_kg(a: argparse.Namespace) -> int:
         from spa.kg import review
 
         action, node_id = a.action or "list", a.node_id
+        if a.impact_id:
+            action, node_id = "impact", a.impact_id
         for flag in ("diff", "approve", "reject"):
             if getattr(a, f"{flag}_id"):
                 action, node_id = flag, getattr(a, f"{flag}_id")
-        if action in {"diff", "approve", "reject"} and not node_id:
+        if action in {"diff", "impact", "approve", "reject"} and not node_id:
             raise SpaError(f"`spa kg review {action}` needs a node id")
         if action == "list":
             drafts = review.list_drafts()
@@ -129,6 +131,9 @@ def cmd_kg(a: argparse.Namespace) -> int:
             print(f"Wrote {review.write_pending_index()}")
         elif action == "diff":
             print(review.diff(node_id) or "(no differences)")
+        elif action == "impact":
+            report = review.impact(node_id)
+            print(json.dumps(report, indent=2, sort_keys=True))
         elif action == "approve":
             from spa.kg.index import write_index
 
@@ -489,8 +494,13 @@ def build_parser() -> argparse.ArgumentParser:
     s = ksub.add_parser("show", help="print a node")
     s.add_argument("node_id")
     rv = ksub.add_parser("review", help="curate agent-proposed changes (default: list)")
-    rv.add_argument("action", nargs="?", choices=["list", "diff", "approve", "reject", "reindex"])
+    rv.add_argument(
+        "action", nargs="?", choices=["list", "diff", "impact", "approve", "reject", "reindex"]
+    )
     rv.add_argument("node_id", nargs="?")
+    rv.add_argument(
+        "--impact", dest="impact_id", metavar="ID", help="show staged dependency impact"
+    )
     rv.add_argument(
         "--diff", dest="diff_id", metavar="ID", help="compare a draft with the live node"
     )
