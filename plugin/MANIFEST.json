@@ -57,7 +57,7 @@
       "source": "config/warehouse.yaml"
     },
     "eval/README.md": {
-      "sha256": "d51b0412f5c05c23d720e24e1fa7d1a35da1a7677724e56accc3f73d859891ac",
+      "sha256": "d9b8009c765f88d1feb38fc36e583eb0c17aca5c9d4b714d7de7d3c530d01c4e",
       "source": "eval/README.md"
     },
     "eval/__init__.py": {
@@ -937,7 +937,7 @@
       "source": "src/spa/evals/baseline.py"
     },
     "lib/spa/evals/local_ollama.py": {
-      "sha256": "1e32b7dd66b29fb27931755d8ef0b260b3b81d7389bdddc689985329375563ca",
+      "sha256": "04ca0a2608495b259873851e8d201ac65a3a39ecc717361f815b5e87fd3c57c4",
       "source": "src/spa/evals/local_ollama.py"
     },
     "lib/spa/evals/runner.py": {
