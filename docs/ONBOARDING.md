@@ -705,6 +705,7 @@ Then review:
 ```bash
 spa kg review                                   # list drafts, each with "valid" or its problems
 spa kg review --diff ring_back                  # unified diff against the live node
+spa kg review --impact ring_back                # read-only declared dependency report
 spa kg review --approve ring_back               # validate, write the node, regenerate INDEX.md
 spa kg review --reject ces --note "Not measured; keep out until the survey asks it"
 spa kg review reindex                           # regenerate KG_PENDING_COMMITS.md
@@ -716,6 +717,9 @@ The positional forms (`spa kg review approve ring_back`) work too. What each ste
   placeholder remains, strips the `staging:` block, writes the node to `target_node`, removes
   the draft, regenerates `INDEX.md` and `KG_PENDING_COMMITS.md`. Commit the node and both
   files.
+- **Impact** lists dependents reached through declared graph references. It also lists exact
+  evaluation identifier mentions as uncertain evidence. It does not execute SQL or models,
+  inspect consumers outside the graph, or predict numeric result changes.
 - **Reject** moves the draft to `_staged/_rejected/` with the date and note. Earlier
   rejections with the same name are kept.
 - **`change_type`** `new` refuses an existing target or id; `update` and `deprecate` need the

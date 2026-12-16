@@ -31,7 +31,7 @@ import yaml
 from spa.kg.loader import Graph, Node, load_graph, parse_markdown
 from spa.kg.taxonomy import type_for_path
 from spa.kg.validate import Issue, check_node, table_field_errors
-from spa.paths import KG_ROOT
+from spa.paths import KG_ROOT, REPO_ROOT
 
 STAGING_KEY = "staging"
 STAGING_FIELDS = ("change_type", "target_node", "evidence", "proposed")
@@ -380,6 +380,126 @@ def diff(node_id: str, root: Path | None = None) -> str:
             tofile=f"staged/{d.id}",
         )
     )
+
+
+def impact(node_id: str, root: Path | None = None) -> dict:
+    """Return a read-only, deterministic dependency report for a staged KG change.
+
+    This reports declared graph links and explicit text mentions in evaluation prompts. It does
+    not infer SQL semantics, run queries, or predict whether result values will change.
+    """
+    from spa.kg.validate import REF_FIELDS
+
+    root = Path(root or KG_ROOT)
+    draft = find_draft(node_id, root)
+    graph = load_graph(root)
+    target = draft.target
+    if _safe_target_path(root, target) is None:
+        raise ValueError("Draft target resolves through a symlink or outside the knowledge graph")
+    existing = graph.nodes.get(draft.id)
+    if draft.change_type == "new":
+        changed = None
+    elif existing is not None:
+        changed = existing
+    else:
+        changed = None
+
+    def refs(node: Node) -> list[tuple[str, str]]:
+        found = []
+        for field in REF_FIELDS:
+            values = node.meta.get(field, [])
+            if isinstance(values, str):
+                values = [values]
+            if isinstance(values, list):
+                found.extend((field, str(value)) for value in values)
+        table = node.meta.get("table")
+        if table:
+            found.append(("table", str(table)))
+        return found
+
+    direct = []
+    target_id = existing.id if existing else draft.id
+    for node in graph.nodes.values():
+        if node.id == target_id:
+            continue
+        for field, ref in refs(node):
+            if ref == target_id:
+                direct.append({"node_id": node.id, "node_type": node.type, "field": field})
+    direct.sort(key=lambda item: (item["node_id"], item["field"]))
+
+    # Add validated table ownership links to the dependency graph.
+    adjacency: dict[str, set[str]] = {key: set() for key in graph.nodes}
+    for node in graph.nodes.values():
+        for field, ref in refs(node):
+            if ref in graph.nodes and ref != node.id and field != "queries_tables":
+                adjacency[ref].add(node.id)
+        table = node.meta.get("table")
+        if table in graph.nodes and table != node.id:
+            adjacency[str(table)].add(node.id)
+    paths: dict[str, list[str]] = {}
+    queue = [(target_id, [target_id])]
+    while queue:
+        current, path = queue.pop(0)
+        for dependent in sorted(adjacency.get(current, ())):
+            if dependent in path or dependent in paths:
+                continue
+            next_path = [*path, dependent]
+            paths[dependent] = next_path
+            queue.append((dependent, next_path))
+    transitive = [
+        {"node_id": key, "node_type": graph.nodes[key].type, "path": value}
+        for key, value in sorted(paths.items())
+        if key not in {item["node_id"] for item in direct}
+    ]
+
+    eval_mentions = []
+    eval_root = REPO_ROOT / "eval"
+    for name in ("golden.yaml", "resolver_golden.yaml"):
+        path = eval_root / name
+        if not path.is_file():
+            continue
+        try:
+            data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        except (OSError, yaml.YAMLError) as exc:
+            eval_mentions.append({"file": name, "error": str(exc)})
+            continue
+        cases = data.get("prompts", []) if name == "golden.yaml" else data.get("questions", [])
+        for case in cases if isinstance(cases, list) else []:
+            serialized = yaml.safe_dump(case, sort_keys=True, allow_unicode=True)
+            if re.search(rf"(?<![\w-]){re.escape(target_id)}(?![\w-])", serialized):
+                eval_mentions.append(
+                    {
+                        "file": name,
+                        "case_id": str(case.get("id", "unknown")),
+                        "evidence": "exact identifier mention; not a declared dependency",
+                    }
+                )
+
+    changed_fields = []
+    if changed:
+        proposed = draft.node_meta()
+        changed_fields = sorted(
+            key
+            for key in set(changed.meta) | set(proposed)
+            if changed.meta.get(key) != proposed.get(key)
+        )
+    return {
+        "report_version": 1,
+        "draft": {"id": draft.id, "change_type": draft.change_type, "target": target},
+        "base_node": {"id": changed.id, "path": changed.path.relative_to(root).as_posix()}
+        if changed
+        else None,
+        "changed_fields": changed_fields,
+        "declared_direct_dependents": direct,
+        "declared_transitive_dependents": transitive,
+        "evaluation_identifier_mentions": eval_mentions,
+        "warnings": [
+            "This report covers declared typed references only. Prose and external consumers may contain other dependencies.",
+            "Evaluation identifier mentions are not proven semantic dependencies.",
+            "No SQL, model, or data query was executed. Numeric result impact is unknown.",
+            "A deprecation or update can change meaning even when declared links stay the same.",
+        ],
+    }
 
 
 def check_draft(d: Draft, root: Path) -> list[Issue]:

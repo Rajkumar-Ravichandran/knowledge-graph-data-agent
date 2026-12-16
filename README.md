@@ -187,7 +187,7 @@ The demo domain is an example, not a dependency. To point the template at your o
 | `spa kg validate [--strict] [--fail-stale] [--files ...]` | Validate nodes against `knowledge_graph/SCHEMA.md` (staleness fails only with `--fail-stale`) |
 | `spa kg resolve "<question>" [--json] [--out FILE]` | The mandatory gate: map a question to nodes, tier, window, caveats |
 | `spa kg show <id>` / `spa kg index` | Print a node / regenerate `INDEX.md` |
-| `spa kg review [--diff ID \| --approve ID \| --reject ID --note TEXT \| reindex]` | Curate staged drafts (default: list them) |
+| `spa kg review [--diff ID \| --impact ID \| --approve ID \| --reject ID --note TEXT \| reindex]` | Review staged changes, including declared dependency impact (default: list drafts) |
 | `spa kg draft-table <table> [--domain NAME]` / `spa kg drift` | Stage a table node from the live schema / compare table nodes with the warehouse |
 | `spa sql "<sql>"` (or `--sql`, `-f FILE`, `--stdin`) `[--format table\|json\|csv] [--no-cache] [--case-sensitive-quoted-identifiers]` | One read-only, contract-checked query |
 | `spa metric <id> --start --end [--segment] [--by] [--filter d=v] [--grain] [--show-sql]` | A metric computed from its KG definition |
