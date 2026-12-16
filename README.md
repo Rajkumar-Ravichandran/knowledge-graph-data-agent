@@ -129,7 +129,7 @@ flowchart LR
 | MCP server over the graph (markdown default, optional Neo4j) | `mcp_server/` | `python -m mcp_server --list-tools` |
 | Graph export and offline HTML view | `graph/` | `python graph/visualize.py --out ~/.spa/output/kg.html` |
 | Evals: golden SQL, trap queries, resolver and RCA suites | `eval/`, `src/spa/evals/` | `spa eval`, `spa eval-agent` |
-| Leak scanner with a private denylist | `scripts/scan_sensitive.py` | `spa scan` |
+| Leak scanner for secrets, private names, and Unicode bidirectional controls | `scripts/scan_sensitive.py` | `spa scan` |
 | Plugin bundle built from the sources | `scripts/build_plugin.py`, `plugin/` | `python scripts/build_plugin.py` |
 | Environment check | `src/spa/doctor.py` | `spa doctor` |
 

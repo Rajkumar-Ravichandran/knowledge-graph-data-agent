@@ -2,7 +2,8 @@
 
 Scans git-tracked files plus untracked files that are not ignored (falls back to a directory walk
 outside git). Generic rules ship with the repo: cloud keys, private keys, bearer/API tokens, JWTs,
-non-placeholder emails, private IPs, internal-looking URLs and 12-digit account IDs.
+non-placeholder emails, private IPs, internal-looking URLs, 12-digit account IDs, and Unicode
+bidirectional controls that can make text display in a misleading order.
 
 An optional private denylist adds organisation-specific terms. It is read from ``$SPA_DENYLIST``
 or ``~/.spa/denylist.txt`` (one case-insensitive term per line, ``#`` comments allowed), must live
@@ -87,6 +88,7 @@ def _secret_value_ok(m: re.Match[str]) -> bool:
 
 
 RULES: list[Rule] = [
+    Rule("unicode-bidi-control", re.compile(r"[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")),
     Rule("aws-access-key", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")),
     Rule(
         "aws-secret-key",

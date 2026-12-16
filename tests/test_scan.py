@@ -82,6 +82,18 @@ def test_allow_marker_suppresses_generic_findings():
     assert scan.scan_text(line, "f.txt") == []
 
 
+@pytest.mark.parametrize(
+    "codepoint",
+    [0x061C, 0x200E, 0x200F, *range(0x202A, 0x202F), *range(0x2066, 0x206A)],
+)
+def test_generic_scanner_flags_bidi_controls_without_emitting_hidden_character(codepoint):
+    hidden_control = chr(codepoint)
+    [finding] = scan.scan_text(f"visible{hidden_control}hidden", "SKILL.md")
+
+    assert finding.rule == "unicode-bidi-control"
+    assert hidden_control not in finding.format()
+
+
 def test_findings_are_masked():
     secret = POSITIVES["aws-access-key"].split(" = ")[1]
     [finding] = scan.scan_text(POSITIVES["aws-access-key"], "f.txt")
