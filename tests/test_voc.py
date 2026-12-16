@@ -220,6 +220,41 @@ def test_hybrid_index_rejects_misaligned_corpora(transcripts):
         HybridIndex(lexical, semantic)
 
 
+def test_hybrid_index_round_trip_preserves_components_and_search(transcripts, tmp_path):
+    lexical = TfidfIndex.build(transcripts.head(3))
+    vectors = np.array([[1, 0], [0, 1], [0.8, 0.6]], dtype=np.float32)
+
+    class FixedEncoder:
+        def encode(self, _texts, **_kwargs):
+            return np.array([[1, 0]], dtype=np.float32)
+
+    semantic = EmbeddingIndex(lexical.meta.copy(), vectors, "local-test-model")
+    semantic._model = FixedEncoder()
+    index = HybridIndex(lexical, semantic, rrf_constant=12, candidate_multiplier=3)
+    path = index.save(tmp_path / "hybrid.npz")
+
+    loaded = load_index(path)
+
+    assert isinstance(loaded, HybridIndex)
+    assert loaded.rrf_constant == 12
+    assert loaded.candidate_multiplier == 3
+    assert loaded.semantic.model_name == "local-test-model"
+    np.testing.assert_array_equal(loaded.semantic.vectors, vectors)
+    loaded.semantic._model = FixedEncoder()
+    original_hits = index.search("charged twice", k=3)
+    loaded_hits = loaded.search("charged twice", k=3)
+    assert [hit.contact_id for hit in loaded_hits] == [hit.contact_id for hit in original_hits]
+    assert [hit.score for hit in loaded_hits] == pytest.approx([hit.score for hit in original_hits])
+
+
+def test_hybrid_index_rejects_bad_embedding_shape(transcripts):
+    lexical = TfidfIndex.build(transcripts.head(3))
+    semantic = EmbeddingIndex(lexical.meta.copy(), np.ones((2, 2), dtype=np.float32))
+
+    with pytest.raises(ValueError, match="one row per hybrid index record"):
+        HybridIndex(lexical, semantic)
+
+
 @pytest.mark.parametrize("kwargs", [{"rrf_constant": 0}, {"candidate_multiplier": 0}])
 def test_hybrid_index_rejects_invalid_fusion_settings(transcripts, kwargs):
     lexical = TfidfIndex.build(transcripts.head(3))

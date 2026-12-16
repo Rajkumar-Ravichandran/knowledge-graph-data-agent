@@ -1,7 +1,7 @@
 """Lexical, semantic, and hybrid search over transcripts.
 
-Lexical and dense indexes share ``encode``, ``search``, and ``save``. The hybrid index composes
-both search backends and exposes ``encode`` and ``search``:
+All indexes expose ``search`` and ``save``. The hybrid index also exposes ``encode`` by composing
+the query representations from both component backends:
 
 * :class:`TfidfIndex` (default) -- a dependency-free TF-IDF index with an inverted list, light
   suffix stemming, unigrams and bigrams, and cosine scoring. Good at keyword-ish queries and
@@ -267,6 +267,11 @@ class HybridIndex:
             raise ValueError(
                 "hybrid indexes must contain the same rows and metadata in the same order"
             )
+        vectors = np.asarray(self.semantic.vectors)
+        if vectors.ndim != 2 or vectors.shape[0] != len(self.lexical.meta):
+            raise ValueError("embedding vectors must have one row per hybrid index record")
+        if not np.isfinite(vectors).all():
+            raise ValueError("embedding vectors must be finite")
         if (
             not isinstance(self.rrf_constant, int)
             or isinstance(self.rrf_constant, bool)
@@ -299,6 +304,30 @@ class HybridIndex:
 
     def __len__(self) -> int:
         return len(self.lexical)
+
+    def save(self, path: str | Path) -> Path:
+        """Save both components as plain arrays in one pickle-free archive."""
+        terms = sorted(self.lexical.postings)
+        lengths = np.array([len(self.lexical.postings[t][0]) for t in terms], np.int64)
+        empty_i, empty_v = np.zeros(0, np.int64), np.zeros(0)
+        arrays = {
+            "tfidf_terms": np.array(terms, dtype=str),
+            "tfidf_idf": np.array([self.lexical.idf[t] for t in terms], float),
+            "tfidf_offsets": np.concatenate([[0], np.cumsum(lengths)]).astype(np.int64),
+            "tfidf_post_idx": np.concatenate(
+                [self.lexical.postings[t][0] for t in terms] or [empty_i]
+            ),
+            "tfidf_post_val": np.concatenate(
+                [self.lexical.postings[t][1] for t in terms] or [empty_v]
+            ),
+            "embedding_vectors": np.asarray(self.semantic.vectors, np.float32),
+        }
+        extra = {
+            "model": self.semantic.model_name,
+            "rrf_constant": self.rrf_constant,
+            "candidate_multiplier": self.candidate_multiplier,
+        }
+        return _write_archive(path, self.backend, self.lexical.meta, arrays, extra)
 
     def encode(self, query: str) -> dict[str, Any]:
         """Return each backend's query representation for inspection."""
@@ -409,7 +438,7 @@ def build_index(
     raise ValueError("backend must be 'tfidf', 'embedding', or 'hybrid'")
 
 
-def load_index(path: str | Path) -> TfidfIndex | EmbeddingIndex:
+def load_index(path: str | Path) -> TfidfIndex | EmbeddingIndex | HybridIndex:
     """Load an index written by ``save``. Plain arrays only: object arrays are refused."""
     try:
         data = np.load(Path(path), allow_pickle=False)
@@ -429,6 +458,26 @@ def load_index(path: str | Path) -> TfidfIndex | EmbeddingIndex:
         return TfidfIndex(meta, dict(zip(terms, map(float, data["idf"]), strict=True)), postings)
     if header["backend"] == "embedding":
         return EmbeddingIndex(meta, data["vectors"], str(header.get("model")))
+    if header["backend"] == "hybrid":
+        terms = [str(term) for term in data["tfidf_terms"]]
+        offsets = data["tfidf_offsets"]
+        indices, values = data["tfidf_post_idx"], data["tfidf_post_val"]
+        postings = {
+            term: (indices[offsets[i] : offsets[i + 1]], values[offsets[i] : offsets[i + 1]])
+            for i, term in enumerate(terms)
+        }
+        lexical = TfidfIndex(
+            meta.copy(),
+            dict(zip(terms, map(float, data["tfidf_idf"]), strict=True)),
+            postings,
+        )
+        semantic = EmbeddingIndex(meta.copy(), data["embedding_vectors"], str(header.get("model")))
+        return HybridIndex(
+            lexical,
+            semantic,
+            header.get("rrf_constant", 60),
+            header.get("candidate_multiplier", 5),
+        )
     raise TypeError(f"{path} has unknown index backend {header['backend']!r}")
 
 
