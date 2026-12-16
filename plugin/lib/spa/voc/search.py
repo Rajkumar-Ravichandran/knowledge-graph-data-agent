@@ -1,12 +1,15 @@
-"""Semantic search over transcripts.
+"""Lexical, semantic, and hybrid search over transcripts.
 
-Two interchangeable backends share the same interface (``encode``, ``search``, ``save``):
+All indexes expose ``search`` and ``save``. The hybrid index also exposes ``encode`` by composing
+the query representations from both component backends:
 
 * :class:`TfidfIndex` (default) -- a dependency-free TF-IDF index with an inverted list, light
   suffix stemming, unigrams and bigrams, and cosine scoring. Good at keyword-ish queries and
   fast to build, so it can be rebuilt on every run.
 * :class:`EmbeddingIndex` -- dense sentence embeddings via the optional
   ``sentence-transformers`` package; better at paraphrases.
+* :class:`HybridIndex` -- runs both indexes and fuses their ranked results with reciprocal rank
+  fusion (RRF). Its scores are ranking scores, not probabilities or cosine similarities.
 
 ``save`` writes a NumPy ``.npz`` archive of plain arrays plus a JSON header, and
 ``load_index`` reads it with ``allow_pickle=False``, so loading an index never runs code.
@@ -87,16 +90,15 @@ def _filter_mask(meta: pd.DataFrame, topic: str | None, start: Any, end: Any) ->
 
 
 def _hits(meta: pd.DataFrame, scores: np.ndarray, k: int, mask: np.ndarray) -> list[SearchHit]:
-    scores = np.where(mask, scores, -np.inf)
-    k = min(k, int(np.isfinite(scores).sum()))
     if k <= 0:
         return []
-    top = np.argpartition(-scores, k - 1)[:k]
-    top = top[np.argsort(-scores[top], kind="stable")]
+    eligible = np.flatnonzero(mask & np.isfinite(scores) & (scores > 0))
+    if not len(eligible):
+        return []
+    # Stable sorting keeps equal-score ordering tied to the source row order.
+    top = eligible[np.argsort(-scores[eligible], kind="stable")[:k]]
     out = []
     for i in top:
-        if scores[i] <= 0:
-            continue
         r = meta.iloc[i]
         out.append(
             SearchHit(
@@ -250,6 +252,125 @@ class EmbeddingIndex:
         return _write_archive(path, self.backend, self.meta, arrays, {"model": self.model_name})
 
 
+@dataclass
+class HybridIndex:
+    """Fuse lexical and dense retrieval without comparing their incompatible raw scores."""
+
+    lexical: TfidfIndex = field(repr=False)
+    semantic: EmbeddingIndex = field(repr=False)
+    rrf_constant: int = 60
+    candidate_multiplier: int = 5
+    backend: str = "hybrid"
+
+    def __post_init__(self) -> None:
+        if not self.lexical.meta.equals(self.semantic.meta):
+            raise ValueError(
+                "hybrid indexes must contain the same rows and metadata in the same order"
+            )
+        vectors = np.asarray(self.semantic.vectors)
+        if vectors.ndim != 2 or vectors.shape[0] != len(self.lexical.meta):
+            raise ValueError("embedding vectors must have one row per hybrid index record")
+        if not np.isfinite(vectors).all():
+            raise ValueError("embedding vectors must be finite")
+        if (
+            not isinstance(self.rrf_constant, int)
+            or isinstance(self.rrf_constant, bool)
+            or self.rrf_constant < 1
+        ):
+            raise ValueError("rrf_constant must be a positive integer")
+        if (
+            not isinstance(self.candidate_multiplier, int)
+            or isinstance(self.candidate_multiplier, bool)
+            or self.candidate_multiplier < 1
+        ):
+            raise ValueError("candidate_multiplier must be a positive integer")
+
+    @classmethod
+    def build(
+        cls,
+        df: pd.DataFrame,
+        text_column: str = "transcript",
+        model_name: str = DEFAULT_EMBEDDING_MODEL,
+        batch_size: int = 64,
+        rrf_constant: int = 60,
+        candidate_multiplier: int = 5,
+    ) -> HybridIndex:
+        """Build both local retrievers. Dense model weights stay in the local model cache."""
+        lexical = TfidfIndex.build(df, text_column=text_column)
+        semantic = EmbeddingIndex.build(
+            df, text_column=text_column, model_name=model_name, batch_size=batch_size
+        )
+        return cls(lexical, semantic, rrf_constant, candidate_multiplier)
+
+    def __len__(self) -> int:
+        return len(self.lexical)
+
+    def save(self, path: str | Path) -> Path:
+        """Save both components as plain arrays in one pickle-free archive."""
+        terms = sorted(self.lexical.postings)
+        lengths = np.array([len(self.lexical.postings[t][0]) for t in terms], np.int64)
+        empty_i, empty_v = np.zeros(0, np.int64), np.zeros(0)
+        arrays = {
+            "tfidf_terms": np.array(terms, dtype=str),
+            "tfidf_idf": np.array([self.lexical.idf[t] for t in terms], float),
+            "tfidf_offsets": np.concatenate([[0], np.cumsum(lengths)]).astype(np.int64),
+            "tfidf_post_idx": np.concatenate(
+                [self.lexical.postings[t][0] for t in terms] or [empty_i]
+            ),
+            "tfidf_post_val": np.concatenate(
+                [self.lexical.postings[t][1] for t in terms] or [empty_v]
+            ),
+            "embedding_vectors": np.asarray(self.semantic.vectors, np.float32),
+        }
+        extra = {
+            "model": self.semantic.model_name,
+            "rrf_constant": self.rrf_constant,
+            "candidate_multiplier": self.candidate_multiplier,
+        }
+        return _write_archive(path, self.backend, self.lexical.meta, arrays, extra)
+
+    def encode(self, query: str) -> dict[str, Any]:
+        """Return each backend's query representation for inspection."""
+        return {"tfidf": self.lexical.encode(query), "embedding": self.semantic.encode(query)}
+
+    def search(
+        self, query: str, k: int = 10, topic: str | None = None, start: Any = None, end: Any = None
+    ) -> list[SearchHit]:
+        """Fuse the top candidate lists with RRF, then return at most ``k`` unique contacts."""
+        if k <= 0:
+            return []
+        candidate_k = max(k, k * self.candidate_multiplier)
+        lists = (
+            self.lexical.search(query, candidate_k, topic=topic, start=start, end=end),
+            self.semantic.search(query, candidate_k, topic=topic, start=start, end=end),
+        )
+        fused: dict[tuple[str, str], float] = {}
+        examples: dict[tuple[str, str], SearchHit] = {}
+        for hits in lists:
+            seen: set[tuple[str, str]] = set()
+            rank = 0
+            for hit in hits:
+                identity = (type(hit.contact_id).__name__, str(hit.contact_id))
+                if identity in seen:
+                    continue
+                seen.add(identity)
+                rank += 1
+                fused[identity] = fused.get(identity, 0.0) + 1.0 / (self.rrf_constant + rank)
+                examples.setdefault(identity, hit)
+        ordered = sorted(fused, key=lambda identity: (-fused[identity], identity))[:k]
+        return [
+            SearchHit(
+                contact_id=examples[key].contact_id,
+                score=fused[key],
+                topic=examples[key].topic,
+                friction_point=examples[key].friction_point,
+                contact_date=examples[key].contact_date,
+                text=examples[key].text,
+            )
+            for key in ordered
+        ]
+
+
 _FORMAT = 1
 
 
@@ -304,18 +425,20 @@ def _read_meta(data: Any, header: dict) -> pd.DataFrame:
 
 def build_index(
     df: pd.DataFrame,
-    backend: Literal["tfidf", "embedding"] = "tfidf",
+    backend: Literal["tfidf", "embedding", "hybrid"] = "tfidf",
     model_name: str = DEFAULT_EMBEDDING_MODEL,
-) -> TfidfIndex | EmbeddingIndex:
+) -> TfidfIndex | EmbeddingIndex | HybridIndex:
     """Build a search index with the requested backend."""
     if backend == "tfidf":
         return TfidfIndex.build(df)
     if backend == "embedding":
         return EmbeddingIndex.build(df, model_name=model_name)
-    raise ValueError("backend must be 'tfidf' or 'embedding'")
+    if backend == "hybrid":
+        return HybridIndex.build(df, model_name=model_name)
+    raise ValueError("backend must be 'tfidf', 'embedding', or 'hybrid'")
 
 
-def load_index(path: str | Path) -> TfidfIndex | EmbeddingIndex:
+def load_index(path: str | Path) -> TfidfIndex | EmbeddingIndex | HybridIndex:
     """Load an index written by ``save``. Plain arrays only: object arrays are refused."""
     try:
         data = np.load(Path(path), allow_pickle=False)
@@ -335,6 +458,26 @@ def load_index(path: str | Path) -> TfidfIndex | EmbeddingIndex:
         return TfidfIndex(meta, dict(zip(terms, map(float, data["idf"]), strict=True)), postings)
     if header["backend"] == "embedding":
         return EmbeddingIndex(meta, data["vectors"], str(header.get("model")))
+    if header["backend"] == "hybrid":
+        terms = [str(term) for term in data["tfidf_terms"]]
+        offsets = data["tfidf_offsets"]
+        indices, values = data["tfidf_post_idx"], data["tfidf_post_val"]
+        postings = {
+            term: (indices[offsets[i] : offsets[i + 1]], values[offsets[i] : offsets[i + 1]])
+            for i, term in enumerate(terms)
+        }
+        lexical = TfidfIndex(
+            meta.copy(),
+            dict(zip(terms, map(float, data["tfidf_idf"]), strict=True)),
+            postings,
+        )
+        semantic = EmbeddingIndex(meta.copy(), data["embedding_vectors"], str(header.get("model")))
+        return HybridIndex(
+            lexical,
+            semantic,
+            header.get("rrf_constant", 60),
+            header.get("candidate_multiplier", 5),
+        )
     raise TypeError(f"{path} has unknown index backend {header['backend']!r}")
 
 
@@ -358,6 +501,7 @@ def hits_to_frame(hits: Sequence[SearchHit]) -> pd.DataFrame:
 __all__ = [
     "DEFAULT_EMBEDDING_MODEL",
     "EmbeddingIndex",
+    "HybridIndex",
     "SearchHit",
     "TfidfIndex",
     "build_index",

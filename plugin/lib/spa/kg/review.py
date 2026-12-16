@@ -476,6 +476,7 @@ def impact(node_id: str, root: Path | None = None) -> dict:
                 )
 
     changed_fields = []
+    body_changed = None
     if changed:
         proposed = draft.node_meta()
         changed_fields = sorted(
@@ -483,6 +484,7 @@ def impact(node_id: str, root: Path | None = None) -> dict:
             for key in set(changed.meta) | set(proposed)
             if changed.meta.get(key) != proposed.get(key)
         )
+        body_changed = changed.body.strip() != draft.body.strip()
     return {
         "report_version": 1,
         "draft": {"id": draft.id, "change_type": draft.change_type, "target": target},
@@ -490,6 +492,7 @@ def impact(node_id: str, root: Path | None = None) -> dict:
         if changed
         else None,
         "changed_fields": changed_fields,
+        "body_changed": body_changed,
         "declared_direct_dependents": direct,
         "declared_transitive_dependents": transitive,
         "evaluation_identifier_mentions": eval_mentions,

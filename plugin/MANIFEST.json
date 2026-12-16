@@ -9,7 +9,7 @@
       "source": ".claude-plugin/plugin.json"
     },
     "AGENTS.md": {
-      "sha256": "47b277a7a5fd86e1e19622c043ca5813ed20e0d70ece59bab1420d811005ce00",
+      "sha256": "e749eff347859c258e116a22fa07f19d4f6a338c2e45f3ab793ed1e81038c897",
       "source": "AGENTS.md"
     },
     "CLAUDE.md": {
@@ -85,7 +85,7 @@
       "source": "hooks/hooks.json"
     },
     "hooks/routing-core.md": {
-      "sha256": "bec76a71dbaca4e8bcdb462c25bef53a3bd092303a2864e78614ac888ae0fd0c",
+      "sha256": "a4a93bb4f44058c799510cb429343b4dc02010e42a5fa768a12914f1c5b730bc",
       "source": "generated"
     },
     "hooks/session_start.sh": {
@@ -977,7 +977,7 @@
       "source": "src/spa/kg/resolve.py"
     },
     "lib/spa/kg/review.py": {
-      "sha256": "7c1a9a0c79ced3c2037b633ef915c51a4920755f9eed1eaa7e7f1284253071ec",
+      "sha256": "aa8c0a1d92bb108c558a4935a8db524e7ab2e0850130549510d36189f036cbbd",
       "source": "src/spa/kg/review.py"
     },
     "lib/spa/kg/taxonomy.py": {
@@ -1061,7 +1061,7 @@
       "source": "src/spa/tracing.py"
     },
     "lib/spa/voc/__init__.py": {
-      "sha256": "f321a9316cdcf38080e4ea98d2820d2145c8d77bb8f9aab8bb6b44d7c9b8fc6d",
+      "sha256": "efc3d338545c181a7b35b343bad98722383ebca516cf72fd6d8f8da7c76acad9",
       "source": "src/spa/voc/__init__.py"
     },
     "lib/spa/voc/friction.py": {
@@ -1069,7 +1069,7 @@
       "source": "src/spa/voc/friction.py"
     },
     "lib/spa/voc/search.py": {
-      "sha256": "85a6044ff250784a4c9da6c285acca272b19a055059678c0713816947f20bab6",
+      "sha256": "ac1bb3cd233dba5b9bb9534da2ed356f5f64639d3c04eb583eaacbafd33ca9bb",
       "source": "src/spa/voc/search.py"
     },
     "lib/spa/voc/store.py": {
@@ -1117,7 +1117,7 @@
       "source": "generated"
     },
     "scripts/voc_query.py": {
-      "sha256": "497c8f5031b97634e96f98fd5eb8d614047f951175cd2c8ec3fcf5c21cfa8ab9",
+      "sha256": "48b2fe16789bf512116ee2ceadab789871f53b032ba17e67f5ed3037fb335579",
       "source": "scripts/voc_query.py"
     },
     "scripts/voc_setup.sh": {
@@ -1149,7 +1149,7 @@
       "source": "skills/daily-brief/SKILL.md"
     },
     "skills/external-kb/SKILL.md": {
-      "sha256": "fa4d256afd7019b40cb2c7db3cd0761c96026a48aabf95b0b56ef3ec8207d3ff",
+      "sha256": "877b7c8c631717524b8b536654f42fc27c798dfcfca593fb68a7182a8ddcf67c",
       "source": "skills/external-kb/SKILL.md"
     },
     "skills/github-crawler/SKILL.md": {
@@ -1165,7 +1165,7 @@
       "source": "skills/judge/SKILL.md"
     },
     "skills/kg-resolver/SKILL.md": {
-      "sha256": "867ed5eb95604d4fa37a8c77762e6efc38aee79aef9c46c7e86f16858dcfc9aa",
+      "sha256": "8740ace3b4854ca59d4eef0e7ef29e34fd3b4691a3956df6b52a90b5be0e42b7",
       "source": "skills/kg-resolver/SKILL.md"
     },
     "skills/metrics/SKILL.md": {

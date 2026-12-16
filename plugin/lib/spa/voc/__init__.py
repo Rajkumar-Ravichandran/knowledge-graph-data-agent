@@ -7,13 +7,14 @@
 """
 
 from spa.voc.friction import FrictionStatus, monitor_friction
-from spa.voc.search import EmbeddingIndex, SearchHit, TfidfIndex, build_index
+from spa.voc.search import EmbeddingIndex, HybridIndex, SearchHit, TfidfIndex, build_index
 from spa.voc.store import load_transcripts
 from spa.voc.trending import detect_trending, topic_counts
 
 __all__ = [
     "EmbeddingIndex",
     "FrictionStatus",
+    "HybridIndex",
     "SearchHit",
     "TfidfIndex",
     "build_index",
