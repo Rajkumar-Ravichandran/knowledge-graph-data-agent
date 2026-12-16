@@ -14,19 +14,23 @@ All notable changes to this project are recorded here. The format follows
 - `AGENT_QUICKSTART.md` and `docs/TEMPLATE_PARITY.md` (public vs internal workflow map).
 - `docs/PUBLISH.md`, `scripts/verify_publish_ready.py`, and `make publish-check` for the
   pre-push gate.
-- Codex project-skill packaging generated from the shared `skills/` sources, with CI parity
+- Codex project-skill packaging generated from the shared `skills/` sources, with local parity
   checks alongside the Claude plugin bundle.
 - `.claude/settings.json` so Claude Code loads repo hooks without the plugin bundle.
 - `docs/MAINTAINER_SCOPE.md` for optional planned-work references in parity checks.
-- Weekly scheduled KG freshness validation with a manual GitHub Actions trigger.
 - Resolver support for `yesterday`, `last month`, and Sunday-based `week to date` periods.
 - Resolver support for year-over-year comparisons expressed with bare years.
 - Resolver support for `last week` and week, month, quarter, and year-to-date windows.
+- Optional localhost-only Ollama evaluation, with a saved resolver artifact, guarded SQL
+  execution, JSONL model answers, and the existing golden scorecard.
+- `customer_reach`, a distinct-customer metric, plus support-contact and year-period resolver
+  phrases used by the live evaluation set.
 
 ### Changed
 
 - Reporting weeks are **Sunday through Saturday** (`spa.periods`, KG `operating-calendar`).
-- CI runs `eval-agent`, plugin parity, and installs `.[dev,stats,mcp,graph]`.
+- Quality checks run locally through `make check`; this repository contains no GitHub Actions
+  workflow files.
 - Maintainer planning files removed from the tree (archived outside the repo before publish).
 
 ### Security

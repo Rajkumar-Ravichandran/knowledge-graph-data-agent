@@ -162,7 +162,28 @@ def test_must_mention_alternatives_case_insensitive():
 
 def test_is_refusal():
     assert run_eval.is_refusal("Revenue is not available in this warehouse.")
+    assert run_eval.is_refusal("Information is unavailable in the knowledge graph.")
     assert not run_eval.is_refusal("Revenue was $4.2M in Q3.")
+
+
+def test_answer_score_does_not_expose_executor_error_text():
+    prompt = {
+        "id": "safe_error",
+        "tier": 2,
+        "category": "single_metric",
+        "gold_sql": "SELECT 1",
+        "checks": {},
+    }
+
+    def failing_executor(_sql):
+        raise RuntimeError("warehouse detail includes private-secret-value")
+
+    result = run_eval.score_answer(
+        prompt, {"id": "safe_error", "sql": "SELECT 1", "answer": ""}, failing_executor
+    )
+
+    assert result.error == "gold_sql failed: RuntimeError"
+    assert "private-secret-value" not in repr(result.to_dict())
 
 
 # ------------------------------------------------------------------ golden schema

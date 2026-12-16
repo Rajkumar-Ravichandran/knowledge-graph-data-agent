@@ -7,10 +7,12 @@ against gold SQL.
 spa data generate                                   # build the demo warehouse
 python -m eval.run_eval --mode gold                 # offline self-consistency check
 python -m eval.run_eval --mode answers --answers my_agent_answers.jsonl
+python -m spa.evals.local_ollama --model qwen3.5:4b # live local-model evaluation
 ```
 
-Both modes write `scorecard_<mode>.json` and `scorecard_<mode>.md` to `$SPA_HOME/output/eval/`
-(override with `--out`) and exit with code 1 if any prompt fails, 2 on usage errors.
+The gold and answers modes write `scorecard_<mode>.json` and `scorecard_<mode>.md` to
+`$SPA_HOME/output/eval/` (override with `--out`) and exit with code 1 if any prompt fails, 2 on
+usage errors.
 
 ## Files
 
@@ -47,6 +49,35 @@ against the gold result (`result_match`). Matching is tolerant:
 
 The answer text is then checked for `must_mention` terms and, for out-of-scope prompts, a refusal.
 A prompt with no line in the answers file fails as `no answer`.
+
+## Run a local model
+
+The optional Ollama driver generates answers for the golden set and then uses the same
+`answers` scorer. It does not need an API key, download a model, or send prompts to a remote
+host. The driver accepts only `http://127.0.0.1:11434` or `http://[::1]:11434`. It does not
+follow HTTP redirects.
+
+```bash
+ollama serve
+ollama pull qwen3.5:4b                 # run only if this model is not installed
+spa data generate                      # run only when the synthetic warehouse is missing
+python -m spa.evals.local_ollama --model qwen3.5:4b
+```
+
+Use `--ids fcr_2025,aht_by_channel` to run a subset. Use `--timeout` to change the per-request
+timeout. The command checks that the exact
+model name is installed and never pulls it. For every SQL question, it runs the deterministic KG
+resolver first, asks the model for one query, and executes that query through the guarded `spa`
+SQL executor. It then asks the model to explain the returned rows. Definition and refusal
+questions use KG context without SQL. The JSONL file records the query, answer, model name, and
+resolver result. JSONL and scorecards are written under
+`$SPA_HOME/output/eval/local-ollama/<run-id>/`, outside the repository.
+
+The score checks required answer terms or refusal markers and compares SQL result rows with the
+gold query. It does not prove that every sentence in a free-form answer is factually supported.
+Review the answer JSONL beside the scorecard. Scores can vary with the local model, its version,
+and its quantization. The driver is an opt-in experiment and does not change the offline test
+suite or add GitHub Actions.
 
 ## Golden prompt schema
 
