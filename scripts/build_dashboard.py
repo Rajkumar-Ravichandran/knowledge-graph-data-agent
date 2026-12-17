@@ -21,6 +21,7 @@ from pathlib import Path
 from spa.crawler.manifest import Manifest, default_manifest_path
 from spa.kg.freshness import NODE_STALE_DAYS, stale_nodes
 from spa.kg.loader import Graph, load_graph
+from spa.kg.review import list_drafts
 from spa.kg.taxonomy import TYPE_HEADINGS
 from spa.paths import KG_ROOT, REPO_ROOT
 
@@ -52,16 +53,9 @@ def kg_stats(graph: Graph, today: dt.date) -> dict:
             if str(ref) not in graph.nodes
         }
     )
+    drafts = list_drafts(graph.root)
+    staged = Counter(d.path.parent.name for d in drafts)
     staged_root = graph.root / "_staged"
-    staged = (
-        Counter(
-            p.parent.name
-            for p in staged_root.rglob("*.md")
-            if "_rejected" not in p.parts and not p.name.startswith("_")
-        )
-        if staged_root.exists()
-        else Counter()
-    )
     rejected = (
         len(list((staged_root / "_rejected").rglob("*.md")))
         if (staged_root / "_rejected").exists()
@@ -79,6 +73,16 @@ def kg_stats(graph: Graph, today: dt.date) -> dict:
         ),
         "no_caveats": sorted(n.id for n in graph.of_type("metric") if "## Caveats" not in n.body),
         "staged": dict(sorted(staged.items())),
+        "drafts": [
+            {
+                "id": d.id,
+                "title": str(d.meta.get("title", d.id)),
+                "change_type": d.change_type,
+                "target": d.target,
+                "proposed": str(d.staging.get("proposed", "")),
+            }
+            for d in drafts
+        ],
         "rejected": rejected,
         "parse_errors": len(graph.errors),
     }
@@ -134,6 +138,21 @@ def render(kg: dict, crawls: list[dict], today: dt.date) -> str:
     )
     facets = ", ".join(f"{_e(k)}: {v}" for k, v in kg["by_facet"].items())
     staged_list = [f"{k}: {v}" for k, v in kg["staged"].items()]
+    draft_rows = "".join(
+        "<tr>"
+        f"<td><code>{_e(d['id'])}</code><br>{_e(d['title'])}</td>"
+        f"<td>{_e(d['change_type'])}</td><td><code>{_e(d['target'])}</code></td>"
+        f"<td>{_e(d['proposed'])}</td></tr>"
+        for d in kg["drafts"]
+    )
+    draft_table = (
+        "<div class='table-scroll' role='region' aria-label='Staged draft review queue' tabindex='0'>"
+        "<table><thead><tr><th scope='col'>draft</th><th scope='col'>change</th>"
+        "<th scope='col'>proposed target</th><th scope='col'>proposed date</th></tr></thead>"
+        f"<tbody>{draft_rows}</tbody></table></div>"
+        if draft_rows
+        else "<p class='muted'>Nothing awaiting review.</p>"
+    )
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -182,7 +201,8 @@ code{{font-size:13px}}
 <h3>Tables without a mandatory filter</h3>
 {_list(kg["no_filters"], "Every table has a mandatory filter.")}
 <h2>Review queue</h2>
-<p>{staged_total} staged draft(s), {kg["rejected"]} rejected. Review with <code>spa kg review list</code>.</p>
+<p>{staged_total} staged draft(s), {kg["rejected"]} rejected. Review with <code>spa kg review list</code>. Drafts remain staged until a person reviews and approves them.</p>
+{draft_table}
 {_list(staged_list, "Nothing awaiting review.")}
 <h2>Crawler</h2>
 {crawl_html}

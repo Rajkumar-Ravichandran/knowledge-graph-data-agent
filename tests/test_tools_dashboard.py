@@ -63,6 +63,22 @@ def test_dashboard_shows_gaps_and_crawls(tmp_path):
     assert "tables: 1" in page  # one staged draft awaiting review
 
 
+def test_dashboard_lists_staged_drafts_without_approving_them(tmp_path):
+    kg = make_kg(tmp_path / "kg")
+    draft = kg / "_staged" / "lexicon" / "draft.md"
+    draft.parent.mkdir(parents=True)
+    draft.write_text(
+        "---\nid: new_term\ntitle: New term\ntype: lexicon\n"
+        "staging:\n  status: staged\n  change_type: new\n"
+        "  target_node: core/lexicon/new_term.md\n  proposed: 2026-01-09\n---\n\nDraft.\n"
+    )
+    page = dash.build(kg, None, DAY, crawls_on=False)
+    assert "new_term" in page and "New term" in page
+    assert "core/lexicon/new_term.md" in page and "2026-01-09" in page
+    assert "remain staged until a person reviews and approves them" in page
+    assert draft.exists()
+
+
 def test_dashboard_is_deterministic(tmp_path):
     kg = make_kg(tmp_path / "kg")
     assert dash.build(kg, None, DAY, crawls_on=False) == dash.build(kg, None, DAY, crawls_on=False)
