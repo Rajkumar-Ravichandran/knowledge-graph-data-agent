@@ -165,12 +165,46 @@ def test_call_tool_dispatch_and_errors(store, kg):
     assert "missing argument" in tools.call_tool(store, "kg_get_node", {}, kg)["error"]
     assert "unknown tool" in tools.call_tool(store, "kg_drop_all", {}, kg)["error"]
     assert "no node" in tools.call_tool(store, "kg_get_node", {"id": "ghost"}, kg)["error"]
-    assert (
-        "unknown node type" in tools.call_tool(store, "kg_list_by_type", {"type": "x"}, kg)["error"]
-    )
+    assert "must be one of" in tools.call_tool(store, "kg_list_by_type", {"type": "x"}, kg)["error"]
     assert json.dumps(
         tools.call_tool(store, "kg_get_metric_context", {"metric": "rr"}, kg), default=str
     )
+
+
+def test_call_tool_enforces_schema_before_dispatch(store, kg, monkeypatch):
+    def unexpected_search(*_args, **_kwargs):
+        raise AssertionError("invalid arguments reached the store")
+
+    monkeypatch.setattr(store, "search", unexpected_search)
+    cases = [
+        (None, "missing argument(s): query"),
+        (["query"], "arguments must be an object"),
+        ({"query": "rr", "extra": True}, "unknown argument(s): extra"),
+        ({"query": "rr", "limit": True}, "argument 'limit' must be integer"),
+        ({"query": "rr", "limit": 51}, "argument 'limit' must be at most 50"),
+        ({"query": "rr", "limit": 0}, "argument 'limit' must be at least 1"),
+        ({"query": "rr", "type": "widget"}, "argument 'type' must be one of:"),
+    ]
+    for args, expected in cases:
+        result = tools.call_tool(store, "kg_search", args, kg)
+        assert expected in result["error"]
+
+
+def test_call_tool_rejects_malformed_staging_before_writing(store, kg):
+    result = tools.call_tool(
+        store,
+        "kg_stage_draft",
+        {
+            "type": "lexicon",
+            "id": "unsafe-shape",
+            "fields": "title: injected",
+            "body": "Example.",
+            "evidence": "synthetic test",
+        },
+        kg,
+    )
+    assert result == {"error": "argument 'fields' must be object"}
+    assert not (kg / "_staged" / "lexicon" / "unsafe-shape.md").exists()
 
 
 # ---------------------------------------------------------------- staging
