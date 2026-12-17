@@ -79,6 +79,34 @@ Review the answer JSONL beside the scorecard. Scores can vary with the local mod
 and its quantization. The driver is an opt-in experiment and does not change the offline test
 suite or add GitHub Actions.
 
+### Compare the SQL skill with the baseline prompt
+
+This paired experiment runs the same SQL golden prompts with the current local-model prompt and
+with the repository's `skills/sql/SKILL.md` content added as an untrusted JSON data field. It
+keeps the model, resolver, warehouse, SQL executor, and scoring rules the same. It alternates
+which condition runs first across prompts. It does not download a model, use a hosted API, or run
+GitHub Actions.
+
+```bash
+python -m spa.evals.skill_ablation --model qwen3.5:4b
+python -m spa.evals.skill_ablation --model qwen3.5:4b --ids fcr_2025,volume_2025_test_filter
+```
+
+The command requires the exact model to be installed and the synthetic warehouse to exist. It
+does not pull models. Outputs include separate answer files and scorecards for each condition,
+plus `comparison.json` and `comparison.md` under
+`$SPA_HOME/output/eval/skill-ablation/<run-id>/`.
+The command prints progress after each model call and checkpoints completed answer records to
+each condition's `answers.jsonl` file. If a later model call fails, these partial files remain in
+the run directory for diagnosis. A comparison summary is written only after both conditions
+finish.
+
+The comparison reports paired wins, losses, ties, pass rates, and category results for this fixed
+prompt set. Treat these as descriptive results. They do not show that the skill improves other
+models, skill hosts, or user workloads. The experiment tests the effect of adding the SQL skill
+text to the direct Ollama prompt. It does not test skill discovery, host routing, or the complete
+agent tool workflow.
+
 Repeated runs with the local `qwen3.5:4b` model on 2026-12-16 passed 5–6 of 17 questions
 (29–35%). The latest run passed both definition questions, direct FCR and AHT queries, one
 FCR-by-vendor query, and the out-of-scope refusal. The remaining failures show that this small model does not yet meet
