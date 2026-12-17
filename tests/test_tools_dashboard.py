@@ -79,6 +79,22 @@ def test_dashboard_lists_staged_drafts_without_approving_them(tmp_path):
     assert draft.exists()
 
 
+def test_dashboard_escapes_staged_draft_metadata(tmp_path):
+    kg = make_kg(tmp_path / "kg")
+    draft = kg / "_staged" / "lexicon" / "draft.md"
+    draft.parent.mkdir(parents=True)
+    draft.write_text(
+        "---\nid: safe_id\ntitle: '<img src=x onerror=alert(1)>'\ntype: lexicon\n"
+        "staging:\n  status: staged\n  change_type: new\n"
+        "  target_node: '<script>alert(1)</script>'\n  proposed: 2026-01-09\n---\nBody.\n"
+    )
+    page = dash.build(kg, None, DAY, crawls_on=False)
+    assert "&lt;img src=x onerror=alert(1)&gt;" in page
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in page
+    assert "<img src=x onerror=alert(1)>" not in page
+    assert "<script>alert(1)</script>" not in page
+
+
 def test_dashboard_is_deterministic(tmp_path):
     kg = make_kg(tmp_path / "kg")
     assert dash.build(kg, None, DAY, crawls_on=False) == dash.build(kg, None, DAY, crawls_on=False)
