@@ -79,6 +79,13 @@ Enumerations:
 - Every `sql` block in a `sql-pattern` must pass the read-only SQL guard and the query
   contract (mandatory filters present).
 
+## Source provenance audit
+
+Nodes record source IDs in a `## Source` section. `spa kg provenance` reports citation coverage
+by node type and flags IDs that do not exist in `SOURCES.md`. Use `--details` to list nodes
+without a registered citation. Use `--fail-missing` when a workflow requires every live node to
+cite at least one registered source. This audit does not add citations or alter graph files.
+
 ## Body headings
 
 Missing canonical headings are warnings (errors under `--strict`). The list lives in

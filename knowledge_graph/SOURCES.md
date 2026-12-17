@@ -2,7 +2,10 @@
 
 Where the facts in this knowledge graph come from. Nodes cite a source by its id (for example
 "`src-generator`") in their `## Source` section or in a staged draft's `evidence`.
-`tests/test_kg_content.py` checks that every `src-*` id cited in the graph is listed here.
+Run `spa kg provenance` to measure live-node citation coverage and check that every cited id is
+listed here. Add `--details` to list nodes without citations and `--fail-missing` to make any
+missing citation fail the audit. `tests/test_kg_content.py` also checks that cited `src-*` ids
+are listed here.
 
 Everything below describes the fictional Acme Support organisation. In a real deployment,
 replace each entry with the real document, system or role, and keep the id stable.
