@@ -463,10 +463,18 @@ def test_retry_rejects_invalid_delays(delays):
 
 def test_tracing_writes_spans_only_when_enabled(graph, spa_env, monkeypatch, tmp_path):
     traces = spa_env / "traces"
-    before = sum(1 for p in traces.glob("*.jsonl") for _ in p.open()) if traces.exists() else 0
+
+    def read_trace_records():
+        records = []
+        for trace_path in traces.glob("*.jsonl"):
+            with trace_path.open() as trace_file:
+                records.extend(json.loads(line) for line in trace_file)
+        return records
+
+    before = len(read_trace_records())
     monkeypatch.setenv("SPA_TRACE", "1")
     run_sql(OK_SQL, graph, cache=QueryCache(tmp_path))
-    lines = [json.loads(x) for p in traces.glob("*.jsonl") for x in p.open()]
+    lines = read_trace_records()
     assert len(lines) == before + 1
     assert lines[-1]["name"] == "run_sql" and lines[-1]["status"] == "ok"
     assert "rows" in lines[-1] and "df" not in lines[-1]
