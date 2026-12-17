@@ -37,6 +37,10 @@ Register it with your MCP client. `.mcp.json.example` at the repo root has a rea
 }
 ```
 
+The server validates every tool call against its advertised input schema before dispatch. It
+checks required fields, types, enum values, numeric bounds and unexpected top-level fields.
+Invalid calls return an error and do not reach the graph store or draft writer.
+
 ## Tools
 
 | Tool | What it returns |

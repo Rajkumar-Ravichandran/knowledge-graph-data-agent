@@ -107,15 +107,63 @@ def available_tools(store: BaseStore) -> list[dict[str, Any]]:
     return tools
 
 
-def call_tool(store: BaseStore, name: str, args: dict[str, Any] | None, kg_root: Path) -> Any:
+def _schema_error(spec: dict[str, Any], args: Any) -> str | None:
+    """Validate JSON tool arguments before dispatching a potentially mutating call."""
+    schema = spec["inputSchema"]
+    if not isinstance(args, dict):
+        return "arguments must be an object"
+
+    properties = schema.get("properties", {})
+    required = [key for key in schema.get("required", []) if key not in args]
+    if required:
+        return f"missing argument(s): {', '.join(required)}"
+
+    if schema.get("additionalProperties") is False:
+        unknown = sorted(set(args) - set(properties))
+        if unknown:
+            return f"unknown argument(s): {', '.join(unknown)}"
+
+    for key, value in args.items():
+        rule = properties.get(key)
+        if rule is None:
+            continue
+        expected = rule.get("type")
+        if expected == "string":
+            valid_type = isinstance(value, str)
+        elif expected == "integer":
+            valid_type = isinstance(value, int) and not isinstance(value, bool)
+        elif expected == "number":
+            valid_type = isinstance(value, (int, float)) and not isinstance(value, bool)
+        elif expected == "boolean":
+            valid_type = isinstance(value, bool)
+        elif expected == "object":
+            valid_type = isinstance(value, dict)
+        elif expected == "array":
+            valid_type = isinstance(value, list)
+        else:
+            return f"tool schema for {key!r} has unsupported type {expected!r}"
+        if not valid_type:
+            return f"argument {key!r} must be {expected}"
+
+        if "enum" in rule and value not in rule["enum"]:
+            choices = ", ".join(repr(choice) for choice in rule["enum"])
+            return f"argument {key!r} must be one of: {choices}"
+        if "minimum" in rule and value < rule["minimum"]:
+            return f"argument {key!r} must be at least {rule['minimum']}"
+        if "maximum" in rule and value > rule["maximum"]:
+            return f"argument {key!r} must be at most {rule['maximum']}"
+    return None
+
+
+def call_tool(store: BaseStore, name: str, args: Any, kg_root: Path) -> Any:
     """Run one tool. Expected failures come back as {"error": ...}, never as exceptions."""
-    args = args or {}
+    args = {} if args is None else args
     spec = next((t for t in available_tools(store) if t["name"] == name), None)
     if spec is None:
         return {"error": f"unknown tool {name!r}"}
-    missing = [k for k in spec["inputSchema"]["required"] if k not in args]
-    if missing:
-        return {"error": f"missing argument(s): {', '.join(missing)}"}
+    error = _schema_error(spec, args)
+    if error:
+        return {"error": error}
     if hasattr(store, "refresh"):
         store.refresh()
     try:
