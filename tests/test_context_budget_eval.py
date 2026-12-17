@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from eval.run_context_budget_eval import _load_cases, evaluate
+from eval.run_context_budget_eval import _load_cases, evaluate, evaluate_sweep
 from mcp_server.kgstore import MarkdownStore, default_kg_root
 
 EVAL_DIR = Path(__file__).resolve().parents[1] / "eval"
@@ -54,6 +54,32 @@ def test_context_budget_eval_covers_all_metrics_when_full_context_budget_is_allo
     assert report["summary"]["macro_query_aware_f1_delta"] > 0
     assert len(report["by_metric"]) == 7
     assert all(metric["scored_cases"] > 0 for metric in report["by_metric"].values())
+
+
+def test_context_budget_sweep_matches_individual_runs_and_reports_tradeoffs():
+    cases = _load_cases(EVAL_DIR / "context_budget_golden.json")
+    store = MarkdownStore(default_kg_root())
+    ratios = [0.7, 0.9]
+    sweep = evaluate_sweep(cases, store, ratios)
+
+    assert sweep["summary"]["budget_ratios"] == ratios
+    assert sweep["summary"]["all_invariants_pass"]
+    assert [row["scored_cases"] for row in sweep["frontier"]] == [28, 33]
+    for ratio, run in zip(ratios, sweep["runs"], strict=True):
+        assert run["budget_ratio"] == ratio
+        assert run["summary"] == evaluate(cases, store, ratio)["summary"]
+
+
+def test_context_budget_sweep_rejects_invalid_or_duplicate_ratios():
+    cases = _load_cases(EVAL_DIR / "context_budget_golden.json")
+    store = MarkdownStore(default_kg_root())
+
+    with pytest.raises(ValueError, match="finite values"):
+        evaluate_sweep(cases, store, [0.7, float("nan")])
+    with pytest.raises(ValueError, match="unique"):
+        evaluate_sweep(cases, store, [0.7, 0.7])
+    with pytest.raises(ValueError, match="finite values"):
+        evaluate_sweep(cases, store, [True])
 
 
 def test_context_budget_eval_rejects_invalid_schema(tmp_path):

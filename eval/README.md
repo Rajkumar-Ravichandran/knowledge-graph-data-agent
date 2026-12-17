@@ -202,6 +202,21 @@ cases have macro F1 0.537 versus 0.185 for the control, a mean gain of 0.352. Qu
 higher on 25 of the 28 scored cases. Mean output size falls by 31.4%, compared with 31.1% for the
 control. The infeasible cases are reported separately and do not enter the retrieval-score means.
 
+Run a budget sweep to compare coverage, retrieval F1 and payload reduction at several caps:
+
+```bash
+python -m eval.run_context_budget_eval \
+  --budget-ratios 0.6 0.7 0.8 0.9 1.0 \
+  > eval/results/context-budget-frontier-2026-12-17.json
+```
+
+The JSON has a compact `frontier` summary and complete per-case reports for each ratio. In this
+five-point local sweep, 0.7 scored 28 of 36 cases, while 0.9 scored 33 and 1.0 scored all 36. The
+0.7 run had the highest macro F1 among the evaluated points (0.537), but its case coverage was
+lower. At 0.8, the same 28 cases scored and macro F1 was 0.503. A larger budget can add nodes that
+lower precision, so F1 need not increase with the cap. Treat this as a measured trade-off, not a
+universal recommended setting. The saved report records the full per-case results.
+
 These are descriptive scores on manually labeled queries in the included synthetic knowledge
 graph. Queries within one metric are related, so the case win rate is not an independent-trial
 estimate. The results do not measure LLM answer quality, real-user retrieval, or token counts.
