@@ -57,7 +57,7 @@
       "source": "config/warehouse.yaml"
     },
     "eval/README.md": {
-      "sha256": "1076390d9ec2391ae79c1ad4651c801ac327af9f4f231f1506509125b8640299",
+      "sha256": "73ed6e62e6853c8e425e3683faef5ef9a98d2a94117c31e0d5af7035356e3a9b",
       "source": "eval/README.md"
     },
     "eval/__init__.py": {
@@ -77,7 +77,7 @@
       "source": "eval/resolver_golden.yaml"
     },
     "eval/run_context_budget_eval.py": {
-      "sha256": "1e6b93f28c53936a894d1df9302f6c696916008dc6679c659bf225f94e24e11e",
+      "sha256": "0e7ad47dee88b66be4d280a27d973900ff3b8b0f3f9f2dfcccfa79f71bb06bee",
       "source": "eval/run_context_budget_eval.py"
     },
     "eval/run_eval.py": {
@@ -885,7 +885,7 @@
       "source": "src/spa/analytics/stats.py"
     },
     "lib/spa/cli.py": {
-      "sha256": "251b5f5302483babf399dd5f8d3615d55312fedf4776c6658bdf6330a20e15fc",
+      "sha256": "e3473423ac652614d11bce0beb892241ae400b12efc7d9463559a1348e0e41af",
       "source": "src/spa/cli.py"
     },
     "lib/spa/crawler/__init__.py": {
@@ -933,7 +933,7 @@
       "source": "src/spa/doctor.py"
     },
     "lib/spa/errors.py": {
-      "sha256": "5b5e6697484f921d3b6920903e1caa17f40e247572fa9a3bc4771baa2d902b88",
+      "sha256": "513cd4f64c21a598109d64a4246bcae131717cc96cf606fcffb98dcafc00870d",
       "source": "src/spa/errors.py"
     },
     "lib/spa/evals/__init__.py": {
@@ -1045,7 +1045,7 @@
       "source": "src/spa/sql/__init__.py"
     },
     "lib/spa/sql/backends.py": {
-      "sha256": "38d8282915e81f01ccbbf904b013eedde687c50a6c6198319675e1225c0fc0ab",
+      "sha256": "6962109bf11123743aa2cf16a29e0aa8bc572574d41107caf11c66d35a3dbf5d",
       "source": "src/spa/sql/backends.py"
     },
     "lib/spa/sql/builder.py": {
@@ -1065,7 +1065,7 @@
       "source": "src/spa/sql/duckdb_safe.py"
     },
     "lib/spa/sql/executor.py": {
-      "sha256": "e6510f7581c65845e3ae6975a610507a36a1d98e9e9a34d1ffff809512ffaa25",
+      "sha256": "34cbdf7f47b8c607baebaf4fe50616848ec7a2d91b93a8aa9ca4f4ea898394e6",
       "source": "src/spa/sql/executor.py"
     },
     "lib/spa/sql/guard.py": {

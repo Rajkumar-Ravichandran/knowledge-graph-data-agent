@@ -24,7 +24,7 @@ class QueryTimeout(SpaError):
 
 
 class QueryResultTooLarge(SpaError):
-    """A query exceeded the maximum number of rows the local backend can return safely."""
+    """A query exceeded the maximum row count or estimated in-memory result size."""
 
 
 class BackendNotConfigured(SpaError):

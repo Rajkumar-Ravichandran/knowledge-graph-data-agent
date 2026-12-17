@@ -26,6 +26,12 @@ from spa.sql.duckdb_safe import connect_readonly
 
 _PLACEHOLDER = re.compile(r"\$\{([A-Z0-9_]+)\}")
 MAX_RESULT_ROWS = 100_000
+MAX_RESULT_BYTES = 32 * 1024 * 1024
+
+
+def result_size_bytes(df: pd.DataFrame) -> int:
+    """Estimate the in-memory size of a result, including Python string payloads."""
+    return int(df.memory_usage(index=True, deep=True).sum())
 
 
 class Backend(Protocol):
@@ -82,6 +88,7 @@ class DuckDBBackend:
             cursor = con.execute(sql)
             chunks = []
             row_count = 0
+            result_bytes = 0
             while True:
                 chunk = cursor.fetch_df_chunk(1)
                 if chunk.empty:
@@ -92,12 +99,24 @@ class DuckDBBackend:
                         f"Query result exceeds the {MAX_RESULT_ROWS:,}-row limit. "
                         "Filter or aggregate the query before retrying."
                     )
+                result_bytes += result_size_bytes(chunk)
+                if result_bytes > MAX_RESULT_BYTES:
+                    raise QueryResultTooLarge(
+                        f"Query result exceeds the {MAX_RESULT_BYTES:,}-byte limit. "
+                        "Filter or aggregate the query, or shorten large text columns."
+                    )
                 chunks.append(chunk)
-            return (
+            result = (
                 pd.concat(chunks, ignore_index=True)
                 if len(chunks) > 1
                 else (chunks[0] if chunks else cursor.fetch_df())
             )
+            if result_size_bytes(result) > MAX_RESULT_BYTES:
+                raise QueryResultTooLarge(
+                    f"Query result exceeds the {MAX_RESULT_BYTES:,}-byte limit. "
+                    "Filter or aggregate the query, or shorten large text columns."
+                )
+            return result
         except duckdb.InterruptException as e:
             raise QueryTimeout(f"Query exceeded {self.timeout_s:.0f}s") from e
         finally:

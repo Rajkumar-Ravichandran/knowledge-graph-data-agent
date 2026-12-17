@@ -70,12 +70,16 @@ Every query the agent writes goes through one function, `spa.sql.executor.run_sq
 3. **Cache** (`cache.py`): keyed by SQL normalised outside string literals (so `'Chat'` and
    `'chat'` never share an entry), stored as JSON with dtypes, outside the repo.
 4. **Backend** (`backends.py`): DuckDB for the demo, opened read-only with external access
-   disabled, a query timeout and a 100,000-row result limit. Oversized results fail instead of
-   being silently truncated. Databricks, Snowflake, BigQuery and Postgres are stubs that
+   disabled, a query timeout, a 100,000-row result limit, and a 32 MiB estimated in-memory
+   result limit. The byte estimate includes deep Python object sizes. Oversized results fail
+   instead of being silently truncated. Databricks, Snowflake, BigQuery and Postgres are stubs that
    say exactly what to implement; settings come from `config/warehouse.yaml` with `${ENV}`
    placeholders, and `register_backend` plugs in your own adapter
    (see [SETUP_WAREHOUSE.md](SETUP_WAREHOUSE.md)). Transient connection errors are retried
    with backoff; SQL and contract errors never are.
+5. **CLI output** (`cli.py`): SQL and metric results are formatted to a temporary file before
+   stdout. Output above 256 KiB fails without writing a partial result. Raise the limit with
+   `--max-output-bytes` when a larger result is needed.
 
 The **builder** (`builder.py`) writes standard metric SQL from the nodes: the metric's
 expression, the segment's filter, each dimension's column, a breadth-first join path

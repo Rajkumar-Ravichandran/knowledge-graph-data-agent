@@ -6,7 +6,7 @@ import pytest
 
 from spa.errors import BackendNotConfigured, ContractViolation, QueryResultTooLarge, UnsafeSQLError
 from spa.retry import with_retry
-from spa.sql import backends
+from spa.sql import backends, executor
 from spa.sql.cache import QueryCache
 from spa.sql.executor import run_sql
 from spa.sql.schema_cache import SchemaCache, schema_drift
@@ -231,6 +231,13 @@ def test_duckdb_backend_rejects_results_over_row_limit(spa_env):
         backend.query("SELECT * FROM range(100001)")
 
 
+def test_duckdb_backend_rejects_results_over_byte_limit(spa_env, monkeypatch):
+    monkeypatch.setattr(backends, "MAX_RESULT_BYTES", 512)
+
+    with pytest.raises(QueryResultTooLarge, match="512-byte limit"):
+        backends.DuckDBBackend().query("SELECT repeat('x', 1024) AS payload")
+
+
 def test_executor_rejects_oversized_cached_and_custom_backend_results(graph, tmp_path):
     oversized = pd.DataFrame({"n": range(backends.MAX_RESULT_ROWS + 1)})
     cache = QueryCache(tmp_path / "q")
@@ -255,6 +262,34 @@ def test_executor_rejects_oversized_cached_and_custom_backend_results(graph, tmp
             return oversized
 
     with pytest.raises(QueryResultTooLarge, match="Query result"):
+        run_sql(OK_SQL, graph, backend=LargeBackend(), use_cache=False)
+
+
+def test_executor_rejects_large_text_from_cached_and_custom_backends(graph, tmp_path, monkeypatch):
+    monkeypatch.setattr(backends, "MAX_RESULT_BYTES", 128)
+    monkeypatch.setattr(executor, "MAX_RESULT_BYTES", 128)
+    large_text = pd.DataFrame({"text": ["x" * 200]})
+    cache = QueryCache(tmp_path / "large-text-cache")
+    cache.put(OK_SQL, "custom|duckdb|snapshot", large_text)
+
+    class CachedBackend:
+        name, dialect = "custom", "duckdb"
+
+        def cache_token(self):
+            return "snapshot"
+
+        def query(self, sql):
+            raise AssertionError("an oversized cached result must be rejected before querying")
+
+    class LargeBackend:
+        name, dialect = "large", "duckdb"
+
+        def query(self, sql):
+            return large_text
+
+    with pytest.raises(QueryResultTooLarge, match="Cached query result.*128-byte limit"):
+        run_sql(OK_SQL, graph, backend=CachedBackend(), cache=cache)
+    with pytest.raises(QueryResultTooLarge, match="Query result.*128-byte limit"):
         run_sql(OK_SQL, graph, backend=LargeBackend(), use_cache=False)
 
 
@@ -428,10 +463,18 @@ def test_retry_rejects_invalid_delays(delays):
 
 def test_tracing_writes_spans_only_when_enabled(graph, spa_env, monkeypatch, tmp_path):
     traces = spa_env / "traces"
-    before = sum(1 for p in traces.glob("*.jsonl") for _ in p.open()) if traces.exists() else 0
+
+    def read_trace_records():
+        records = []
+        for trace_path in traces.glob("*.jsonl"):
+            with trace_path.open() as trace_file:
+                records.extend(json.loads(line) for line in trace_file)
+        return records
+
+    before = len(read_trace_records())
     monkeypatch.setenv("SPA_TRACE", "1")
     run_sql(OK_SQL, graph, cache=QueryCache(tmp_path))
-    lines = [json.loads(x) for p in traces.glob("*.jsonl") for x in p.open()]
+    lines = read_trace_records()
     assert len(lines) == before + 1
     assert lines[-1]["name"] == "run_sql" and lines[-1]["status"] == "ok"
     assert "rows" in lines[-1] and "df" not in lines[-1]
