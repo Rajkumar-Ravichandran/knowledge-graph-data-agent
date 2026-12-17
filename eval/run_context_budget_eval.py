@@ -72,73 +72,155 @@ def _score_case(store: MarkdownStore, case: dict[str, Any], ratio: float) -> dic
     context = store.metric_context(case["metric"])
     full_chars = len(json.dumps(context, indent=1, default=str))
     budget = max(256, int(full_chars * ratio))
-    packed = budget_metric_context(context, max_chars=budget, query=case["query"])
+    packs = {
+        "query_aware": budget_metric_context(context, max_chars=budget, query=case["query"]),
+        "query_agnostic": budget_metric_context(context, max_chars=budget),
+    }
     failures: list[str] = []
-    if "error" in packed:
-        return {"id": case["id"], "error": packed["error"], "checks": ["pack returned error"]}
+    errors = {name: pack["error"] for name, pack in packs.items() if "error" in pack}
+    if errors:
+        if len(errors) == len(packs) and all(
+            message == "required metric context and deferred-node references exceed max_chars"
+            for message in errors.values()
+        ):
+            return {
+                "id": case["id"],
+                "metric": case["metric"],
+                "query": case["query"],
+                "status": "budget_infeasible",
+                "budget_chars": budget,
+                "minimum_chars": max(pack["minimum_chars"] for pack in packs.values()),
+                "checks": [],
+            }
+        return {
+            "id": case["id"],
+            "status": "error",
+            "errors": errors,
+            "checks": [f"unexpected pack error: {name}" for name in errors],
+        }
 
-    for key in CORE_SECTIONS:
-        if packed.get(key) != context.get(key):
-            failures.append(f"required section changed: {key}")
+    for name, packed in packs.items():
+        for key in CORE_SECTIONS:
+            if packed.get(key) != context.get(key):
+                failures.append(f"{name} required section changed: {key}")
 
-    actual_size = len(json.dumps(packed, indent=1, default=str))
-    if actual_size > budget or packed.get("budget", {}).get("used_chars") != actual_size:
-        failures.append("rendered size does not match the reported size or exceeds the budget")
+        actual_size = len(json.dumps(packed, indent=1, default=str))
+        if actual_size > budget or packed.get("budget", {}).get("used_chars") != actual_size:
+            failures.append(f"{name} size mismatch or budget exceeded")
 
     relevant = case["relevant"]
     total_gold = sum(len(ids) for ids in relevant.values())
-    true_positives = 0
-    included_count = 0
-    deferred_count = 0
-    unresolved_deferred: list[str] = []
+    counts = {name: {"true_positives": 0, "included": 0, "deferred": 0} for name in packs}
     for section in OPTIONAL_SECTIONS:
-        included = _ids(packed.get(section, []))
-        deferred = _ids(packed.get("deferred", {}).get(section, []))
         original = _ids(context.get(section, []))
-        if included & deferred or included | deferred != original:
-            failures.append(f"included and deferred ids do not partition {section}")
         expected = set(relevant.get(section, []))
         if not expected <= original:
             failures.append(f"gold labels include unknown ids in {section}")
-        true_positives += len(included & expected)
-        included_count += len(included)
-        deferred_count += len(deferred)
-        unresolved_deferred.extend(
-            f"{section}.{node_id}" for node_id in deferred if store.get(node_id) is None
-        )
+        for name, packed in packs.items():
+            included = _ids(packed.get(section, []))
+            deferred = _ids(packed.get("deferred", {}).get(section, []))
+            if included & deferred or included | deferred != original:
+                failures.append(f"{name} included and deferred ids do not partition {section}")
+            counts[name]["true_positives"] += len(included & expected)
+            counts[name]["included"] += len(included)
+            counts[name]["deferred"] += len(deferred)
+            unresolved = [node_id for node_id in deferred if store.get(node_id) is None]
+            if unresolved:
+                failures.append(
+                    f"{name} deferred ids cannot be retrieved in {section}: "
+                    + ", ".join(unresolved)
+                )
 
-    if unresolved_deferred:
-        failures.append("deferred ids cannot be retrieved: " + ", ".join(unresolved_deferred))
+    scores = {}
+    for name, values in counts.items():
+        precision = values["true_positives"] / values["included"] if values["included"] else 0.0
+        recall = values["true_positives"] / total_gold if total_gold else 1.0
+        f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+        scores[name] = {
+            "precision": precision,
+            "recall": recall,
+            "f1": f1,
+            "found": values["true_positives"],
+            "included": values["included"],
+            "deferred": values["deferred"],
+        }
 
-    precision = true_positives / included_count if included_count else 0.0
-    recall = true_positives / total_gold if total_gold else 1.0
-    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
-    return {
+    aware = scores["query_aware"]
+    agnostic = scores["query_agnostic"]
+    aware_chars = len(json.dumps(packs["query_aware"], indent=1, default=str))
+    agnostic_chars = len(json.dumps(packs["query_agnostic"], indent=1, default=str))
+    result = {
         "id": case["id"],
         "metric": case["metric"],
         "query": case["query"],
         "full_chars": full_chars,
         "budget_chars": budget,
-        "used_chars": actual_size,
-        "reduction_pct": round((1 - actual_size / full_chars) * 100, 1) if full_chars else 0.0,
-        "relevant_precision": round(precision, 3),
-        "relevant_recall": round(recall, 3),
-        "relevant_f1": round(f1, 3),
-        "relevant_found": true_positives,
+        "used_chars": aware_chars,
+        "query_agnostic_used_chars": agnostic_chars,
+        "reduction_pct": round((1 - aware_chars / full_chars) * 100, 1) if full_chars else 0.0,
+        "query_agnostic_reduction_pct": (
+            round((1 - agnostic_chars / full_chars) * 100, 1) if full_chars else 0.0
+        ),
+        "relevant_precision": round(aware["precision"], 3),
+        "relevant_recall": round(aware["recall"], 3),
+        "relevant_f1": round(aware["f1"], 3),
+        "query_agnostic_precision": round(agnostic["precision"], 3),
+        "query_agnostic_recall": round(agnostic["recall"], 3),
+        "query_agnostic_f1": round(agnostic["f1"], 3),
+        "query_aware_f1_delta": round(aware["f1"] - agnostic["f1"], 3),
+        "relevant_found": aware["found"],
         "relevant_total": total_gold,
-        "included_nodes": included_count,
-        "deferred_nodes": deferred_count,
-        "checks": failures,
+        "included_nodes": aware["included"],
+        "deferred_nodes": aware["deferred"],
     }
+    return {**result, "checks": failures}
 
 
 def evaluate(cases: list[dict[str, Any]], store: MarkdownStore, ratio: float) -> dict[str, Any]:
     results = [_score_case(store, case, ratio) for case in cases]
     scored = [case for case in results if "relevant_f1" in case]
+    infeasible = [case for case in results if case.get("status") == "budget_infeasible"]
+    invalid = [case for case in results if case.get("status") == "error"]
     count = len(scored)
+    by_metric = {}
+    for metric in sorted({case["metric"] for case in results if "metric" in case}):
+        metric_cases = [case for case in results if case.get("metric") == metric]
+        metric_scored = [case for case in metric_cases if "relevant_f1" in case]
+        metric_count = len(metric_scored)
+        by_metric[metric] = {
+            "cases": len(metric_cases),
+            "scored_cases": metric_count,
+            "budget_infeasible_cases": sum(
+                case.get("status") == "budget_infeasible" for case in metric_cases
+            ),
+            "macro_relevant_f1": round(
+                sum(case["relevant_f1"] for case in metric_scored) / metric_count, 3
+            )
+            if metric_count
+            else None,
+            "macro_query_agnostic_f1": round(
+                sum(case["query_agnostic_f1"] for case in metric_scored) / metric_count, 3
+            )
+            if metric_count
+            else None,
+            "macro_query_aware_f1_delta": round(
+                sum(case["query_aware_f1_delta"] for case in metric_scored) / metric_count, 3
+            )
+            if metric_count
+            else None,
+            "query_aware_case_win_rate": round(
+                sum(case["query_aware_f1_delta"] > 0 for case in metric_scored) / metric_count,
+                3,
+            )
+            if metric_count
+            else None,
+        }
     summary = {
         "cases": len(results),
-        "passed_invariants": sum(not case["checks"] for case in results),
+        "scored_cases": count,
+        "budget_infeasible_cases": len(infeasible),
+        "invalid_cases": len(invalid),
+        "passed_invariants": sum(not case["checks"] for case in scored),
         "macro_relevant_precision": round(sum(c["relevant_precision"] for c in scored) / count, 3)
         if count
         else 0.0,
@@ -148,13 +230,33 @@ def evaluate(cases: list[dict[str, Any]], store: MarkdownStore, ratio: float) ->
         "macro_relevant_f1": round(sum(c["relevant_f1"] for c in scored) / count, 3)
         if count
         else 0.0,
+        "macro_query_agnostic_f1": round(sum(c["query_agnostic_f1"] for c in scored) / count, 3)
+        if count
+        else 0.0,
+        "macro_query_aware_f1_delta": round(
+            sum(c["query_aware_f1_delta"] for c in scored) / count, 3
+        )
+        if count
+        else 0.0,
+        "query_aware_case_win_rate": round(
+            sum(c["query_aware_f1_delta"] > 0 for c in scored) / count, 3
+        )
+        if count
+        else 0.0,
         "mean_payload_reduction_pct": round(sum(c["reduction_pct"] for c in scored) / count, 1)
         if count
         else 0.0,
-        "all_invariants_pass": len(scored) == len(results)
-        and all(not case["checks"] for case in results),
+        "mean_query_agnostic_payload_reduction_pct": round(
+            sum(c["query_agnostic_reduction_pct"] for c in scored) / count, 1
+        )
+        if count
+        else 0.0,
+        "all_invariants_pass": bool(scored)
+        and not invalid
+        and all(not case["checks"] for case in scored),
+        "all_cases_scored": len(scored) == len(results),
     }
-    return {"summary": summary, "cases": results}
+    return {"summary": summary, "by_metric": by_metric, "cases": results}
 
 
 def main(argv: list[str] | None = None) -> int:

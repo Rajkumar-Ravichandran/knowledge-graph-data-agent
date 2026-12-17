@@ -146,12 +146,35 @@ python -m eval.run_context_budget_eval --kg-root knowledge_graph --budget-ratio 
 The report measures per-query precision, recall and F1 for labeled optional nodes, plus payload
 reduction. It also checks that the metric and SQL safety core stays unchanged, the size limit is
 respected, included and deferred nodes form a complete partition, and every deferred node remains
-retrievable. The default budget is 70% of the full rendered context. Use `--budget-ratio` to compare
+retrievable. It compares query-aware packing with a query-agnostic pack at the same per-metric
+character cap. The default cap is 70% of the full rendered context. Use `--budget-ratio` to compare
 other settings. No model or network call is used.
 
-These labels are an initial, small benchmark. The retrieval scores do not establish model answer
-quality, and the character reduction is not a token count. Expand the query set and review labels
-before using scores to choose a production budget.
+The current gold set has 36 direct-use queries across all seven metrics. At a 100% cap, all 36
+cases fit. Query-aware packing has macro F1 0.479, compared with 0.236 for the query-agnostic
+control. It has higher F1 on 32 of 36 cases. Mean output size is 18.2% below the full context. The
+query-agnostic control reduces size by 1.4% on average.
+
+| Metric | Cases | Query-aware F1 | Query-agnostic F1 | Query-aware wins |
+|---|---:|---:|---:|---:|
+| AHT | 5 | 0.536 | 0.256 | 5/5 |
+| Contact volume | 7 | 0.372 | 0.170 | 7/7 |
+| CSAT | 5 | 0.436 | 0.313 | 3/5 |
+| Customer reach | 4 | 0.544 | 0.372 | 4/4 |
+| FCR | 8 | 0.404 | 0.167 | 8/8 |
+| NPS | 3 | 0.556 | 0.267 | 1/3 |
+| Transfer rate | 4 | 0.672 | 0.210 | 4/4 |
+
+At the default 70% cap, 28 cases fit. Eight CSAT and NPS cases return a safe budget-infeasible
+result because the required context and all deferred-node references cannot fit. The 28 scored
+cases have macro F1 0.537 versus 0.185 for the control, a mean gain of 0.352. Query-aware F1 is
+higher on 25 of the 28 scored cases. Mean output size falls by 31.4%, compared with 31.1% for the
+control. The infeasible cases are reported separately and do not enter the retrieval-score means.
+
+These are descriptive scores on manually labeled queries in the included synthetic knowledge
+graph. Queries within one metric are related, so the case win rate is not an independent-trial
+estimate. The results do not measure LLM answer quality, real-user retrieval, or token counts.
+Review the per-case labels and budget refusals before using a cap for other knowledge graphs.
 
 ## Adding prompts
 

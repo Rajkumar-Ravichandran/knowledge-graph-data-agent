@@ -1,38 +1,513 @@
 {
   "schema_version": 1,
-  "description": "Hand-labeled, direct-use retrieval targets for query-aware metric context packs.",
-  "labeling_rule": "Label only nodes that directly support the requested breakdown or method. Do not label a node because it appeared in an output.",
+  "description": "Hand-labeled direct-use targets for query-aware context retrieval, evaluated against an equal-budget query-agnostic control.",
+  "labeling_rule": "Label only optional nodes that directly support the requested metric question, breakdown, population, query method, or named finding. Do not label a node because it appeared in an output or because it is merely associated with the metric.",
   "cases": [
     {
       "id": "fcr_vendor_channel",
       "metric": "fcr_rate",
       "query": "FCR by vendor and channel",
-      "labeling_note": "Vendor and channel dimensions define the requested breakdown. The matching vendor/channel SQL pattern and active FCR findings for partner vendors directly support it.",
+      "labeling_note": "Vendor and channel define the breakdown. The matching pattern and partner-vendor findings directly support this question.",
       "relevant": {
-        "dimensions": ["vendor", "channel"],
-        "sql_patterns": ["metric_by_vendor_channel"],
-        "findings": ["partner-b-chat-fcr-drop", "partner-b-structural-fcr-gap"]
+        "dimensions": [
+          "vendor",
+          "channel"
+        ],
+        "sql_patterns": [
+          "metric_by_vendor_channel"
+        ],
+        "findings": [
+          "partner-b-chat-fcr-drop",
+          "partner-b-structural-fcr-gap"
+        ]
       }
     },
     {
       "id": "aht_channel_mix",
       "metric": "aht_minutes",
       "query": "AHT by channel mix in 2025",
-      "labeling_note": "The channel dimension and monthly channel-mix pattern match the breakdown. The active AHT mix finding directly addresses the stated period and explanation.",
+      "labeling_note": "The channel dimension and monthly mix pattern match the breakdown. The AHT finding covers the stated period and explanation.",
       "relevant": {
-        "dimensions": ["channel"],
-        "sql_patterns": ["monthly_aht_by_channel"],
-        "findings": ["aht-mix-shift-2025"]
+        "dimensions": [
+          "channel"
+        ],
+        "sql_patterns": [
+          "monthly_aht_by_channel"
+        ],
+        "findings": [
+          "aht-mix-shift-2025"
+        ]
       }
     },
     {
       "id": "volume_topic_baseline",
       "metric": "contact_volume",
       "query": "weekly contact volume by topic against baseline",
-      "labeling_note": "The topic dimension and topic-volume baseline pattern directly support the requested comparison. The outage finding and account-intensity pattern are outside the query.",
+      "labeling_note": "Topic and the baseline pattern directly support this weekly comparison. The outage finding and account-intensity pattern are outside scope.",
       "relevant": {
-        "dimensions": ["topic"],
-        "sql_patterns": ["topic_volume_vs_baseline"]
+        "dimensions": [
+          "topic"
+        ],
+        "sql_patterns": [
+          "topic_volume_vs_baseline"
+        ]
+      }
+    },
+    {
+      "id": "fcr_topic_quarter",
+      "metric": "fcr_rate",
+      "query": "Quarterly FCR by contact topic",
+      "labeling_note": "Topic defines the requested breakdown and this vetted pattern computes FCR by topic and quarter.",
+      "relevant": {
+        "dimensions": [
+          "topic"
+        ],
+        "sql_patterns": [
+          "fcr_by_topic_quarter"
+        ]
+      }
+    },
+    {
+      "id": "fcr_weekly_trend",
+      "metric": "fcr_rate",
+      "query": "Show the weekly FCR trend",
+      "labeling_note": "The generic weekly trend pattern directly computes the requested time series.",
+      "relevant": {
+        "sql_patterns": [
+          "weekly_metric_trend"
+        ]
+      }
+    },
+    {
+      "id": "fcr_partner_b_chat_drop",
+      "metric": "fcr_rate",
+      "query": "Why did partner B chat FCR drop in August 2025?",
+      "labeling_note": "Vendor and channel identify the affected slice. Both findings describe the incident and its baseline gap; the matching query pattern supports the breakdown.",
+      "relevant": {
+        "dimensions": [
+          "vendor",
+          "channel"
+        ],
+        "sql_patterns": [
+          "metric_by_vendor_channel"
+        ],
+        "findings": [
+          "partner-b-chat-fcr-drop",
+          "partner-b-structural-fcr-gap"
+        ]
+      }
+    },
+    {
+      "id": "fcr_team_transfer",
+      "metric": "fcr_rate",
+      "query": "Compare FCR and transfer rate by support team and vendor",
+      "labeling_note": "Team and vendor define the comparison. The pattern and related transfer-rate metric support the requested paired view.",
+      "relevant": {
+        "dimensions": [
+          "team",
+          "vendor"
+        ],
+        "sql_patterns": [
+          "transfer_rate_by_team"
+        ],
+        "related": [
+          "transfer_rate"
+        ]
+      }
+    },
+    {
+      "id": "fcr_outsourced_vendor",
+      "metric": "fcr_rate",
+      "query": "FCR for outsourced support, split by vendor",
+      "labeling_note": "The outsourced segment defines the population and vendor is the requested split.",
+      "relevant": {
+        "segments": [
+          "outsourced"
+        ],
+        "dimensions": [
+          "vendor"
+        ]
+      }
+    },
+    {
+      "id": "fcr_enterprise",
+      "metric": "fcr_rate",
+      "query": "FCR for enterprise customers",
+      "labeling_note": "The enterprise segment is the only optional node that defines the requested population.",
+      "relevant": {
+        "segments": [
+          "enterprise"
+        ]
+      }
+    },
+    {
+      "id": "fcr_enterprise_repeat",
+      "metric": "fcr_rate",
+      "query": "FCR among enterprise accounts with repeat contacts",
+      "labeling_note": "The enterprise segment and repeat-contact account pattern directly define the population.",
+      "relevant": {
+        "segments": [
+          "enterprise"
+        ],
+        "sql_patterns": [
+          "enterprise_repeat_contact_accounts"
+        ]
+      }
+    },
+    {
+      "id": "aht_mix_decomposition",
+      "metric": "aht_minutes",
+      "query": "Separate the 2025 AHT change into channel mix and within-channel effects",
+      "labeling_note": "The channel dimension and both mix patterns support the requested decomposition. The AHT finding addresses the period and conclusion.",
+      "relevant": {
+        "dimensions": [
+          "channel"
+        ],
+        "sql_patterns": [
+          "monthly_aht_by_channel",
+          "rate_mix_inputs"
+        ],
+        "findings": [
+          "aht-mix-shift-2025"
+        ]
+      }
+    },
+    {
+      "id": "aht_agent_team",
+      "metric": "aht_minutes",
+      "query": "Compare agent AHT by team with tenure and a volume floor",
+      "labeling_note": "The team dimension and agent scorecard pattern support a tenure-aware, volume-qualified comparison.",
+      "relevant": {
+        "dimensions": [
+          "team"
+        ],
+        "sql_patterns": [
+          "agent_scorecard"
+        ]
+      }
+    },
+    {
+      "id": "aht_self_serve",
+      "metric": "aht_minutes",
+      "query": "AHT for self-serve customers",
+      "labeling_note": "The self-serve segment defines the requested population.",
+      "relevant": {
+        "segments": [
+          "self_serve"
+        ]
+      }
+    },
+    {
+      "id": "aht_tier_region",
+      "metric": "aht_minutes",
+      "query": "Break down AHT by plan tier and region",
+      "labeling_note": "Plan tier and region are the requested breakdown dimensions.",
+      "relevant": {
+        "dimensions": [
+          "plan_tier",
+          "region"
+        ]
+      }
+    },
+    {
+      "id": "volume_login_outage",
+      "metric": "contact_volume",
+      "query": "Explain the login contact-volume spike in the week of October 6, 2025",
+      "labeling_note": "Topic and the weekly baseline pattern support diagnosis. The finding identifies the dated login outage.",
+      "relevant": {
+        "dimensions": [
+          "topic"
+        ],
+        "sql_patterns": [
+          "topic_volume_vs_baseline"
+        ],
+        "findings": [
+          "login-outage-volume-spike"
+        ]
+      }
+    },
+    {
+      "id": "volume_enterprise_intensity",
+      "metric": "contact_volume",
+      "query": "Find enterprise accounts with unusually high repeat contacts over the last 90 days",
+      "labeling_note": "The enterprise segment, two account-intensity patterns, and related entity nodes directly support this screening task.",
+      "relevant": {
+        "segments": [
+          "enterprise"
+        ],
+        "sql_patterns": [
+          "account_contact_intensity",
+          "enterprise_repeat_contact_accounts"
+        ],
+        "related": [
+          "contacts"
+        ]
+      }
+    },
+    {
+      "id": "volume_by_region",
+      "metric": "contact_volume",
+      "query": "Contact volume by region",
+      "labeling_note": "Region is the requested breakdown dimension.",
+      "relevant": {
+        "dimensions": [
+          "region"
+        ]
+      }
+    },
+    {
+      "id": "volume_by_channel_vendor",
+      "metric": "contact_volume",
+      "query": "Weekly contacts by channel and vendor",
+      "labeling_note": "Channel and vendor define the requested volume breakdown.",
+      "relevant": {
+        "dimensions": [
+          "channel",
+          "vendor"
+        ]
+      }
+    },
+    {
+      "id": "volume_new_customers",
+      "metric": "contact_volume",
+      "query": "Contact volume for customers in their first 90 days",
+      "labeling_note": "The new-customer segment defines the first-90-day population.",
+      "relevant": {
+        "segments": [
+          "new_customers"
+        ]
+      }
+    },
+    {
+      "id": "volume_by_team",
+      "metric": "contact_volume",
+      "query": "Contact volume by support team",
+      "labeling_note": "Team is the requested breakdown dimension.",
+      "relevant": {
+        "dimensions": [
+          "team"
+        ]
+      }
+    },
+    {
+      "id": "csat_resolution",
+      "metric": "csat_rate",
+      "query": "How does CSAT differ when the contact is resolved on first contact?",
+      "labeling_note": "The resolution-outcome pattern and finding directly compare CSAT with first-contact resolution; the related FCR metric explains the measure.",
+      "relevant": {
+        "sql_patterns": [
+          "csat_by_resolution_outcome"
+        ],
+        "findings": [
+          "csat-tracks-fcr"
+        ],
+        "related": [
+          "fcr_rate"
+        ]
+      }
+    },
+    {
+      "id": "survey_gap_daily",
+      "metric": "csat_rate",
+      "query": "Check daily survey coverage and CSAT around the December 2025 ingestion gap",
+      "labeling_note": "The daily coverage pattern and related survey-gap record directly support this data-quality check.",
+      "relevant": {
+        "sql_patterns": [
+          "survey_coverage_daily"
+        ],
+        "related": [
+          "surveys",
+          "survey-gap-2025-12"
+        ]
+      }
+    },
+    {
+      "id": "csat_by_vendor",
+      "metric": "csat_rate",
+      "query": "Compare CSAT scores across vendors",
+      "labeling_note": "The combined NPS and CSAT vendor pattern and related NPS metric directly support this comparison.",
+      "relevant": {
+        "sql_patterns": [
+          "nps_by_vendor"
+        ],
+        "related": [
+          "nps"
+        ]
+      }
+    },
+    {
+      "id": "csat_by_channel",
+      "metric": "csat_rate",
+      "query": "CSAT by channel",
+      "labeling_note": "Channel is the requested breakdown dimension.",
+      "relevant": {
+        "dimensions": [
+          "channel"
+        ]
+      }
+    },
+    {
+      "id": "csat_by_segment",
+      "metric": "csat_rate",
+      "query": "Compare survey scores by customer segment",
+      "labeling_note": "The survey metric by segment pattern directly supports this comparison.",
+      "relevant": {
+        "sql_patterns": [
+          "survey_metric_by_segment"
+        ]
+      }
+    },
+    {
+      "id": "nps_by_vendor",
+      "metric": "nps",
+      "query": "NPS by vendor",
+      "labeling_note": "The vendor NPS pattern and survey entity support the requested metric breakdown.",
+      "relevant": {
+        "sql_patterns": [
+          "nps_by_vendor"
+        ],
+        "related": [
+          "surveys"
+        ]
+      }
+    },
+    {
+      "id": "nps_by_channel",
+      "metric": "nps",
+      "query": "NPS by support channel",
+      "labeling_note": "Channel is the requested breakdown dimension.",
+      "relevant": {
+        "dimensions": [
+          "channel"
+        ]
+      }
+    },
+    {
+      "id": "nps_by_topic",
+      "metric": "nps",
+      "query": "NPS by contact topic",
+      "labeling_note": "Topic is the requested breakdown dimension.",
+      "relevant": {
+        "dimensions": [
+          "topic"
+        ]
+      }
+    },
+    {
+      "id": "reach_enterprise",
+      "metric": "customer_reach",
+      "query": "Customer reach among enterprise accounts",
+      "labeling_note": "The segment and related customer and enterprise entities define the requested population.",
+      "relevant": {
+        "segments": [
+          "enterprise"
+        ],
+        "related": [
+          "enterprise",
+          "customers"
+        ]
+      }
+    },
+    {
+      "id": "reach_region_tier",
+      "metric": "customer_reach",
+      "query": "Customer reach by region and plan tier",
+      "labeling_note": "The two dimensions define the breakdown. The customer and plan-tier nodes support the measure and interpretation.",
+      "relevant": {
+        "dimensions": [
+          "region",
+          "plan_tier"
+        ],
+        "related": [
+          "customers",
+          "plan_tier"
+        ]
+      }
+    },
+    {
+      "id": "reach_self_serve",
+      "metric": "customer_reach",
+      "query": "Reach among self-serve customers",
+      "labeling_note": "The self-serve segment and related entities directly define the requested population.",
+      "relevant": {
+        "segments": [
+          "self_serve"
+        ],
+        "related": [
+          "customers",
+          "plan_tier"
+        ]
+      }
+    },
+    {
+      "id": "reach_new_customers",
+      "metric": "customer_reach",
+      "query": "Reach for new customers in their first 90 days",
+      "labeling_note": "The new-customer segment and customer entity directly support this population filter.",
+      "relevant": {
+        "segments": [
+          "new_customers"
+        ],
+        "related": [
+          "customers"
+        ]
+      }
+    },
+    {
+      "id": "transfer_team_vendor",
+      "metric": "transfer_rate",
+      "query": "Transfer rate by team and vendor",
+      "labeling_note": "Team and vendor define the slice. The transfer pattern and related FCR metric support the paired operational view.",
+      "relevant": {
+        "dimensions": [
+          "team",
+          "vendor"
+        ],
+        "sql_patterns": [
+          "transfer_rate_by_team"
+        ],
+        "related": [
+          "fcr_rate"
+        ]
+      }
+    },
+    {
+      "id": "transfer_agent_scorecard",
+      "metric": "transfer_rate",
+      "query": "Agent transfer scorecard by team with a minimum volume",
+      "labeling_note": "The team dimension and scorecard pattern cover the requested agent-level volume-qualified result.",
+      "relevant": {
+        "dimensions": [
+          "team"
+        ],
+        "sql_patterns": [
+          "agent_scorecard"
+        ]
+      }
+    },
+    {
+      "id": "transfer_plan_tier",
+      "metric": "transfer_rate",
+      "query": "Transfer rate by customer plan tier",
+      "labeling_note": "Plan tier is the requested breakdown dimension.",
+      "relevant": {
+        "dimensions": [
+          "plan_tier"
+        ]
+      }
+    },
+    {
+      "id": "transfer_outsourced_vendor",
+      "metric": "transfer_rate",
+      "query": "Transfer rate for outsourced support by vendor",
+      "labeling_note": "The outsourced segment defines the population and vendor is the requested split.",
+      "relevant": {
+        "segments": [
+          "outsourced"
+        ],
+        "dimensions": [
+          "vendor"
+        ]
       }
     }
   ]

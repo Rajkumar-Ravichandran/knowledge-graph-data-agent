@@ -1,6 +1,6 @@
 import json
 
-from mcp_server.context_pack import budget_metric_context
+from mcp_server.context_pack import _tokens, budget_metric_context
 
 
 def _context():
@@ -111,3 +111,7 @@ def test_stopword_only_query_is_not_reported_as_query_aware():
     packed = budget_metric_context(_context(), max_chars=2400, query="by the")
 
     assert packed["budget"]["query_aware"] is False
+
+
+def test_query_tokens_match_human_words_in_graph_identifiers():
+    assert _tokens("partner-b_chat plan_tier") == {"partner", "b", "chat", "plan", "tier"}
