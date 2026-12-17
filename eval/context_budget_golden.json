@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "description": "Hand-labeled, direct-use retrieval targets for query-aware metric context packs.",
+  "labeling_rule": "Label only nodes that directly support the requested breakdown or method. Do not label a node because it appeared in an output.",
+  "cases": [
+    {
+      "id": "fcr_vendor_channel",
+      "metric": "fcr_rate",
+      "query": "FCR by vendor and channel",
+      "labeling_note": "Vendor and channel dimensions define the requested breakdown. The matching vendor/channel SQL pattern and active FCR findings for partner vendors directly support it.",
+      "relevant": {
+        "dimensions": ["vendor", "channel"],
+        "sql_patterns": ["metric_by_vendor_channel"],
+        "findings": ["partner-b-chat-fcr-drop", "partner-b-structural-fcr-gap"]
+      }
+    },
+    {
+      "id": "aht_channel_mix",
+      "metric": "aht_minutes",
+      "query": "AHT by channel mix in 2025",
+      "labeling_note": "The channel dimension and monthly channel-mix pattern match the breakdown. The active AHT mix finding directly addresses the stated period and explanation.",
+      "relevant": {
+        "dimensions": ["channel"],
+        "sql_patterns": ["monthly_aht_by_channel"],
+        "findings": ["aht-mix-shift-2025"]
+      }
+    },
+    {
+      "id": "volume_topic_baseline",
+      "metric": "contact_volume",
+      "query": "weekly contact volume by topic against baseline",
+      "labeling_note": "The topic dimension and topic-volume baseline pattern directly support the requested comparison. The outage finding and account-intensity pattern are outside the query.",
+      "relevant": {
+        "dimensions": ["topic"],
+        "sql_patterns": ["topic_volume_vs_baseline"]
+      }
+    }
+  ]
+}

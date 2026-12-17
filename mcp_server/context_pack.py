@@ -69,6 +69,7 @@ def budget_metric_context(
     if query is not None and not isinstance(query, str):
         return {"error": "query must be a string"}
 
+    query_tokens = _tokens(query or "") - _QUERY_STOPWORDS
     result = {key: value for key, value in context.items() if key not in OPTIONAL_SECTIONS}
     deferred: dict[str, list[dict[str, str] | str]] = {}
     for section in OPTIONAL_SECTIONS:
@@ -76,7 +77,11 @@ def budget_metric_context(
         result[section] = []
         deferred[section] = [_reference(item) for item in items]
     result["deferred"] = deferred
-    result["budget"] = {"max_chars": max_chars, "used_chars": 0, "query_aware": bool(query)}
+    result["budget"] = {
+        "max_chars": max_chars,
+        "used_chars": 0,
+        "query_aware": bool(query_tokens),
+    }
 
     # The minimum safe pack has every required section and references for every omitted node.
     minimum = _set_rendered_size(result)
@@ -87,7 +92,6 @@ def budget_metric_context(
             "max_chars": max_chars,
         }
 
-    query_tokens = _tokens(query or "") - _QUERY_STOPWORDS
     section_items: list[tuple[str, list[Any]]] = []
     for section in OPTIONAL_SECTIONS:
         items = list(context.get(section) or [])
@@ -99,21 +103,33 @@ def budget_metric_context(
         )
         section_items.append((section, items))
 
-    # Round-robin across sections so one large catalog cannot consume the whole budget.
-    for index in range(max((len(items) for _, items in section_items), default=0)):
-        for section, items in section_items:
-            if index >= len(items):
-                continue
-            item = items[index]
-            result[section].append(item)
-            ref = _reference(item)
-            deferred[section].remove(ref)
-            used = _set_rendered_size(result)
-            if used > max_chars:
-                result[section].pop()
-                deferred[section].append(ref)
-                _set_rendered_size(result)
-                continue
+    # Prefer relevant nodes across all sections. Round index and section order break ties
+    # so one large catalog cannot crowd out similarly relevant node types.
+    candidates = [
+        (item, section, index, _relevance(item, query_tokens))
+        for section, items in section_items
+        for index, item in enumerate(items)
+    ]
+    if query_tokens:
+        candidates = [candidate for candidate in candidates if candidate[3] > 0]
+    section_order = {name: index for index, (name, _) in enumerate(section_items)}
+    candidates.sort(
+        key=lambda entry: (
+            -entry[3],
+            entry[2],
+            section_order[entry[1]],
+            _reference(entry[0]),
+        )
+    )
+    for item, section, _, _ in candidates:
+        result[section].append(item)
+        ref = _reference(item)
+        deferred[section].remove(ref)
+        used = _set_rendered_size(result)
+        if used > max_chars:
+            result[section].pop()
+            deferred[section].append(ref)
+            _set_rendered_size(result)
 
     # Recount after the final metadata mutation. A digit-boundary change can alter the length.
     used = _set_rendered_size(result)
