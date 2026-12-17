@@ -8,7 +8,7 @@ from collections.abc import Mapping
 from typing import Any
 
 OPTIONAL_SECTIONS = ("segments", "dimensions", "sql_patterns", "findings", "related")
-_TOKEN = re.compile(r"[\w-]+", re.UNICODE)
+_TOKEN = re.compile(r"[\w]+", re.UNICODE)
 _QUERY_STOPWORDS = {"a", "and", "by", "for", "from", "in", "of", "the", "to", "with"}
 
 
@@ -35,7 +35,7 @@ def _tokens(value: Any) -> set[str]:
         text = " ".join(str(part) for part in value)
     else:
         text = str(value or "")
-    return {token.casefold() for token in _TOKEN.findall(text)}
+    return {token.casefold() for token in _TOKEN.findall(text.replace("_", " ").replace("-", " "))}
 
 
 def _relevance(item: Any, query_tokens: set[str]) -> int:
