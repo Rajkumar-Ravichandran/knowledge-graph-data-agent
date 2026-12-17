@@ -4,11 +4,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 from spa.errors import SpaError
 from spa.paths import REPO_ROOT
+
+DEFAULT_MAX_OUTPUT_BYTES = 256 * 1024
 
 
 def _repo_tool(relpath: str):
@@ -34,13 +38,42 @@ def _repo_tool(relpath: str):
     return module
 
 
-def _print_df(df, fmt: str) -> None:
-    if fmt == "json":
-        print(df.to_json(orient="records", date_format="iso", indent=2))
-    elif fmt == "csv":
-        print(df.to_csv(index=False), end="")
-    else:
-        print(df.to_string(index=False) if len(df) else "(no rows)")
+def _positive_int(value: str) -> int:
+    try:
+        parsed = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a positive integer") from exc
+    if parsed < 1:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return parsed
+
+
+def _print_df(df, fmt: str, max_output_bytes: int = DEFAULT_MAX_OUTPUT_BYTES) -> None:
+    if (
+        isinstance(max_output_bytes, bool)
+        or not isinstance(max_output_bytes, int)
+        or max_output_bytes < 1
+    ):
+        raise SpaError("--max-output-bytes must be a positive integer")
+    with tempfile.TemporaryFile(mode="w+", encoding="utf-8", newline="") as output:
+        if fmt == "json":
+            df.to_json(output, orient="records", date_format="iso", indent=2)
+        elif fmt == "csv":
+            df.to_csv(output, index=False)
+        else:
+            output.write(df.to_string(index=False) if len(df) else "(no rows)")
+        output.flush()
+        output_bytes = output.buffer.tell()
+        if output_bytes > max_output_bytes:
+            raise SpaError(
+                f"Formatted output is {output_bytes:,} bytes, above the "
+                f"{max_output_bytes:,}-byte limit. Add a LIMIT or aggregate the query, "
+                "or set a larger --max-output-bytes value."
+            )
+        output.seek(0)
+        shutil.copyfileobj(output, sys.stdout)
+        if fmt == "table" or fmt == "json":
+            print()
 
 
 def cmd_data(a: argparse.Namespace) -> int:
@@ -212,7 +245,7 @@ def cmd_sql(a: argparse.Namespace) -> int:
     )
     for w in res.warnings:
         print(f"WARNING: {w}", file=sys.stderr)
-    _print_df(res.df, a.format)
+    _print_df(res.df, a.format, a.max_output_bytes)
     return 0
 
 
@@ -243,7 +276,7 @@ def cmd_metric(a: argparse.Namespace) -> int:
     res = run_sql(sql, graph)
     for w in res.warnings:
         print(f"WARNING: {w}", file=sys.stderr)
-    _print_df(res.df, a.format)
+    _print_df(res.df, a.format, a.max_output_bytes)
     return 0
 
 
@@ -561,6 +594,12 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("-f", "--file", help="read the query from a file")
     q.add_argument("--stdin", action="store_true", help="read the query from stdin")
     q.add_argument("--format", choices=["table", "json", "csv"], default="table")
+    q.add_argument(
+        "--max-output-bytes",
+        type=_positive_int,
+        default=DEFAULT_MAX_OUTPUT_BYTES,
+        help="maximum formatted result size written to stdout (default: 262144)",
+    )
     q.add_argument("--no-cache", action="store_true")
     q.add_argument(
         "--case-sensitive-quoted-identifiers",
@@ -583,6 +622,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="keep partial first/last periods (adds days_in_period) instead of clipping",
     )
     m.add_argument("--format", choices=["table", "json", "csv"], default="table")
+    m.add_argument(
+        "--max-output-bytes",
+        type=_positive_int,
+        default=DEFAULT_MAX_OUTPUT_BYTES,
+        help="maximum formatted result size written to stdout (default: 262144)",
+    )
     m.add_argument("--show-sql", action="store_true")
     m.set_defaults(fn=cmd_metric)
 

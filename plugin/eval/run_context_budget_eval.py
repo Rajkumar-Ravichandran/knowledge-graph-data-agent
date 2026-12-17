@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 from typing import Any
@@ -259,21 +260,87 @@ def evaluate(cases: list[dict[str, Any]], store: MarkdownStore, ratio: float) ->
     return {"summary": summary, "by_metric": by_metric, "cases": results}
 
 
+def evaluate_sweep(
+    cases: list[dict[str, Any]], store: MarkdownStore, ratios: list[float]
+) -> dict[str, Any]:
+    """Evaluate one relevance set at several relative context budgets."""
+    if not ratios:
+        raise ValueError("budget sweep must contain at least one ratio")
+    if any(
+        isinstance(ratio, bool)
+        or not isinstance(ratio, (int, float))
+        or not math.isfinite(ratio)
+        or not 0 < ratio <= 1
+        for ratio in ratios
+    ):
+        raise ValueError("budget ratios must be finite values greater than 0 and at most 1")
+    if len(set(ratios)) != len(ratios):
+        raise ValueError("budget ratios must be unique")
+
+    runs = []
+    frontier = []
+    for ratio in ratios:
+        report = evaluate(cases, store, ratio)
+        summary = report["summary"]
+        runs.append({"budget_ratio": ratio, **report})
+        frontier.append(
+            {
+                "budget_ratio": ratio,
+                "scored_cases": summary["scored_cases"],
+                "budget_infeasible_cases": summary["budget_infeasible_cases"],
+                "macro_relevant_f1": summary["macro_relevant_f1"],
+                "macro_query_agnostic_f1": summary["macro_query_agnostic_f1"],
+                "macro_query_aware_f1_delta": summary["macro_query_aware_f1_delta"],
+                "mean_payload_reduction_pct": summary["mean_payload_reduction_pct"],
+                "mean_query_agnostic_payload_reduction_pct": summary[
+                    "mean_query_agnostic_payload_reduction_pct"
+                ],
+                "all_invariants_pass": summary["all_invariants_pass"],
+            }
+        )
+
+    return {
+        "summary": {
+            "budget_ratios": ratios,
+            "case_count_per_run": len(cases),
+            "all_invariants_pass": all(row["all_invariants_pass"] for row in frontier),
+        },
+        "frontier": frontier,
+        "runs": runs,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--golden", type=Path, default=DEFAULT_GOLDEN)
     parser.add_argument("--kg-root", type=Path, default=default_kg_root())
-    parser.add_argument("--budget-ratio", type=float, default=0.7)
+    parser.add_argument("--budget-ratio", type=float, help="single relative budget, from >0 to 1")
+    parser.add_argument(
+        "--budget-ratios",
+        type=float,
+        nargs="+",
+        help="evaluate several relative budgets in one run",
+    )
     args = parser.parse_args(argv)
-    if not 0 < args.budget_ratio <= 1:
-        parser.error("--budget-ratio must be greater than 0 and at most 1")
+    if args.budget_ratio is not None and args.budget_ratios is not None:
+        parser.error("use only one of --budget-ratio or --budget-ratios")
+    ratio = 0.7 if args.budget_ratio is None else args.budget_ratio
+    if args.budget_ratios is None and (not math.isfinite(ratio) or not 0 < ratio <= 1):
+        parser.error("--budget-ratio must be finite, greater than 0, and at most 1")
     try:
-        report = evaluate(_load_cases(args.golden), MarkdownStore(args.kg_root), args.budget_ratio)
+        cases = _load_cases(args.golden)
+        store = MarkdownStore(args.kg_root)
+        if args.budget_ratios is not None:
+            report = evaluate_sweep(cases, store, args.budget_ratios)
+            passed = report["summary"]["all_invariants_pass"]
+        else:
+            report = evaluate(cases, store, ratio)
+            passed = report["summary"]["all_invariants_pass"]
     except (OSError, ValueError, json.JSONDecodeError, KeyError) as exc:
         print(f"context budget evaluation failed: {exc}", file=sys.stderr)
         return 2
     print(json.dumps(report, indent=2, sort_keys=True))
-    return 0 if report["summary"]["all_invariants_pass"] else 1
+    return 0 if passed else 1
 
 
 if __name__ == "__main__":
