@@ -11,7 +11,13 @@ import pandas as pd
 from spa.errors import ContractViolation, QueryResultTooLarge
 from spa.kg.loader import Graph, load_graph
 from spa.retry import with_retry
-from spa.sql.backends import MAX_RESULT_ROWS, Backend, get_backend
+from spa.sql.backends import (
+    MAX_RESULT_BYTES,
+    MAX_RESULT_ROWS,
+    Backend,
+    get_backend,
+    result_size_bytes,
+)
 from spa.sql.cache import QueryCache
 from spa.sql.contract import check_contract
 from spa.tracing import span
@@ -78,6 +84,11 @@ def run_sql(
                     f"Cached query result exceeds the {MAX_RESULT_ROWS:,}-row limit. "
                     "Filter or aggregate the query before retrying."
                 )
+            if result_size_bytes(hit) > MAX_RESULT_BYTES:
+                raise QueryResultTooLarge(
+                    f"Cached query result exceeds the {MAX_RESULT_BYTES:,}-byte limit. "
+                    "Filter or aggregate the query, or shorten large text columns."
+                )
             rec.update(cached=True, rows=len(hit))
             return QueryResult(sql, hit, contract.warnings, contract.tables, True, 0.0)
         df = with_retry()(backend.query)(sql)
@@ -85,6 +96,11 @@ def run_sql(
             raise QueryResultTooLarge(
                 f"Query result exceeds the {MAX_RESULT_ROWS:,}-row limit. "
                 "Filter or aggregate the query before retrying."
+            )
+        if result_size_bytes(df) > MAX_RESULT_BYTES:
+            raise QueryResultTooLarge(
+                f"Query result exceeds the {MAX_RESULT_BYTES:,}-byte limit. "
+                "Filter or aggregate the query, or shorten large text columns."
             )
         if cache_enabled:
             cache.put(sql, cache_ns, df)
