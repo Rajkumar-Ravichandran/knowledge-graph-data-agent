@@ -33,3 +33,7 @@ ORDER BY 1, 2
 
 Per-channel AHT is flat all year (phone about 10.6, chat 7.4, email 5.3 minutes) while chat's
 share rises from about 31% in January to about 45% in December.
+
+## Source
+
+- `src-generator` — table structure, literals and mandatory filters used by these queries.

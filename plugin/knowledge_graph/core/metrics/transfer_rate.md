@@ -24,3 +24,8 @@ Share of non-test contacts transferred to another queue.
 ## Caveats
 
 - Strongly coupled to FCR: unresolved contacts are about ten times more likely to transfer.
+
+## Source
+
+- `src-generator` — metric columns and synthetic outcomes are generated here.
+- `src-profiling` — typical ranges and reported metric values come from the profiling queries.

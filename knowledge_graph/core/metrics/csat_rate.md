@@ -25,3 +25,8 @@ Share of survey responses scoring 4 or 5 on the 1-5 satisfaction scale ("top-two
 
 - Dated by `response_date`, not contact date.
 - Low response volume: segments under 30 responses are not reported.
+
+## Source
+
+- `src-generator` — metric columns and synthetic outcomes are generated here.
+- `src-profiling` — typical ranges and reported metric values come from the profiling queries.

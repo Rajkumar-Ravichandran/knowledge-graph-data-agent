@@ -12,3 +12,7 @@ values: [tier1, tier2, billing]
 ## Definition
 
 Breakdown by `a.team`. Values: tier1, tier2, billing.
+
+## Source
+
+- `src-generator` — dimension columns and allowed values are generated here.

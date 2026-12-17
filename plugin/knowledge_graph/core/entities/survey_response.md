@@ -32,3 +32,7 @@ one likelihood-to-recommend score (0-10).
   period are under-filled until the following week; responses for late-December 2025
   contacts land in January 2026.
 - No rows exist for 2025-12-01 to 2025-12-03 (`survey-gap-2025-12`).
+
+## Source
+
+- `src-generator` — entity keys and table relationships are defined by the synthetic warehouse generator.

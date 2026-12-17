@@ -16,3 +16,8 @@ Contacts from customers on the enterprise plan (about 10% of customers).
 ## Caveats
 
 - Small segment: weekly survey metrics often fall below minimum volume.
+
+## Source
+
+- `src-generator` — filter literals and the synthetic records are generated here.
+- `src-ops-interviews` — operational meaning and segment terminology.

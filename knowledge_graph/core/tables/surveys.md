@@ -30,3 +30,7 @@ Survey responses. CSAT and NPS are computed here, dated by `response_date`.
 - Survey metrics are dated by response, not by contact. A weekly CSAT and a weekly FCR
   cover slightly different contacts.
 - See the `survey-gap-2025-12` data incident: no rows for 2025-12-01 to 2025-12-03.
+
+## Source
+
+- `src-generator` — table structure, columns and synthetic records are generated here.

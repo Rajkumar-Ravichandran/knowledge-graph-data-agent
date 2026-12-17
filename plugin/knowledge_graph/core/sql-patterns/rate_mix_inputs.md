@@ -27,3 +27,7 @@ WHERE c.is_test = FALSE
 GROUP BY 1, 2
 ORDER BY 1, 2
 ```
+
+## Source
+
+- `src-generator` — table structure, literals and mandatory filters used by these queries.

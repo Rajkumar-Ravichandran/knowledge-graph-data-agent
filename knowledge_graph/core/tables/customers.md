@@ -30,3 +30,7 @@ Customer dimension. Join to `contacts` to segment support metrics by plan or reg
 ## Caveats
 
 - `region` is uppercase while `plan_tier` is lowercase.
+
+## Source
+
+- `src-generator` — table structure, columns and synthetic records are generated here.

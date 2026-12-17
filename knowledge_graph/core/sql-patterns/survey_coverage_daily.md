@@ -43,3 +43,7 @@ ORDER BY 1
 A normal weekday has 30 to 45 responses. The demo data returns zero rows for 2025-12-01 to
 2025-12-03 (the `survey-gap-2025-12` incident). The calendar spine matters: without it the
 missing days simply do not appear.
+
+## Source
+
+- `src-generator` — table structure, literals and mandatory filters used by these queries.

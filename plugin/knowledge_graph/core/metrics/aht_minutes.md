@@ -26,3 +26,8 @@ Mean agent handle time per non-test contact, in minutes.
 - Channels differ a lot (phone ~10.6, chat ~7.4, email ~5.3 minutes). A change in
   channel mix moves the blended AHT even when no channel changed. Decompose by channel first.
 - Test traffic has 1-second handle times; the mandatory `is_test` filter matters most here.
+
+## Source
+
+- `src-generator` — metric columns and synthetic outcomes are generated here.
+- `src-profiling` — typical ranges and reported metric values come from the profiling queries.

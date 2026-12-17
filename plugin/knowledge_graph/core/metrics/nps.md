@@ -24,3 +24,8 @@ Percentage of promoters (9-10) minus percentage of detractors (0-6) among survey
 ## Caveats
 
 - NPS is noisy at small volume; use at least 50 responses.
+
+## Source
+
+- `src-generator` — metric columns and synthetic outcomes are generated here.
+- `src-profiling` — typical ranges and reported metric values come from the profiling queries.

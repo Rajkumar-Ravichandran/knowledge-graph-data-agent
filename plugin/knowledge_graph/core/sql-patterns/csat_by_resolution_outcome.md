@@ -32,3 +32,7 @@ ORDER BY 1
 
 In 2025, resolved contacts score about 85% top-two box and unresolved ones about 34%. That
 gap is the reason a vendor's FCR drop shows up in its CSAT a few days later.
+
+## Source
+
+- `src-generator` — table structure, literals and mandatory filters used by these queries.

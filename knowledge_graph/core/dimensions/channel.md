@@ -12,3 +12,7 @@ values: [phone, chat, email]
 ## Definition
 
 Breakdown by `c.channel`. Values: phone, chat, email.
+
+## Source
+
+- `src-generator` — dimension columns and allowed values are generated here.

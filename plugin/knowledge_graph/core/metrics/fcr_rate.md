@@ -26,3 +26,8 @@ resolved-first-contact contacts divided by all contacts.
 
 - FCR varies by topic mix (bugs resolve far less often than how-to questions). Run a
   rate/mix decomposition before blaming a team or vendor for a move.
+
+## Source
+
+- `src-generator` — metric columns and synthetic outcomes are generated here.
+- `src-profiling` — typical ranges and reported metric values come from the profiling queries.

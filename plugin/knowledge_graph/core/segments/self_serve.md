@@ -12,3 +12,8 @@ filter: cu.plan_tier IN ('basic', 'pro')
 ## Definition
 
 Contacts from customers on the basic or pro plans.
+
+## Source
+
+- `src-generator` — filter literals and the synthetic records are generated here.
+- `src-ops-interviews` — operational meaning and segment terminology.

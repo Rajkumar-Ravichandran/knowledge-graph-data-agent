@@ -31,3 +31,7 @@ act on this node; the agent reads it when a question contains one of these words
 | SLA | Contractual terms with a vendor (`vendor-*` nodes). | Service level: share of contacts answered within a time. Not in the warehouse. | "contract", "vendor", "penalty" | "answered within", "seconds" | Say service level is unavailable; offer the vendor terms. |
 | NPS | Transactional NPS after a support contact (`nps`, the only one here). | Relationship NPS from the annual customer survey (not in the warehouse). | Default | "annual", "relationship", "brand" | Report transactional NPS and name it as such. |
 | AHT | Handle time per contact, all channels blended (`aht_minutes`). | Talk time only, phone only. | Default | "talk time", "phone only" | Report blended AHT and offer the phone cut. |
+
+## Source
+
+- `src-ops-interviews` — support terms and their operational meanings.
