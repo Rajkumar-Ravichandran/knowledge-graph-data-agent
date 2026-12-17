@@ -29,3 +29,8 @@ Descriptive.
 ## Key quirks
 
 - Its share is an artefact of the signup window, not of customer behaviour.
+
+## Source
+
+- `src-generator` — dimension literals and synthetic records.
+- `src-profiling` — shares, rates and counts in the profile come from profiling queries.

@@ -37,3 +37,8 @@ ORDER BY cancel_contacts DESC, contact_volume DESC
 December 2025 returns about 36 accounts with three or more contacts, plus the accounts with a
 cancellation contact. A list much longer than usual points to an incident (check
 `topic_volume_vs_baseline`) rather than to that many troubled accounts.
+
+## Source
+
+- `src-generator` — table structure, literals and mandatory filters.
+- `src-profiling` — reported profile values and counts.

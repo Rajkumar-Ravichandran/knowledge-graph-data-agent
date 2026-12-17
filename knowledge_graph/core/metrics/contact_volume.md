@@ -25,3 +25,8 @@ Number of non-test contacts opened in the period.
 
 - Weekends run at about 55% of weekday volume. Compare full weeks, not partial ones.
 - Typical range is per week. A single day is about one seventh of it.
+
+## Source
+
+- `src-generator` — metric columns and synthetic outcomes are generated here.
+- `src-profiling` — typical ranges and reported metric values come from the profiling queries.

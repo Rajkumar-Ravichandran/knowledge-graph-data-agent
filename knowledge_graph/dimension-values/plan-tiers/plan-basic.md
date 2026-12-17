@@ -29,3 +29,8 @@ Descriptive.
 ## Key quirks
 
 - Volume dominates blended metrics: an "all customers" number is mostly a basic-plan number.
+
+## Source
+
+- `src-generator` — dimension literals and synthetic records.
+- `src-profiling` — shares, rates and counts in the profile come from profiling queries.

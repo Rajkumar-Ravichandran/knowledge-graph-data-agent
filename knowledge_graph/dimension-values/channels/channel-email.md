@@ -33,3 +33,8 @@ Descriptive. Shortest handle time (about 5.3 minutes) because agents answer in o
   single month.
 - Email was the least-used channel during the login outage (about 15% of the extra
   contacts).
+
+## Source
+
+- `src-generator` — dimension literals and synthetic records.
+- `src-profiling` — shares, rates and counts in the profile come from profiling queries.

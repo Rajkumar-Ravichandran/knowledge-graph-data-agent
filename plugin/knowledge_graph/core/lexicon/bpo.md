@@ -12,3 +12,7 @@ aliases: [bpo, business process outsourcing]
 ## Meaning
 
 Industry shorthand for an outsourcing partner. Resolve to the `outsourced` segment, or the `vendor` dimension for a breakdown.
+
+## Source
+
+- `src-ops-interviews` — support terms and their operational meanings.

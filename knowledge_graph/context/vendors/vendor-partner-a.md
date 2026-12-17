@@ -35,3 +35,8 @@ quarter. The FCR term was met every month of 2025; the CSAT term was missed narr
 
 - Small volume: about 960 contacts and 180 survey responses a month. Quarterly is the
   smallest reliable grain for its NPS.
+
+## Source
+
+- `src-generator` — vendor identifiers and synthetic records.
+- `src-vendor-contracts` — fictional partner contract terms and staffing shares.

@@ -30,3 +30,8 @@ strongly negative answers grow and neutral ones shrink.
 
 - A score of 3 is neither satisfied nor dissatisfied; it counts against `csat_rate` but not
   here.
+
+## Source
+
+- `src-generator` — dimension literals and synthetic records.
+- `src-profiling` — shares, rates and counts in the profile come from profiling queries.

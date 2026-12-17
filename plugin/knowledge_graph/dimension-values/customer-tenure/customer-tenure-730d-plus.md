@@ -28,3 +28,8 @@ Descriptive.
 ## Key quirks
 
 - Grows through 2025 by construction (only 2023 signups qualify, more of them each month).
+
+## Source
+
+- `src-generator` — dimension literals and synthetic records.
+- `src-profiling` — shares, rates and counts in the profile come from profiling queries.

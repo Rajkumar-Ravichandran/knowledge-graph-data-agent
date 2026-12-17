@@ -22,3 +22,8 @@ in 2025 (roughly 6,400 of 77,300).
   on purpose; see the `tenure-dates-precede-activity` data incident.
 - Tenure is measured at the contact, not today. A customer is "new" for some of their
   contacts and not for later ones.
+
+## Source
+
+- `src-generator` — filter literals and the synthetic records are generated here.
+- `src-ops-interviews` — operational meaning and segment terminology.

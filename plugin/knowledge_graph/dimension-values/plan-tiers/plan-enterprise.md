@@ -33,3 +33,8 @@ Descriptive. Entitled to proactive outreach (`proactive-success-playbook`).
   reportable, weekly is not.
 - Enterprise CSAT (about 68%) and NPS (about -13) run slightly below self-serve in 2025.
   Check significance before reporting it as a gap.
+
+## Source
+
+- `src-generator` — dimension literals and synthetic records.
+- `src-profiling` — shares, rates and counts in the profile come from profiling queries.

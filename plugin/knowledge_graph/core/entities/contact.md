@@ -33,3 +33,7 @@ dated by `contact_date`. `csat_rate` and `nps` attach through the survey, dated 
   query contract rejects any query that does not exclude them.
 - A contact has no product or account context beyond `customer_id`; plan and region come
   from `customers`.
+
+## Source
+
+- `src-generator` — entity keys and table relationships are defined by the synthetic warehouse generator.

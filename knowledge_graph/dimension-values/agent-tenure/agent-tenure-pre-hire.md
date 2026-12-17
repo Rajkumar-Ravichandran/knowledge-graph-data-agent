@@ -30,3 +30,8 @@ None; data-quality bucket.
 
 - Report as "tenure unknown". Likely cause in a real roster: `hire_date` holds the date of
   the latest contract or transfer, not the first day worked.
+
+## Source
+
+- `src-generator` — dimension literals and synthetic records.
+- `src-profiling` — shares, rates and counts in the profile come from profiling queries.

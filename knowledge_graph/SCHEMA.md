@@ -86,6 +86,13 @@ by node type and flags IDs that do not exist in `SOURCES.md`. Use `--details` to
 without a registered citation. Use `--fail-missing` when a workflow requires every live node to
 cite at least one registered source. This audit does not add citations or alter graph files.
 
+Nodes that state facts about the generated warehouse, metric values, operational policies,
+incidents, or historical findings must cite the source that supports those facts. Use
+`src-generator` for generated schemas and literals, `src-profiling` for measured rates, shares
+and counts, and the relevant organisational source for fictional operating context. Locally
+authored analysis methods and reference taxonomies can remain uncited when no registered source
+supports them.
+
 ## Body headings
 
 Missing canonical headings are warnings (errors under `--strict`). The list lives in

@@ -30,3 +30,8 @@ None. This is a data-quality bucket, not a customer group.
 
 - Always report it as its own row ("tenure unknown") so the other bands' shares add up.
   Never fold it into the newest band. See `tenure-dates-precede-activity`.
+
+## Source
+
+- `src-generator` — dimension literals and synthetic records.
+- `src-profiling` — shares, rates and counts in the profile come from profiling queries.

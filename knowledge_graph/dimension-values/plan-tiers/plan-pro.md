@@ -30,3 +30,8 @@ Descriptive.
 ## Key quirks
 
 - Metrics are within a point of basic on every measure in 2025.
+
+## Source
+
+- `src-generator` — dimension literals and synthetic records.
+- `src-profiling` — shares, rates and counts in the profile come from profiling queries.

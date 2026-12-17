@@ -7,6 +7,22 @@ import pytest
 from spa.cli import main
 from spa.kg.loader import load_graph
 from spa.kg.provenance import audit_provenance
+from spa.paths import KG_ROOT
+
+SOURCE_BACKED_TYPES = {
+    "business-context",
+    "data-incident",
+    "dimension",
+    "dimension-value",
+    "entity",
+    "finding",
+    "lexicon",
+    "metric",
+    "segment",
+    "sql-pattern",
+    "table",
+    "vendor",
+}
 
 
 def _write_node(root: Path, path: str, body: str) -> Path:
@@ -94,3 +110,16 @@ def test_citations_outside_source_section_do_not_count(tmp_path):
 
     assert report.cited_nodes == 0
     assert report.missing_citations == ["core/metrics/mentioned.md"]
+
+
+def test_live_source_backed_nodes_cite_registered_sources():
+    graph = load_graph(KG_ROOT)
+    report = audit_provenance(graph)
+    required_paths = {
+        node.path.relative_to(graph.root).as_posix()
+        for node in graph.nodes.values()
+        if node.type in SOURCE_BACKED_TYPES
+    }
+
+    assert required_paths
+    assert not (required_paths & set(report.missing_citations))

@@ -32,3 +32,8 @@ share lowers blended FCR by mix alone.
 - The prime candidate for self-service. Deflection is not measurable here (see
   `deflection`), so a fall in how-to volume cannot be credited to self-service from this
   warehouse alone.
+
+## Source
+
+- `src-generator` — dimension literals and synthetic records.
+- `src-profiling` — shares, rates and counts in the profile come from profiling queries.

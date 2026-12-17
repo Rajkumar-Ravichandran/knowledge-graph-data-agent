@@ -30,3 +30,8 @@ A confident number built on a proxy is worse than "not available": it gets reuse
   example, the same metric for all customers) and label it as not partner-specific.
 - If a user supplies a list of partner-sourced customer ids, treat it as external data and
   follow `external-kb-policy`.
+
+## Source
+
+- `src-partner-team` — partner classifications and open measurement questions.
+- `src-vendor-contracts` — contractual definitions for partner vendors.

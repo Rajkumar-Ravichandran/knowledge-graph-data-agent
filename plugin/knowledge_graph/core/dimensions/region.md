@@ -12,3 +12,7 @@ values: [NA, EMEA, APAC, LATAM]
 ## Definition
 
 Breakdown by `cu.region`. Values: NA, EMEA, APAC, LATAM.
+
+## Source
+
+- `src-generator` — dimension columns and allowed values are generated here.

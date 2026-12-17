@@ -33,3 +33,7 @@ Any `contacts` metric can be cut by agent, team or vendor through the join
   `tenure-dates-precede-activity` incident). Agent tenure at the contact can be negative.
 - Individual agents handle about 55 contacts a month on average, so agent-level monthly survey metrics
   are almost always below minimum volume.
+
+## Source
+
+- `src-generator` — entity keys and table relationships are defined by the synthetic warehouse generator.

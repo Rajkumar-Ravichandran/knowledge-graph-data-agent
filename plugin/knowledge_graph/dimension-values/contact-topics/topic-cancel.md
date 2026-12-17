@@ -32,3 +32,8 @@ with cancellation contacts is at risk regardless of how the contact went.
 - "Resolved first contact" on a cancel contact can mean the cancellation was processed. A
   higher FCR here is not automatically good news; pair it with retention data when that
   exists.
+
+## Source
+
+- `src-generator` — dimension literals and synthetic records.
+- `src-profiling` — shares, rates and counts in the profile come from profiling queries.

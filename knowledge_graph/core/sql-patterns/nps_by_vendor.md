@@ -36,3 +36,7 @@ ORDER BY 1
 NPS is negative for every vendor in the demo data (about -9 to -12 for 2025), so compare
 vendors with each other and with target, not with zero. Under 50 responses, report
 "insufficient volume".
+
+## Source
+
+- `src-generator` — table structure, literals and mandatory filters used by these queries.

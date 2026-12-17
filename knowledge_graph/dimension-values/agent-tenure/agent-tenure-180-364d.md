@@ -28,3 +28,8 @@ Lever (training) and confounder.
 ## Key quirks
 
 - None beyond the shared tenure caveats.
+
+## Source
+
+- `src-generator` — dimension literals and synthetic records.
+- `src-profiling` — shares, rates and counts in the profile come from profiling queries.

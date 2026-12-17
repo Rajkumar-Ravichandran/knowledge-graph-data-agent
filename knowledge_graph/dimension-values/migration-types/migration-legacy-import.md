@@ -25,3 +25,8 @@ Confounder for onboarding analyses: importers raise more data and login question
 ## Key quirks
 
 - Would explain part of any new-customer contact rate difference once tracked.
+
+## Source
+
+- `src-generator` — dimension literals and synthetic records.
+- `src-profiling` — shares, rates and counts in the profile come from profiling queries.

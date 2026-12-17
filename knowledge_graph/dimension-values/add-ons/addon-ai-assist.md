@@ -27,3 +27,8 @@ Selection risk: early buyers are the most engaged accounts.
 ## Key quirks
 
 - People confuse it with the internal agent tool; check which one a question means.
+
+## Source
+
+- `src-generator` — dimension literals and synthetic records.
+- `src-profiling` — shares, rates and counts in the profile come from profiling queries.

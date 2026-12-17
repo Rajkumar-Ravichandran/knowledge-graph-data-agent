@@ -34,3 +34,8 @@ staffing change, so it is part of that root cause, not a confounder there.
 - Chat AHT (about 7.4 minutes) is flat all year.
 - A chat-only problem at one vendor is invisible in that vendor's blended FCR for the first
   week, because chat is only about a third of its volume.
+
+## Source
+
+- `src-generator` — dimension literals and synthetic records.
+- `src-profiling` — shares, rates and counts in the profile come from profiling queries.

@@ -27,3 +27,8 @@ Pre-treatment covariate.
 ## Key quirks
 
 - The single most common mix-up in this knowledge graph; see `acronym-collisions`.
+
+## Source
+
+- `src-generator` — dimension literals and synthetic records.
+- `src-profiling` — shares, rates and counts in the profile come from profiling queries.

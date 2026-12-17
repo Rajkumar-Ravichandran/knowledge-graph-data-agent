@@ -12,3 +12,7 @@ values: [billing, login, bug, how_to, cancel]
 ## Definition
 
 Breakdown by `c.topic`. Values: billing, login, bug, how_to, cancel.
+
+## Source
+
+- `src-generator` — dimension columns and allowed values are generated here.

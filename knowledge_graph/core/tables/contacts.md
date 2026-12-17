@@ -46,3 +46,7 @@ are all computed here.
 - `is_test = TRUE` rows are QA traffic. The query contract rejects any query on this table
   that does not filter them out.
 - `channel` and `topic` values are lowercase. `'Chat'` matches nothing.
+
+## Source
+
+- `src-generator` — table structure, columns and synthetic records are generated here.

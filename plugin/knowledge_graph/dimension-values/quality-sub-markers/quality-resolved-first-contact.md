@@ -30,3 +30,8 @@ Mediator: resolution drives satisfaction. Surveyed contacts that were resolved s
 ## Key quirks
 
 - Base population is all contacts; for survey cuts, restrict to surveyed contacts first.
+
+## Source
+
+- `src-generator` — dimension literals and synthetic records.
+- `src-profiling` — shares, rates and counts in the profile come from profiling queries.

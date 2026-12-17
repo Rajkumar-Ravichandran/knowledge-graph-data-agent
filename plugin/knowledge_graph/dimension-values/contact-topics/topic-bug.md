@@ -31,3 +31,8 @@ looks worse with no change in its skill.
 ## Key quirks
 
 - One of the two topics targeted by the FCR uplift program.
+
+## Source
+
+- `src-generator` — dimension literals and synthetic records.
+- `src-profiling` — shares, rates and counts in the profile come from profiling queries.

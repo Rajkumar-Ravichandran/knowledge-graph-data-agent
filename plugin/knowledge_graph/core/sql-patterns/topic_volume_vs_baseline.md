@@ -55,3 +55,7 @@ ORDER BY z_score DESC
 A z-score above 3 for one topic, with the other topics near 0, is an incident-shaped spike.
 In the demo data the week of 2025-10-06 shows `login` far above its baseline of about 190
 contacts a week.
+
+## Source
+
+- `src-generator` — table structure, literals and mandatory filters used by these queries.

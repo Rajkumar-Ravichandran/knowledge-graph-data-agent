@@ -31,3 +31,8 @@ Confounder. FCR is about 74%, a little above the blended rate.
 - Not the same as the `billing` agent team (`agents.team = 'billing'`). Billing-topic
   contacts are routed to whoever is free, so most are handled by tier1 agents. See
   `acronym-collisions`.
+
+## Source
+
+- `src-generator` — dimension literals and synthetic records.
+- `src-profiling` — shares, rates and counts in the profile come from profiling queries.

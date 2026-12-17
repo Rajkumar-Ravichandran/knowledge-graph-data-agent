@@ -20,3 +20,8 @@ non-test contacts in 2025 (roughly 12,600).
 - Signup dates start on 2023-01-01, so in 2025 this segment only holds customers from the
   first year of signups. It grows through the year by construction; do not read its volume
   growth as retention.
+
+## Source
+
+- `src-generator` — filter literals and the synthetic records are generated here.
+- `src-ops-interviews` — operational meaning and segment terminology.

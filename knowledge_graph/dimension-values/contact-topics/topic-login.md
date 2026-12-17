@@ -33,3 +33,8 @@ every channel at once.
 - The week of 2025-10-06 had about eight times the normal login volume
   (`login-outage-volume-spike`). Exclude that week from login baselines.
 - FCR is about 70%, close to blended, even during the outage.
+
+## Source
+
+- `src-generator` — dimension literals and synthetic records.
+- `src-profiling` — shares, rates and counts in the profile come from profiling queries.

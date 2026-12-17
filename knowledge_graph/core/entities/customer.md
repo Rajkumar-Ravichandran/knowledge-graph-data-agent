@@ -33,3 +33,7 @@ metric cut by `plan_tier` or `region`.
   recorded signup date. Treat tenure-at-contact below zero as unknown, not as "new".
 - Every account contacted support at least once in 2025 (about 9.7 contacts per account),
   so "accounts with a contact" is not a useful engagement measure here.
+
+## Source
+
+- `src-generator` — entity keys and table relationships are defined by the synthetic warehouse generator.

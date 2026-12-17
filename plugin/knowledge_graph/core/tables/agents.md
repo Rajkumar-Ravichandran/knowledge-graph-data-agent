@@ -30,3 +30,7 @@ Agent roster. Join to `contacts` to break performance down by team or vendor.
 ## Caveats
 
 - The roster is a current snapshot: an agent who changed teams shows only the latest team.
+
+## Source
+
+- `src-generator` — table structure, columns and synthetic records are generated here.

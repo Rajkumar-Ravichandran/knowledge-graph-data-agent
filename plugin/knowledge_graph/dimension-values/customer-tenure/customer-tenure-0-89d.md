@@ -30,3 +30,8 @@ Confounder in onboarding analyses; the population the proactive-success team tar
 
 - FCR (about 70%) is no different from tenured customers in the demo data. A real
   onboarding effect would show as a higher how-to share; check topic mix before claiming one.
+
+## Source
+
+- `src-generator` — dimension literals and synthetic records.
+- `src-profiling` — shares, rates and counts in the profile come from profiling queries.

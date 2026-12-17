@@ -34,3 +34,8 @@ Report them as a separate "tenure unknown" band (`customer-tenure-pre-signup`,
 `agent-tenure-pre-hire`). The `new_customers` segment excludes them. Likely cause in a real
 system: the columns hold the latest contract or re-activation date, not the first one.
 Status stays open until the source provides an original-start-date column.
+
+## Source
+
+- `src-generator` — planted data gaps and synthetic incident records.
+- `src-profiling` — observed incident counts and date windows.

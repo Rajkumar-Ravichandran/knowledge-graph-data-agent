@@ -36,3 +36,7 @@ ORDER BY transfer_rate DESC
 `partner_b` cells sit at the top in every quarter: its transfer rate runs about three points
 above the other vendors because its FCR runs about five points below. A team-level gap that
 vanishes once you split by vendor is a vendor effect, not a team effect.
+
+## Source
+
+- `src-generator` — table structure, literals and mandatory filters used by these queries.

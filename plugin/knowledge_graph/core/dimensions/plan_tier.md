@@ -12,3 +12,7 @@ values: [basic, pro, enterprise]
 ## Definition
 
 Breakdown by `cu.plan_tier`. Values: basic, pro, enterprise.
+
+## Source
+
+- `src-generator` — dimension columns and allowed values are generated here.

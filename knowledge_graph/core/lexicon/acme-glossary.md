@@ -41,3 +41,7 @@ on it. Terms that the resolver must act on have their own lexicon node (`bpo`, `
 | business review | The weekly or monthly metric readout to leadership. | `monthly-business-review` |
 | deflection | Contacts avoided through self-service. Not available. | `deflection` |
 | backlog, occupancy, service level, wait time | Workforce and queue measures. Not in the demo warehouse; say so. | unavailable |
+
+## Source
+
+- `src-ops-interviews` — support terms and their operational meanings.

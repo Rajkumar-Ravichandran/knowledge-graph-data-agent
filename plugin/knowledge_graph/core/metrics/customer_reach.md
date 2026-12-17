@@ -25,3 +25,8 @@ Number of distinct customers with at least one non-test support contact in the s
 - Count distinct customer IDs from `contacts`; counting rows returns contacts, not customers.
 - Apply the mandatory `is_test = FALSE` filter before counting customers.
 - Customer-level segments such as enterprise require the `customers` table join.
+
+## Source
+
+- `src-generator` — metric columns and synthetic outcomes are generated here.
+- `src-profiling` — typical ranges and reported metric values come from the profiling queries.

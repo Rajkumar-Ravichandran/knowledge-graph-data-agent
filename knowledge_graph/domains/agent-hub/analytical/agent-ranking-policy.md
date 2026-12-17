@@ -30,3 +30,8 @@ more bugs looks worse for reasons outside their control.
 - Present the bottom group as "below the team's confidence band", not as a numbered rank.
 - Exclude agents with contacts before their hire date until the roster is fixed
   (`tenure-dates-precede-activity`).
+
+## Source
+
+- `src-cs-playbook` — customer success rules for account health and outreach.
+- `src-ops-interviews` — operational meaning of agent performance measures.

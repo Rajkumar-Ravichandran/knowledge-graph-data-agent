@@ -29,3 +29,8 @@ free.
    stable within groups (`rate-mix-method`); no vendor incident overlapping the first weeks.
 4. **Report** the effect with a confidence interval, before any narrative
    (`significance-before-narrative`).
+
+## Source
+
+- `src-program-office` — AI-assist program scope and success criteria.
+- `src-survey-vendor` — survey questions and response scales.
