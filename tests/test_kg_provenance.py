@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -123,3 +124,14 @@ def test_live_source_backed_nodes_cite_registered_sources():
 
     assert required_paths
     assert not (required_paths & set(report.missing_citations))
+    assert {"vendor", "dimension-value"} <= set(report.total_by_type)
+
+
+def test_reviewed_metric_claim_uses_the_expected_data_sources():
+    graph = load_graph(KG_ROOT)
+    node = graph.require("fcr_rate", "metric")
+    source_section = re.search(r"(?ms)^## Source\s*\n(.*?)(?=^##\s|\Z)", node.body)
+
+    assert source_section is not None
+    cited_sources = set(re.findall(r"`(src-[a-z0-9]+(?:-[a-z0-9]+)*)`", source_section.group(1)))
+    assert {"src-generator", "src-profiling"} <= cited_sources
