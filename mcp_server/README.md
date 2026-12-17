@@ -72,7 +72,7 @@ an error with the minimum safe size and no partial context. The limit counts ren
 characters, not model tokens. Omitting `max_chars` keeps the full response behavior.
 
 On the included graph, the FCR context is 5,138 rendered characters. A 3,500-character pack
-for “chat contacts by vendor” uses 3,497 characters and retains the vendor dimension, a
+for “chat contacts by vendor” uses 3,428 characters and retains the vendor dimension, a
 vendor/channel SQL pattern and the active chat finding. Other nodes remain listed under
 `deferred`. This measures payload size only. It does not measure model answer quality or token use.
 

@@ -104,3 +104,10 @@ def test_high_relevance_nodes_rank_before_unmatched_nodes_across_sections():
     assert packed["dimensions"][0]["id"] == "channel"
     assert packed["sql_patterns"][0]["id"] == "pattern-chat"
     assert packed["findings"][0]["id"] == "finding-active"
+    assert "segment-email" in packed["deferred"]["segments"]
+
+
+def test_stopword_only_query_is_not_reported_as_query_aware():
+    packed = budget_metric_context(_context(), max_chars=2400, query="by the")
+
+    assert packed["budget"]["query_aware"] is False

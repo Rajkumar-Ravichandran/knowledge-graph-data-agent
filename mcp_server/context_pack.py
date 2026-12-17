@@ -69,6 +69,7 @@ def budget_metric_context(
     if query is not None and not isinstance(query, str):
         return {"error": "query must be a string"}
 
+    query_tokens = _tokens(query or "") - _QUERY_STOPWORDS
     result = {key: value for key, value in context.items() if key not in OPTIONAL_SECTIONS}
     deferred: dict[str, list[dict[str, str] | str]] = {}
     for section in OPTIONAL_SECTIONS:
@@ -76,7 +77,11 @@ def budget_metric_context(
         result[section] = []
         deferred[section] = [_reference(item) for item in items]
     result["deferred"] = deferred
-    result["budget"] = {"max_chars": max_chars, "used_chars": 0, "query_aware": bool(query)}
+    result["budget"] = {
+        "max_chars": max_chars,
+        "used_chars": 0,
+        "query_aware": bool(query_tokens),
+    }
 
     # The minimum safe pack has every required section and references for every omitted node.
     minimum = _set_rendered_size(result)
@@ -87,7 +92,6 @@ def budget_metric_context(
             "max_chars": max_chars,
         }
 
-    query_tokens = _tokens(query or "") - _QUERY_STOPWORDS
     section_items: list[tuple[str, list[Any]]] = []
     for section in OPTIONAL_SECTIONS:
         items = list(context.get(section) or [])
@@ -106,6 +110,8 @@ def budget_metric_context(
         for section, items in section_items
         for index, item in enumerate(items)
     ]
+    if query_tokens:
+        candidates = [candidate for candidate in candidates if candidate[3] > 0]
     section_order = {name: index for index, (name, _) in enumerate(section_items)}
     candidates.sort(
         key=lambda entry: (
