@@ -31,3 +31,8 @@ against about 5% of resolved ones.
 
 - Never add transfer rate and the unresolved rate together as two independent problems;
   they overlap heavily.
+
+## Source
+
+- `src-generator` — dimension literals and synthetic records.
+- `src-profiling` — shares, rates and counts in the profile come from profiling queries.

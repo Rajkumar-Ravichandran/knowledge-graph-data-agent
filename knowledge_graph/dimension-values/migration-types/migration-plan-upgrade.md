@@ -26,3 +26,8 @@ Event; good candidate for an event study.
 ## Key quirks
 
 - Until upgrade events exist, say that per-tier trends mix in upgraded accounts.
+
+## Source
+
+- `src-generator` — dimension literals and synthetic records.
+- `src-profiling` — shares, rates and counts in the profile come from profiling queries.

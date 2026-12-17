@@ -28,3 +28,7 @@ non-users credits the program with their pre-existing skill.
    measure when one exists; exclude the week of any vendor incident from both arms.
 4. Wording: "intent-to-treat effect" in full on first use. The abbreviation ITT is reserved
    for intention to target in scorecards (`acronym-collisions`).
+
+## Source
+
+- `src-program-office` — FCR uplift program scope, rollout plan and success criteria.

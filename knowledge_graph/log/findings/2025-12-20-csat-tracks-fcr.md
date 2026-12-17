@@ -31,3 +31,8 @@ vendor CSAT differences mirror vendor FCR differences.
 - Explain CSAT moves through FCR first (`survey-metric-diagnosis`).
 - A one-point FCR gain is worth about half a point of CSAT (0.85 - 0.34 = 0.51 per unit of
   FCR).
+
+## Source
+
+- `src-profiling` — reported rates, counts and comparison windows come from profiling queries.
+- `src-ops-interviews` — operational explanations and reported changes.

@@ -25,3 +25,8 @@ Pre-treatment covariate.
 ## Key quirks
 
 - Expected to carry a higher how-to share in the first 90 days.
+
+## Source
+
+- `src-generator` — dimension literals and synthetic records.
+- `src-profiling` — shares, rates and counts in the profile come from profiling queries.

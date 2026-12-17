@@ -36,3 +36,8 @@ Same fictional terms as `partner_a` (FCR at or above 70% monthly). Missed every 
   following week (`partner-b-chat-fcr-drop`). Phone and email were unaffected.
 - Outside that window it still runs about five points below the others
   (`partner-b-structural-fcr-gap`). Do not let the August incident explain the whole gap.
+
+## Source
+
+- `src-generator` — vendor identifiers and synthetic records.
+- `src-vendor-contracts` — fictional partner contract terms and staffing shares.

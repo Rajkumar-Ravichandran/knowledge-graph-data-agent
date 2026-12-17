@@ -35,3 +35,8 @@ structural.
   conversation, not an incident.
 - Moving 10% of volume from `partner_b` to in-house would lift blended FCR by about half a
   point, a useful scale for planning.
+
+## Source
+
+- `src-profiling` — reported rates, counts and comparison windows come from profiling queries.
+- `src-ops-interviews` — operational explanations and reported changes.

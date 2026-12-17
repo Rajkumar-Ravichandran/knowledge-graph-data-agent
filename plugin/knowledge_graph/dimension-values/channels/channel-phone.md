@@ -33,3 +33,8 @@ email, so any shift away from phone lowers blended AHT with no change in product
 - Phone FCR and transfer rate are the same as the other channels in the demo data; only
   handle time differs.
 - During the 2025-10-06 login outage, phone took the largest share of the extra contacts.
+
+## Source
+
+- `src-generator` — dimension literals and synthetic records.
+- `src-profiling` — shares, rates and counts in the profile come from profiling queries.

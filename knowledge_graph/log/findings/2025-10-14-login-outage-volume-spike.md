@@ -35,3 +35,8 @@ service ran 2025-10-06 to 2025-10-12. Volume returned to normal the following we
   topic baselines.
 - Pattern to reuse: one topic up across all channels at once is a product incident, not a
   staffing problem (`volume-spike-triage`).
+
+## Source
+
+- `src-profiling` — reported rates, counts and comparison windows come from profiling queries.
+- `src-ops-interviews` — operational explanations and reported changes.

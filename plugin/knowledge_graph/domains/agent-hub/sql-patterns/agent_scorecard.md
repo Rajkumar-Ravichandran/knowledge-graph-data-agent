@@ -41,3 +41,8 @@ ORDER BY fcr_rate DESC
 Expect FCR to spread from about 65% to 80% across the 38 agents in a quarter even though every
 in-house tier1 agent has the same true rate in the demo data. That spread is the noise the
 ranking policy guards against.
+
+## Source
+
+- `src-generator` — table structure, literals and mandatory filters.
+- `src-profiling` — reported profile values and counts.

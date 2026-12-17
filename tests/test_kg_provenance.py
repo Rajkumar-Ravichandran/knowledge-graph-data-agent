@@ -9,7 +9,20 @@ from spa.kg.loader import load_graph
 from spa.kg.provenance import audit_provenance
 from spa.paths import KG_ROOT
 
-CORE_SOURCE_TYPES = {"dimension", "entity", "lexicon", "metric", "segment", "sql-pattern", "table"}
+SOURCE_BACKED_TYPES = {
+    "business-context",
+    "data-incident",
+    "dimension",
+    "dimension-value",
+    "entity",
+    "finding",
+    "lexicon",
+    "metric",
+    "segment",
+    "sql-pattern",
+    "table",
+    "vendor",
+}
 
 
 def _write_node(root: Path, path: str, body: str) -> Path:
@@ -99,14 +112,13 @@ def test_citations_outside_source_section_do_not_count(tmp_path):
     assert report.missing_citations == ["core/metrics/mentioned.md"]
 
 
-def test_live_core_data_nodes_cite_registered_sources():
+def test_live_source_backed_nodes_cite_registered_sources():
     graph = load_graph(KG_ROOT)
     report = audit_provenance(graph)
     required_paths = {
         node.path.relative_to(graph.root).as_posix()
         for node in graph.nodes.values()
-        if node.type in CORE_SOURCE_TYPES
-        and node.path.relative_to(graph.root).parts[0] == "core"
+        if node.type in SOURCE_BACKED_TYPES
     }
 
     assert required_paths

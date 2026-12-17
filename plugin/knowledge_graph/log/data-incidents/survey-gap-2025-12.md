@@ -27,3 +27,8 @@ responses on a normal day.
 
 Flag the week of 2025-12-01 as partial in survey trend lines, or exclude it. Monthly
 December figures may be reported with a caveat. The rows were not backfilled.
+
+## Source
+
+- `src-generator` — planted data gaps and synthetic incident records.
+- `src-profiling` — observed incident counts and date windows.

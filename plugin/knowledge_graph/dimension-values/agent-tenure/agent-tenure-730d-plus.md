@@ -30,3 +30,8 @@ Confounder.
 
 - The roster has no leavers: an agent who left is simply absent. Veteran share is therefore
   overstated for early 2025 compared with a real roster with attrition.
+
+## Source
+
+- `src-generator` — dimension literals and synthetic records.
+- `src-profiling` — shares, rates and counts in the profile come from profiling queries.

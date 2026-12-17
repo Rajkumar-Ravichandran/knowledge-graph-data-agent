@@ -30,3 +30,8 @@ Outcome.
 
 - Report promoter and detractor shares next to NPS. The same NPS can come from very
   different splits.
+
+## Source
+
+- `src-generator` — dimension literals and synthetic records.
+- `src-profiling` — shares, rates and counts in the profile come from profiling queries.

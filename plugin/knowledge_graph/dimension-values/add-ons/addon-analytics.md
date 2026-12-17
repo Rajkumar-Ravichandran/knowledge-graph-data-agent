@@ -26,3 +26,8 @@ Descriptive.
 
 - Generates how-to contacts in its first month; when the source exists, expect a how-to
   share bump for new buyers.
+
+## Source
+
+- `src-generator` — dimension literals and synthetic records.
+- `src-profiling` — shares, rates and counts in the profile come from profiling queries.

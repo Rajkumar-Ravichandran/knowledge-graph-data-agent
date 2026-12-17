@@ -29,3 +29,8 @@ data has no tenure effect (FCR about 71%, AHT about 8.5 minutes, same as everyon
 ## Key quirks
 
 - Exclude this band from agent rankings, or rank it separately (`agent-ranking-policy`).
+
+## Source
+
+- `src-generator` — dimension literals and synthetic records.
+- `src-profiling` — shares, rates and counts in the profile come from profiling queries.

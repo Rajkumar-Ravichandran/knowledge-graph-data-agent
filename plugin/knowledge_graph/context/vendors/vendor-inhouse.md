@@ -32,3 +32,8 @@ None; in-house performance is managed against `TARGETS.md` directly.
 - The literal is `inhouse`, one word, lowercase. `'in-house'` and `'Inhouse'` match nothing.
 - In-house FCR edged up in Q4 2025 (about 73% against 72% earlier); inside noise for a
   single quarter.
+
+## Source
+
+- `src-generator` — vendor identifiers and synthetic records.
+- `src-ops-interviews` — fictional support operations model and staffing context.

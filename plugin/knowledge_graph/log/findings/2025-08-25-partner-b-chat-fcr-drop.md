@@ -38,3 +38,8 @@ week of 2025-08-18.
   blended rate.
 - This is separate from `partner_b`'s structural five-point gap
   (`partner-b-structural-fcr-gap`), which existed before and after.
+
+## Source
+
+- `src-profiling` — reported rates, counts and comparison windows come from profiling queries.
+- `src-ops-interviews` — operational explanations and reported changes.

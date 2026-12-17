@@ -25,3 +25,8 @@ Would change routing (priority queue), so it is a confounder for wait and handle
 ## Key quirks
 
 - Buyers are skewed towards accounts that already call a lot.
+
+## Source
+
+- `src-generator` — dimension literals and synthetic records.
+- `src-profiling` — shares, rates and counts in the profile come from profiling queries.

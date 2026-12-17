@@ -26,3 +26,8 @@ Outcome for account-health work.
 ## Key quirks
 
 - Do not count cancel contacts as downgrades.
+
+## Source
+
+- `src-generator` — dimension literals and synthetic records.
+- `src-profiling` — shares, rates and counts in the profile come from profiling queries.

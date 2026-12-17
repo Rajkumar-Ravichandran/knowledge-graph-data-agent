@@ -51,3 +51,7 @@ ORDER BY health_risk_points DESC, contact_volume DESC
 
 Accounts with no contacts in the window do not appear; they score 0 (healthy by default,
 which is itself an assumption). The `LEFT JOIN` keeps contacts without a survey.
+
+## Source
+
+- `src-generator` — table structure, literals and mandatory filters.

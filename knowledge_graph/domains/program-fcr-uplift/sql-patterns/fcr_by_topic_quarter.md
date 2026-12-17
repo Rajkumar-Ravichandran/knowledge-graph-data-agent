@@ -34,3 +34,8 @@ ORDER BY 1, 2
 
 `bug` sits near 53% and `cancel` near 59% in every quarter of 2025, with `how_to` near 83%
 as the reference. Quarter-to-quarter moves of a point or two are noise.
+
+## Source
+
+- `src-generator` — table structure, literals and mandatory filters.
+- `src-profiling` — reported profile values and counts.
