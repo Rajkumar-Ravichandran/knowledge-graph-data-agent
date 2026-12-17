@@ -31,7 +31,18 @@ from spa.rca import run_rca
 from spa.sql.executor import run_sql
 
 GOLDEN = REPO_ROOT / "eval" / "resolver_golden.yaml"
-FIELDS = ("tier", "metrics", "segments", "dimensions", "filters", "start", "end", "grain")
+FIELDS = (
+    "tier",
+    "metrics",
+    "segments",
+    "dimensions",
+    "filters",
+    "start",
+    "end",
+    "compare_start",
+    "compare_end",
+    "grain",
+)
 Agent = Callable[[str, Graph], "str | None"]
 
 
