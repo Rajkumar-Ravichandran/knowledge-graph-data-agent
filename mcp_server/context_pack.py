@@ -1,0 +1,126 @@
+"""Budgeted, query-aware metric context packs for MCP clients."""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Mapping
+from typing import Any
+
+OPTIONAL_SECTIONS = ("segments", "dimensions", "sql_patterns", "findings", "related")
+_TOKEN = re.compile(r"[\w-]+", re.UNICODE)
+_QUERY_STOPWORDS = {"a", "and", "by", "for", "from", "in", "of", "the", "to", "with"}
+
+
+def _rendered_chars(value: Mapping[str, Any]) -> int:
+    """Count characters in the same JSON shape returned by the MCP adapter."""
+    return len(json.dumps(value, indent=1, default=str))
+
+
+def _set_rendered_size(value: dict[str, Any]) -> int:
+    """Set a stable self-reported size, including the digits in that size field."""
+    budget = value["budget"]
+    for _ in range(8):
+        size = _rendered_chars(value)
+        if budget["used_chars"] == size:
+            return size
+        budget["used_chars"] = size
+    return _rendered_chars(value)
+
+
+def _tokens(value: Any) -> set[str]:
+    if isinstance(value, Mapping):
+        text = " ".join(str(part) for part in value.values())
+    elif isinstance(value, list | tuple | set):
+        text = " ".join(str(part) for part in value)
+    else:
+        text = str(value or "")
+    return {token.casefold() for token in _TOKEN.findall(text)}
+
+
+def _relevance(item: Any, query_tokens: set[str]) -> int:
+    if not query_tokens:
+        return 0
+    if isinstance(item, Mapping):
+        labels = _tokens([item.get("id"), item.get("title"), item.get("column")])
+        details = _tokens(
+            {key: value for key, value in item.items() if key not in {"id", "title", "column"}}
+        )
+        return 4 * len(query_tokens & labels) + len(query_tokens & details)
+    return 4 * len(query_tokens & _tokens(item))
+
+
+def _reference(item: Any) -> str:
+    if isinstance(item, Mapping):
+        return str(item.get("id", ""))
+    return str(item)
+
+
+def budget_metric_context(
+    context: dict[str, Any], *, max_chars: int, query: str | None = None
+) -> dict[str, Any]:
+    """Keep the safety core intact and fit whole optional nodes under a rendered-char cap.
+
+    Any omitted optional node remains listed in ``deferred`` and can be retrieved with
+    ``kg_get_node``. The function never truncates metric, table, SQL, incident, or caveat text.
+    """
+    if isinstance(max_chars, bool) or not isinstance(max_chars, int) or max_chars < 256:
+        return {"error": "max_chars must be an integer of at least 256"}
+    if query is not None and not isinstance(query, str):
+        return {"error": "query must be a string"}
+
+    result = {key: value for key, value in context.items() if key not in OPTIONAL_SECTIONS}
+    deferred: dict[str, list[dict[str, str] | str]] = {}
+    for section in OPTIONAL_SECTIONS:
+        items = list(context.get(section) or [])
+        result[section] = []
+        deferred[section] = [_reference(item) for item in items]
+    result["deferred"] = deferred
+    result["budget"] = {"max_chars": max_chars, "used_chars": 0, "query_aware": bool(query)}
+
+    # The minimum safe pack has every required section and references for every omitted node.
+    minimum = _set_rendered_size(result)
+    if minimum > max_chars:
+        return {
+            "error": "required metric context and deferred-node references exceed max_chars",
+            "minimum_chars": minimum,
+            "max_chars": max_chars,
+        }
+
+    query_tokens = _tokens(query or "") - _QUERY_STOPWORDS
+    section_items: list[tuple[str, list[Any]]] = []
+    for section in OPTIONAL_SECTIONS:
+        items = list(context.get(section) or [])
+        items.sort(
+            key=lambda item: (
+                -_relevance(item, query_tokens),
+                str(item.get("id", "")) if isinstance(item, Mapping) else str(item),
+            )
+        )
+        section_items.append((section, items))
+
+    # Round-robin across sections so one large catalog cannot consume the whole budget.
+    for index in range(max((len(items) for _, items in section_items), default=0)):
+        for section, items in section_items:
+            if index >= len(items):
+                continue
+            item = items[index]
+            result[section].append(item)
+            ref = _reference(item)
+            deferred[section].remove(ref)
+            used = _set_rendered_size(result)
+            if used > max_chars:
+                result[section].pop()
+                deferred[section].append(ref)
+                _set_rendered_size(result)
+                continue
+
+    # Recount after the final metadata mutation. A digit-boundary change can alter the length.
+    used = _set_rendered_size(result)
+    if used > max_chars:
+        return {
+            "error": "required metric context and deferred-node references exceed max_chars",
+            "minimum_chars": minimum,
+            "max_chars": max_chars,
+        }
+    return result

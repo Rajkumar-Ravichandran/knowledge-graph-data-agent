@@ -57,6 +57,25 @@ Invalid calls return an error and do not reach the graph store or draft writer.
 Names and aliases both work as ids: `kg_get_metric_context {"metric": "fcr"}` resolves the
 `fcr` alias to `fcr_rate`.
 
+For a smaller response, pass both the natural-language question and a character limit:
+
+```json
+{"metric": "fcr", "query": "chat contacts by vendor", "max_chars": 6000}
+```
+
+The server keeps the complete metric definition, source table contract, mandatory filters, SQL
+template, incidents and caveats. It ranks optional segments, dimensions, patterns, findings and
+related nodes against the query, then includes whole nodes until the rendered JSON reaches the
+limit. Omitted nodes remain listed by exact ID under `deferred`; retrieve their full contents with
+`kg_get_node`. If the required context and deferred-node references cannot fit, the tool returns
+an error with the minimum safe size and no partial context. The limit counts rendered JSON
+characters, not model tokens. Omitting `max_chars` keeps the full response behavior.
+
+On the included graph, the FCR context is 5,138 rendered characters. A 3,500-character pack
+for “chat contacts by vendor” uses 3,492 characters and retains the matching vendor segment,
+vendor dimension, vendor/channel SQL pattern and active chat finding. This measures payload size
+only. It does not measure model answer quality or token use.
+
 ### Edges
 
 Edges come from frontmatter (see `typed_edges` in `kgstore.py`). The same function feeds the

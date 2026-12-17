@@ -68,8 +68,10 @@ def build_server(store: BaseStore, kg_root: Path):
         return run("kg_get_node", id=id, full=full)
 
     @register
-    def kg_get_metric_context(metric: str) -> str:
-        return run("kg_get_metric_context", metric=metric)
+    def kg_get_metric_context(
+        metric: str, query: str | None = None, max_chars: int | None = None
+    ) -> str:
+        return run("kg_get_metric_context", metric=metric, query=query, max_chars=max_chars)
 
     @register
     def kg_neighbors(id: str, depth: int = 1, relationship: str | None = None) -> str:
