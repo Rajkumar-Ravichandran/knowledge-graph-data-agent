@@ -105,7 +105,8 @@ The comparison reports paired wins, losses, ties, pass rates, and category resul
 prompt set. Treat these as descriptive results. They do not show that the skill improves other
 models, skill hosts, or user workloads. The experiment tests the effect of adding the SQL skill
 text to the direct Ollama prompt. It does not test skill discovery, host routing, or the complete
-agent tool workflow.
+agent tool workflow. See the [recorded qwen3.5:4b run](results/skill-ablation-qwen3.5-4b-2026-12-17.md)
+for the measured outcome and case-level results.
 
 Repeated runs with the local `qwen3.5:4b` model on 2026-12-16 passed 5–6 of 17 questions
 (29–35%). The latest run passed both definition questions, direct FCR and AHT queries, one
