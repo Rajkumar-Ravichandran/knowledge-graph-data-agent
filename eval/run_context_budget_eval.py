@@ -18,8 +18,17 @@ CORE_SECTIONS = ("metric", "table", "sql_template", "incidents", "quirks")
 
 def _load_cases(path: Path) -> list[dict[str, Any]]:
     data = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or data.get("schema_version") != 1:
-        raise ValueError("golden file must use schema_version 1")
+    if (
+        not isinstance(data, dict)
+        or set(data) != {"schema_version", "description", "labeling_rule", "cases"}
+        or data.get("schema_version") != 1
+    ):
+        raise ValueError("golden file must use schema_version 1 and the documented fields")
+    if not all(
+        isinstance(data.get(key), str) and data[key].strip()
+        for key in ("description", "labeling_rule")
+    ):
+        raise ValueError("golden file needs a description and labeling_rule")
     cases = data.get("cases")
     if not isinstance(cases, list) or not cases:
         raise ValueError("golden file must contain at least one case")
@@ -31,10 +40,14 @@ def _load_cases(path: Path) -> list[dict[str, Any]]:
         if not isinstance(case_id, str) or not case_id or case_id in seen:
             raise ValueError(f"cases[{index}] needs a unique non-empty id")
         seen.add(case_id)
-        if set(case) != {"id", "metric", "query", "relevant"}:
-            raise ValueError(f"{case_id}: expected only id, metric, query, and relevant fields")
+        if set(case) != {"id", "metric", "query", "labeling_note", "relevant"}:
+            raise ValueError(
+                f"{case_id}: expected id, metric, query, labeling_note, and relevant fields"
+            )
         if not isinstance(case.get("metric"), str) or not isinstance(case.get("query"), str):
             raise ValueError(f"{case_id}: metric and query must be strings")
+        if not isinstance(case.get("labeling_note"), str) or not case["labeling_note"].strip():
+            raise ValueError(f"{case_id}: labeling_note is required")
         relevant = case.get("relevant")
         if not isinstance(relevant, dict) or not relevant or set(relevant) - set(OPTIONAL_SECTIONS):
             raise ValueError(f"{case_id}: relevant must map optional section names to ids")
@@ -85,6 +98,8 @@ def _score_case(store: MarkdownStore, case: dict[str, Any], ratio: float) -> dic
         if included & deferred or included | deferred != original:
             failures.append(f"included and deferred ids do not partition {section}")
         expected = set(relevant.get(section, []))
+        if not expected <= original:
+            failures.append(f"gold labels include unknown ids in {section}")
         true_positives += len(included & expected)
         included_count += len(included)
         deferred_count += len(deferred)

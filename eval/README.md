@@ -135,6 +135,8 @@ In answers mode, agent SQL the executor refuses scores `result_match: rejected b
 ## Query-aware context packing
 
 `context_budget_golden.json` is a hand-labeled retrieval set for the MCP metric-context packer.
+Its labels target nodes that directly support each query. The notes state the labeling rule for
+each case.
 Run it against the included knowledge graph with:
 
 ```bash

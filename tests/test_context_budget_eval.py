@@ -25,11 +25,14 @@ def test_context_budget_eval_rejects_invalid_schema(tmp_path):
         json.dumps(
             {
                 "schema_version": 1,
+                "description": "Invalid section test.",
+                "labeling_rule": "Directly relevant labels only.",
                 "cases": [
                     {
                         "id": "bad",
                         "metric": "fcr_rate",
                         "query": "vendor channel",
+                        "labeling_note": "This invalid case tests section validation.",
                         "relevant": {"unknown_section": ["vendor"]},
                     }
                 ],
