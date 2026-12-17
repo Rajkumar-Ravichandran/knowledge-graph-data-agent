@@ -49,7 +49,11 @@ def _positive_int(value: str) -> int:
 
 
 def _print_df(df, fmt: str, max_output_bytes: int = DEFAULT_MAX_OUTPUT_BYTES) -> None:
-    if isinstance(max_output_bytes, bool) or not isinstance(max_output_bytes, int) or max_output_bytes < 1:
+    if (
+        isinstance(max_output_bytes, bool)
+        or not isinstance(max_output_bytes, int)
+        or max_output_bytes < 1
+    ):
         raise SpaError("--max-output-bytes must be a positive integer")
     with tempfile.TemporaryFile(mode="w+", encoding="utf-8", newline="") as output:
         if fmt == "json":
