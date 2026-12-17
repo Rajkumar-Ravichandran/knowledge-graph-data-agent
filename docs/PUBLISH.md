@@ -15,6 +15,7 @@ Use this checklist before the first push to a **public** remote. Maintainer plan
 
 ## After push
 
-- Enable GitHub Actions and confirm CI on Python 3.11 and 3.12.
+- Keep checks local. This repository does not use GitHub Actions. Run `make check` and
+  `python scripts/scan_sensitive.py` before each push.
 - Turn on dependency updates if you use `dependabot.yml`.
 - Optional: generate `requirements.txt` from `pyproject.toml` for readers who prefer pip locks.
