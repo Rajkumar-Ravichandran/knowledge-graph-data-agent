@@ -159,6 +159,18 @@ def test_tool_specs_are_valid_json_schema_objects(store):
         assert set(spec["inputSchema"]["required"]) <= set(spec["inputSchema"]["properties"])
 
 
+def test_list_tools_includes_backend_specific_tools_without_connecting(capsys):
+    from mcp_server.server import main
+
+    assert main(["--backend", "markdown", "--list-tools"]) == 0
+    markdown_names = {item["name"] for item in json.loads(capsys.readouterr().out)}
+    assert "kg_cypher" not in markdown_names
+
+    assert main(["--backend", "neo4j", "--list-tools"]) == 0
+    neo4j_names = {item["name"] for item in json.loads(capsys.readouterr().out)}
+    assert "kg_cypher" in neo4j_names
+
+
 def test_call_tool_dispatch_and_errors(store, kg):
     assert tools.call_tool(store, "kg_search", {"query": "rr"}, kg)[0]["id"] == "resolution_rate"
     assert tools.call_tool(store, "kg_stats", {}, kg)["nodes"] == 9

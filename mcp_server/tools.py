@@ -101,8 +101,15 @@ CYPHER_SPEC: dict[str, Any] = {
 
 
 def available_tools(store: BaseStore) -> list[dict[str, Any]]:
+    return tools_for_backend("neo4j" if hasattr(store, "cypher") else "markdown")
+
+
+def tools_for_backend(backend: str) -> list[dict[str, Any]]:
+    """Return tool definitions without opening a backend connection."""
+    if backend not in {"markdown", "neo4j"}:
+        raise ValueError(f"unsupported backend {backend!r}")
     tools = list(TOOL_SPECS)
-    if hasattr(store, "cypher"):
+    if backend == "neo4j":
         tools.append(CYPHER_SPEC)
     return tools
 

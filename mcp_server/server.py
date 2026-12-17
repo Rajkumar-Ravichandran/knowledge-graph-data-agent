@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from mcp_server.kgstore import BaseStore, MarkdownStore, default_kg_root
-from mcp_server.tools import TOOL_SPECS, available_tools, call_tool
+from mcp_server.tools import available_tools, call_tool, tools_for_backend
 
 SERVER_NAME = "spa-kg"
 log = logging.getLogger(SERVER_NAME)
@@ -124,7 +124,7 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, stream=sys.stderr, format="%(name)s %(message)s")
 
     if args.list_tools:
-        print(json.dumps(TOOL_SPECS, indent=1))
+        print(json.dumps(tools_for_backend(args.backend), indent=1))
         return 0
     kg_root = Path(args.kg_root or default_kg_root())
     store = make_store(args.backend, kg_root)

@@ -20,7 +20,8 @@ Markdown is the system of record. The Neo4j graph is a disposable cache rebuilt 
 ```bash
 pip install mcp                               # the MCP Python SDK (1.x or 2.x)
 python -m mcp_server                          # markdown backend, stdio transport
-python -m mcp_server --list-tools             # print tool specs (no SDK needed)
+python -m mcp_server --list-tools             # print markdown tool specs (no SDK needed)
+python -m mcp_server --backend neo4j --list-tools  # include kg_cypher without connecting
 ```
 
 Register it with your MCP client. `.mcp.json.example` at the repo root has a ready entry:
