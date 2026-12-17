@@ -2,14 +2,45 @@ import json
 import re
 
 import duckdb
+import pandas as pd
 import pytest
 
 import spa.cli as cli
 from spa.cli import main
 from spa.data.generate import GROUND_TRUTH, Config, build_tables, write_warehouse
+from spa.errors import SpaError
 from spa.evals.baseline import answer
 from spa.evals.runner import compare_results, run_all
 from spa.scaffold import draft_table_node, new_domain
+
+
+@pytest.mark.parametrize("fmt", ["table", "json", "csv"])
+def test_cli_rejects_large_formatted_output_without_partial_stdout(fmt, capsys):
+    frame = pd.DataFrame({"value": ["a long result that exceeds this test limit"]})
+
+    with pytest.raises(SpaError, match="above the 1-byte limit"):
+        cli._print_df(frame, fmt, max_output_bytes=1)
+
+    assert capsys.readouterr().out == ""
+
+
+def test_sql_command_applies_configured_output_limit_without_partial_stdout(spa_env, capsys):
+    status = main(
+        [
+            "sql",
+            "--sql",
+            "SELECT COUNT(*) AS n FROM contacts c WHERE c.is_test = FALSE",
+            "--format",
+            "json",
+            "--max-output-bytes",
+            "1",
+        ]
+    )
+
+    captured = capsys.readouterr()
+    assert status == 1
+    assert captured.out == ""
+    assert "above the 1-byte limit" in captured.err
 
 
 def test_generator_is_deterministic_and_keeps_truth_out_of_the_db(tmp_path):
