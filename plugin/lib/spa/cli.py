@@ -81,6 +81,35 @@ def cmd_kg(a: argparse.Namespace) -> int:
             f"{' (strict)' if a.strict else ''}: {'OK' if ok else 'FAIL'}"
         )
         return 0 if ok else 1
+    if a.kg_cmd == "provenance":
+        from spa.kg.provenance import audit_provenance
+
+        graph = load_graph()
+        if graph.errors:
+            details = "; ".join(f"{path}: {message}" for path, message in graph.errors[:5])
+            raise SpaError(f"cannot audit an invalid knowledge graph: {details}")
+        report = audit_provenance(graph)
+        coverage = report.cited_nodes / report.total_nodes if report.total_nodes else 1.0
+        print(
+            f"Source coverage: {report.cited_nodes}/{report.total_nodes} nodes "
+            f"({coverage:.1%}); {len(report.registered_sources)} registered source(s)"
+        )
+        print("By node type:")
+        for node_type, total in sorted(report.total_by_type.items()):
+            cited = report.cited_by_type.get(node_type, 0)
+            print(f"  {node_type:20} {cited}/{total}")
+        if a.details and report.missing_citations:
+            print("Nodes without a citation to a registered source:")
+            for path in report.missing_citations:
+                print(f"  {path}")
+        if report.unknown_citations:
+            print("Citations missing from SOURCES.md:")
+            for path, source_id in report.unknown_citations:
+                print(f"  {path}: {source_id}")
+        failed = bool(report.unknown_citations) or (
+            a.fail_missing and bool(report.missing_citations)
+        )
+        return 1 if failed else 0
     if a.kg_cmd == "index":
         from spa.kg.index import write_index
 
@@ -485,6 +514,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="nodes not verified recently fail too (use in a scheduled freshness job)",
     )
     v.add_argument("--files", nargs="*", help="only these node files")
+    provenance = ksub.add_parser(
+        "provenance", help="audit node citations against the SOURCES.md registry"
+    )
+    provenance.add_argument(
+        "--fail-missing",
+        action="store_true",
+        help="return 1 when any live node lacks a citation to a registered source",
+    )
+    provenance.add_argument(
+        "--details", action="store_true", help="list paths for nodes without citations"
+    )
     ksub.add_parser("index", help="regenerate INDEX.md")
     r = ksub.add_parser("resolve", help="map a question to KG nodes (the mandatory gate)")
     r.add_argument("question")
