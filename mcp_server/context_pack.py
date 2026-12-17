@@ -70,6 +70,15 @@ def budget_metric_context(
         return {"error": "query must be a string"}
 
     query_tokens = _tokens(query or "") - _QUERY_STOPWORDS
+
+    for section in OPTIONAL_SECTIONS:
+        items = context.get(section, [])
+        if items is None:
+            continue
+        if not isinstance(items, list):
+            return {"error": f"{section} must be a list"}
+        if any(not isinstance(item, (Mapping, str)) for item in items):
+            return {"error": f"{section} items must be objects or strings"}
     result = {key: value for key, value in context.items() if key not in OPTIONAL_SECTIONS}
     deferred: dict[str, list[dict[str, str] | str]] = {}
     for section in OPTIONAL_SECTIONS:
