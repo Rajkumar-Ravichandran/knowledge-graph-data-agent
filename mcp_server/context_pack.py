@@ -99,21 +99,31 @@ def budget_metric_context(
         )
         section_items.append((section, items))
 
-    # Round-robin across sections so one large catalog cannot consume the whole budget.
-    for index in range(max((len(items) for _, items in section_items), default=0)):
-        for section, items in section_items:
-            if index >= len(items):
-                continue
-            item = items[index]
-            result[section].append(item)
-            ref = _reference(item)
-            deferred[section].remove(ref)
-            used = _set_rendered_size(result)
-            if used > max_chars:
-                result[section].pop()
-                deferred[section].append(ref)
-                _set_rendered_size(result)
-                continue
+    # Prefer relevant nodes across all sections. Round index and section order break ties
+    # so one large catalog cannot crowd out similarly relevant node types.
+    candidates = [
+        (item, section, index, _relevance(item, query_tokens))
+        for section, items in section_items
+        for index, item in enumerate(items)
+    ]
+    section_order = {name: index for index, (name, _) in enumerate(section_items)}
+    candidates.sort(
+        key=lambda entry: (
+            -entry[3],
+            entry[2],
+            section_order[entry[1]],
+            _reference(entry[0]),
+        )
+    )
+    for item, section, _, _ in candidates:
+        result[section].append(item)
+        ref = _reference(item)
+        deferred[section].remove(ref)
+        used = _set_rendered_size(result)
+        if used > max_chars:
+            result[section].pop()
+            deferred[section].append(ref)
+            _set_rendered_size(result)
 
     # Recount after the final metadata mutation. A digit-boundary change can alter the length.
     used = _set_rendered_size(result)

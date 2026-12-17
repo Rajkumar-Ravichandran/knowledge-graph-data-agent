@@ -95,3 +95,12 @@ def test_budget_output_is_deterministic():
     first = budget_metric_context(context, max_chars=2400, query="chat")
     second = budget_metric_context(context, max_chars=2400, query="chat")
     assert first == second
+
+
+def test_high_relevance_nodes_rank_before_unmatched_nodes_across_sections():
+    context = _context()
+    packed = budget_metric_context(context, max_chars=2400, query="chat")
+
+    assert packed["dimensions"][0]["id"] == "channel"
+    assert packed["sql_patterns"][0]["id"] == "pattern-chat"
+    assert packed["findings"][0]["id"] == "finding-active"
