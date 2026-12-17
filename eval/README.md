@@ -107,6 +107,8 @@ models, skill hosts, or user workloads. The experiment tests the effect of addin
 text to the direct Ollama prompt. It does not test skill discovery, host routing, or the complete
 agent tool workflow. See the [recorded qwen3.5:4b run](results/skill-ablation-qwen3.5-4b-2026-12-17.md)
 for the measured outcome and case-level results.
+Cases in category `rca` are still direct SQL-generation checks. They do not invoke the
+deterministic RCA workflow. Run `spa eval-agent --suites rca` to test that separate tool path.
 
 Repeated runs with the local `qwen3.5:4b` model on 2026-12-16 passed 5–6 of 17 questions
 (29–35%). The latest run passed both definition questions, direct FCR and AHT queries, one

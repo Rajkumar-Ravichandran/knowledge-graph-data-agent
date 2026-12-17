@@ -32,6 +32,11 @@ are run artifacts.
 
 There were 3 paired wins, 0 losses, and 11 ties. The pass-rate change was +21.4 percentage points.
 
+The four `rca`-category rows below were tested as direct SQL-drafting prompts. This harness does
+not give Ollama tools, so those cases did not call the repository's `spa rca` workflow. Their
+0/4 result does not indicate that the deterministic RCA engine fails. The separate canonical
+RCA suite passed 5/5 with `spa eval-agent --suites rca` on the same synthetic warehouse.
+
 | Prompt | Category | Baseline | With skill | Outcome |
 |---|---|---:|---:|---|
 | `fcr_2025` | single metric | pass | pass | tie |
@@ -60,4 +65,5 @@ remain. It is not evidence that the skill improves all models or workloads.
 This result is descriptive. It has 14 prompts, one model, one quantization, one run, and no fixed
 random seed. It does not include a confidence interval or test skill discovery and routing in a
 real skill host. Repeat runs and other installed models are needed before general claims. Do not
-treat this result as a production-quality threshold.
+treat this result as a production-quality threshold. The separate RCA-suite pass rate measures
+the deterministic tool path, not model or skill performance.

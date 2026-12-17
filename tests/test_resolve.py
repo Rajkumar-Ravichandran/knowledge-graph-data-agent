@@ -157,6 +157,54 @@ def test_ranges_comparisons_and_invalid_dates(graph):
     assert any("not a valid date" in q for q in r.needs_clarification)
 
 
+def test_between_quarters_with_one_shared_year_resolves_as_comparison(graph):
+    r = resolve(
+        "Average handle time fell between Q1 and Q4 2025. Did agents get faster?",
+        graph,
+    )
+
+    assert (r.start, r.end, r.compare_start, r.compare_end) == (
+        "2025-01-01",
+        "2025-03-31",
+        "2025-10-01",
+        "2025-12-31",
+    )
+    assert r.metrics == ["aht_minutes"] and r.tier == 3
+    assert not r.needs_clarification
+
+
+def test_between_quarters_keeps_explicit_years_and_rejects_same_window(graph):
+    r = resolve("AHT fell between Q4 2025 and Q1 2026", graph)
+    assert (r.start, r.end, r.compare_start, r.compare_end) == (
+        "2025-10-01",
+        "2025-12-31",
+        "2026-01-01",
+        "2026-03-31",
+    )
+
+    same = resolve("AHT between Q1 2025 and Q1 2025", graph)
+    assert (same.start, same.end, same.compare_start, same.compare_end) == (
+        None,
+        None,
+        None,
+        None,
+    )
+    assert same.needs_clarification == [
+        "Both comparison periods resolve to the same date range; specify distinct periods."
+    ]
+
+    ambiguous = resolve("AHT between Q1 and Q4 2025 versus 2024", graph)
+    assert (ambiguous.start, ambiguous.end, ambiguous.compare_start, ambiguous.compare_end) == (
+        None,
+        None,
+        None,
+        None,
+    )
+    assert ambiguous.needs_clarification == [
+        "More than one comparison is present; specify exactly two periods."
+    ]
+
+
 def test_relative_periods_resolve_and_compare_with_injected_reference_date(graph):
     as_of = dt.date(2026, 1, 1)
     r = resolve("FCR week to date vs last month", graph, as_of=as_of)

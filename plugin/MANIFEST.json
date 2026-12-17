@@ -57,20 +57,28 @@
       "source": "config/warehouse.yaml"
     },
     "eval/README.md": {
-      "sha256": "d9b8009c765f88d1feb38fc36e583eb0c17aca5c9d4b714d7de7d3c530d01c4e",
+      "sha256": "1076390d9ec2391ae79c1ad4651c801ac327af9f4f231f1506509125b8640299",
       "source": "eval/README.md"
     },
     "eval/__init__.py": {
       "sha256": "683ca2a92749441388e3e4f005038daa83ac4b5167827532651795555128f2be",
       "source": "eval/__init__.py"
     },
+    "eval/context_budget_golden.json": {
+      "sha256": "21603e996f18532df59d2e439f96be0b951899446ce0aeb66ed9a77da1cea9a6",
+      "source": "eval/context_budget_golden.json"
+    },
     "eval/golden.yaml": {
       "sha256": "b789157cd8662b0db39ba9573b08bb57d05d094f32e54580b86851f5b2fd68c8",
       "source": "eval/golden.yaml"
     },
     "eval/resolver_golden.yaml": {
-      "sha256": "5d518cface71ddad91f9b6d9c3b1b32404a219df7be48a0f20aff95c5b429291",
+      "sha256": "266419dd5b2ebb5f6816db1e7194a75868704004a46ead2c2af80356430bce3a",
       "source": "eval/resolver_golden.yaml"
+    },
+    "eval/run_context_budget_eval.py": {
+      "sha256": "1e6b93f28c53936a894d1df9302f6c696916008dc6679c659bf225f94e24e11e",
+      "source": "eval/run_context_budget_eval.py"
     },
     "eval/run_eval.py": {
       "sha256": "f4d5d8cc643ba62e272f54ea3566bb13cbb64a8d4ab2bafd953f9a8761ba7094",
@@ -937,12 +945,16 @@
       "source": "src/spa/evals/baseline.py"
     },
     "lib/spa/evals/local_ollama.py": {
-      "sha256": "04ca0a2608495b259873851e8d201ac65a3a39ecc717361f815b5e87fd3c57c4",
+      "sha256": "1335501341b2db619c821091beea1d18ae3b1ba46a36dc9a50ddc7c9a0429db1",
       "source": "src/spa/evals/local_ollama.py"
     },
     "lib/spa/evals/runner.py": {
-      "sha256": "b949af481305f6fa95ccb99c273bd0c43b2e84ef862b7ebc6e6cc5b50932ccde",
+      "sha256": "1867c5dc0abe20fcf1c52bf25fdb6f6eb77fcb04864e477473114db1f574f93b",
       "source": "src/spa/evals/runner.py"
+    },
+    "lib/spa/evals/skill_ablation.py": {
+      "sha256": "1e25c2385514525dad0a5f28e5ef5f4f51e9e5b0363ed7b57d7c2fafc515dce3",
+      "source": "src/spa/evals/skill_ablation.py"
     },
     "lib/spa/integrations/__init__.py": {
       "sha256": "23ff77a3464a5ca88b8cb32cb79d4c6a9f0bda7281cccc5cd9c58edaa6ffbb6e",
@@ -981,7 +993,7 @@
       "source": "src/spa/kg/loader.py"
     },
     "lib/spa/kg/resolve.py": {
-      "sha256": "6834a92edd521f9b53d254815f270b1e7d524712405fc42be7547114d461f454",
+      "sha256": "74ca46991286f6ab2b5b977bb04fe1efb4683e1b7c5f4df7e39208af7dc68d87",
       "source": "src/spa/kg/resolve.py"
     },
     "lib/spa/kg/review.py": {
@@ -1173,7 +1185,7 @@
       "source": "skills/judge/SKILL.md"
     },
     "skills/kg-resolver/SKILL.md": {
-      "sha256": "8740ace3b4854ca59d4eef0e7ef29e34fd3b4691a3956df6b52a90b5be0e42b7",
+      "sha256": "706ae400358e89534e649a0fbbe1a76ff6f295d11bde22a9eddee60fd2d4a183",
       "source": "skills/kg-resolver/SKILL.md"
     },
     "skills/metrics/SKILL.md": {

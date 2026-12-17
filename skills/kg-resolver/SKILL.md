@@ -31,6 +31,10 @@ description: Internal gate, not a user-facing skill. Run it as the first step of
    spa kg resolve "<question>" --out "$SPA_SCRATCH/kg_resolution.md"
    ```
 
+   For quarter comparisons, the resolver returns each quarter as its own window. For example,
+   `between Q1 and Q4 2025` resolves to Q1 2025 and Q4 2025. Use those exact windows when you
+   call `spa rca`.
+
    If `$SPA_SCRATCH` is unset, create one first:
 
    ```bash

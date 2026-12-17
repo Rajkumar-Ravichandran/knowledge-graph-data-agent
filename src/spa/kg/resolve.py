@@ -75,6 +75,10 @@ _ISO = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
 _ISO_MONTH = re.compile(r"\b(20\d{2})-(0[1-9]|1[0-2])\b(?!-\d)")
 _INVALID_ISO_MONTH = re.compile(r"\b(20\d{2})-(\d{2})\b(?!-\d)")
 _QUARTER = re.compile(r"\bq(\d+)\s*(\d{4})\b", re.I)
+_QUARTER_BETWEEN = re.compile(
+    r"\bbetween\s+q([1-4])(?:\s+(20\d{2}))?\s+and\s+q([1-4])(?:\s+(20\d{2}))?\b",
+    re.I,
+)
 _MONTH_YEAR = re.compile(
     r"\b(" + "|".join(sorted(_MONTHS, key=len, reverse=True)) + r")\.?\s+(\d{4})\b", re.I
 )
@@ -331,6 +335,35 @@ def _periods(
 
     def span(found: list[tuple[int, str, str]]) -> tuple[str, str]:
         return min(f[1] for f in found), max(f[2] for f in found)
+
+    quarter_pair = _QUARTER_BETWEEN.search(text)
+    if quarter_pair:
+        if _COMPARE.search(text):
+            return (
+                (None, None),
+                (None, None),
+                ["More than one comparison is present; specify exactly two periods."],
+            )
+        first_q, first_year, second_q, second_year = quarter_pair.groups()
+        shared_year = first_year or second_year
+        if shared_year:
+            first_year = first_year or shared_year
+            second_year = second_year or shared_year
+            first_start = dt.date(int(first_year), 3 * int(first_q) - 2, 1)
+            first_end = _month_end(int(first_year), 3 * int(first_q))
+            second_start = dt.date(int(second_year), 3 * int(second_q) - 2, 1)
+            second_end = _month_end(int(second_year), 3 * int(second_q))
+            first = first_start.isoformat(), first_end.isoformat()
+            second = second_start.isoformat(), second_end.isoformat()
+            if first == second:
+                return (
+                    (None, None),
+                    (None, None),
+                    [
+                        "Both comparison periods resolve to the same date range; specify distinct periods."
+                    ],
+                )
+            return first, second, []
 
     cmp = _COMPARE.search(text)
     if cmp:

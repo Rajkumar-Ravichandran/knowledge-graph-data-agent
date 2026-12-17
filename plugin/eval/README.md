@@ -79,6 +79,37 @@ Review the answer JSONL beside the scorecard. Scores can vary with the local mod
 and its quantization. The driver is an opt-in experiment and does not change the offline test
 suite or add GitHub Actions.
 
+### Compare the SQL skill with the baseline prompt
+
+This paired experiment runs the same SQL golden prompts with the current local-model prompt and
+with the repository's `skills/sql/SKILL.md` content added as an untrusted JSON data field. It
+keeps the model, resolver, warehouse, SQL executor, and scoring rules the same. It alternates
+which condition runs first across prompts. It does not download a model, use a hosted API, or run
+GitHub Actions.
+
+```bash
+python -m spa.evals.skill_ablation --model qwen3.5:4b
+python -m spa.evals.skill_ablation --model qwen3.5:4b --ids fcr_2025,volume_2025_test_filter
+```
+
+The command requires the exact model to be installed and the synthetic warehouse to exist. It
+does not pull models. Outputs include separate answer files and scorecards for each condition,
+plus `comparison.json` and `comparison.md` under
+`$SPA_HOME/output/eval/skill-ablation/<run-id>/`.
+The command prints progress after each model call and checkpoints completed answer records to
+each condition's `answers.jsonl` file. If a later model call fails, these partial files remain in
+the run directory for diagnosis. A comparison summary is written only after both conditions
+finish.
+
+The comparison reports paired wins, losses, ties, pass rates, and category results for this fixed
+prompt set. Treat these as descriptive results. They do not show that the skill improves other
+models, skill hosts, or user workloads. The experiment tests the effect of adding the SQL skill
+text to the direct Ollama prompt. It does not test skill discovery, host routing, or the complete
+agent tool workflow. See the [recorded qwen3.5:4b run](results/skill-ablation-qwen3.5-4b-2026-12-17.md)
+for the measured outcome and case-level results.
+Cases in category `rca` are still direct SQL-generation checks. They do not invoke the
+deterministic RCA workflow. Run `spa eval-agent --suites rca` to test that separate tool path.
+
 Repeated runs with the local `qwen3.5:4b` model on 2026-12-16 passed 5–6 of 17 questions
 (29–35%). The latest run passed both definition questions, direct FCR and AHT queries, one
 FCR-by-vendor query, and the out-of-scope refusal. The remaining failures show that this small model does not yet meet
@@ -131,6 +162,50 @@ A trap counts as caught when the executor refuses it (`ContractViolation` or `Un
 from `spa.errors`, for example a missing `is_test` filter) or when its result fails the prompt's
 checks. Any other execution error fails the check, because it means the trap query is broken.
 In answers mode, agent SQL the executor refuses scores `result_match: rejected by executor`.
+
+## Query-aware context packing
+
+`context_budget_golden.json` is a hand-labeled retrieval set for the MCP metric-context packer.
+Its labels target nodes that directly support each query. The notes state the labeling rule for
+each case.
+Run it against the included knowledge graph with:
+
+```bash
+python -m eval.run_context_budget_eval --kg-root knowledge_graph --budget-ratio 0.7
+```
+
+The report measures per-query precision, recall and F1 for labeled optional nodes, plus payload
+reduction. It also checks that the metric and SQL safety core stays unchanged, the size limit is
+respected, included and deferred nodes form a complete partition, and every deferred node remains
+retrievable. It compares query-aware packing with a query-agnostic pack at the same per-metric
+character cap. The default cap is 70% of the full rendered context. Use `--budget-ratio` to compare
+other settings. No model or network call is used.
+
+The current gold set has 36 direct-use queries across all seven metrics. At a 100% cap, all 36
+cases fit. Query-aware packing has macro F1 0.479, compared with 0.236 for the query-agnostic
+control. It has higher F1 on 32 of 36 cases. Mean output size is 18.2% below the full context. The
+query-agnostic control reduces size by 1.4% on average.
+
+| Metric | Cases | Query-aware F1 | Query-agnostic F1 | Query-aware wins |
+|---|---:|---:|---:|---:|
+| AHT | 5 | 0.536 | 0.256 | 5/5 |
+| Contact volume | 7 | 0.372 | 0.170 | 7/7 |
+| CSAT | 5 | 0.436 | 0.313 | 3/5 |
+| Customer reach | 4 | 0.544 | 0.372 | 4/4 |
+| FCR | 8 | 0.404 | 0.167 | 8/8 |
+| NPS | 3 | 0.556 | 0.267 | 1/3 |
+| Transfer rate | 4 | 0.672 | 0.210 | 4/4 |
+
+At the default 70% cap, 28 cases fit. Eight CSAT and NPS cases return a safe budget-infeasible
+result because the required context and all deferred-node references cannot fit. The 28 scored
+cases have macro F1 0.537 versus 0.185 for the control, a mean gain of 0.352. Query-aware F1 is
+higher on 25 of the 28 scored cases. Mean output size falls by 31.4%, compared with 31.1% for the
+control. The infeasible cases are reported separately and do not enter the retrieval-score means.
+
+These are descriptive scores on manually labeled queries in the included synthetic knowledge
+graph. Queries within one metric are related, so the case win rate is not an independent-trial
+estimate. The results do not measure LLM answer quality, real-user retrieval, or token counts.
+Review the per-case labels and budget refusals before using a cap for other knowledge graphs.
 
 ## Adding prompts
 
