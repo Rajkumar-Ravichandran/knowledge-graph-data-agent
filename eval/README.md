@@ -132,6 +132,25 @@ from `spa.errors`, for example a missing `is_test` filter) or when its result fa
 checks. Any other execution error fails the check, because it means the trap query is broken.
 In answers mode, agent SQL the executor refuses scores `result_match: rejected by executor`.
 
+## Query-aware context packing
+
+`context_budget_golden.json` is a hand-labeled retrieval set for the MCP metric-context packer.
+Run it against the included knowledge graph with:
+
+```bash
+python -m eval.run_context_budget_eval --kg-root knowledge_graph --budget-ratio 0.7
+```
+
+The report measures per-query precision, recall and F1 for labeled optional nodes, plus payload
+reduction. It also checks that the metric and SQL safety core stays unchanged, the size limit is
+respected, included and deferred nodes form a complete partition, and every deferred node remains
+retrievable. The default budget is 70% of the full rendered context. Use `--budget-ratio` to compare
+other settings. No model or network call is used.
+
+These labels are an initial, small benchmark. The retrieval scores do not establish model answer
+quality, and the character reduction is not a token count. Expand the query set and review labels
+before using scores to choose a production budget.
+
 ## Adding prompts
 
 1. Write the question and the gold SQL. Run it and look at the result.
