@@ -97,6 +97,37 @@ def test_metric_context_rejects_non_metric(store):
         store.metric_context("tickets")
 
 
+def test_metric_context_tool_keeps_legacy_full_response_and_supports_budget(store, kg):
+    full = tools.call_tool(store, "kg_get_metric_context", {"metric": "rr"}, kg)
+    assert "deferred" not in full
+    assert full["table"]["mandatory_filters"][0]["sql"] == "t.is_test = FALSE"
+
+    small = tools.call_tool(store, "kg_get_metric_context", {"metric": "rr", "max_chars": 256}, kg)
+    assert "minimum_chars" in small
+    invalid_budget = tools.call_tool(
+        store, "kg_get_metric_context", {"metric": "rr", "max_chars": "6000"}, kg
+    )
+    assert invalid_budget["error"] == "argument 'max_chars' must be integer"
+
+    packed = tools.call_tool(
+        store,
+        "kg_get_metric_context",
+        {"metric": "rr", "query": "chat channel", "max_chars": small["minimum_chars"] + 700},
+        kg,
+    )
+    assert packed["table"]["mandatory_filters"] == full["table"]["mandatory_filters"]
+    assert packed["sql_template"] == full["sql_template"]
+    assert packed["budget"]["used_chars"] <= packed["budget"]["max_chars"]
+    included_ids = {node["id"] for node in packed["segments"]}
+    deferred_ids = set(packed["deferred"]["segments"])
+    assert "emea" in included_ids | deferred_ids
+    if deferred_ids:
+        fetched = tools.call_tool(
+            store, "kg_get_node", {"id": next(iter(deferred_ids)), "full": True}, kg
+        )
+        assert fetched["id"] in deferred_ids
+
+
 def test_neighbors_depth_and_relationship_filter(store):
     one = {n["id"] for n in store.neighbors("tickets")}
     assert {"resolution_rate", "teams", "channel", "rate_by_channel"} <= one
@@ -393,6 +424,13 @@ def test_build_server_registers_every_tool(store, kg):
     assert set(registered) == {t["name"] for t in tools.available_tools(store)}
     out = json.loads(registered["kg_get_metric_context"][0](metric="rr"))
     assert out["metric"]["id"] == "resolution_rate"
+    bounded = json.loads(
+        registered["kg_get_metric_context"][0](
+            metric="rr", query="customer support channels", max_chars=100000
+        )
+    )
+    assert bounded["budget"]["max_chars"] == 100000
+    assert bounded["budget"]["query_aware"] is True
     assert (
         json.loads(registered["kg_search"][0](query="rr", type=None))[0]["id"] == "resolution_rate"
     )

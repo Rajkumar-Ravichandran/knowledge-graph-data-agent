@@ -1,0 +1,97 @@
+import json
+
+from mcp_server.context_pack import budget_metric_context
+
+
+def _context():
+    return {
+        "metric": {"id": "fcr_rate", "formula": {"numerator": "SUM(t.resolved)"}},
+        "table": {
+            "id": "contacts",
+            "mandatory_filters": [{"sql": "t.is_test = FALSE"}],
+            "known_literals": {"channel": ["chat", "phone"]},
+        },
+        "sql_template": "SELECT ... WHERE t.is_test = FALSE",
+        "incidents": [
+            {"id": "incident-open", "status": "open", "workaround": "Exclude outage dates."}
+        ],
+        "quirks": ["[fcr_rate] Use resolved contacts only. Review the München cohort."],
+        "segments": [
+            {
+                "id": "segment-email",
+                "title": "Email",
+                "filter": "t.channel = 'email'",
+                "padding": "x" * 300,
+            },
+            {
+                "id": "segment-chat",
+                "title": "Chat agents",
+                "filter": "t.channel = 'chat'",
+                "padding": "x" * 300,
+            },
+            {
+                "id": "segment-phone",
+                "title": "Phone agents",
+                "filter": "t.channel = 'phone'",
+                "padding": "x" * 300,
+            },
+        ],
+        "dimensions": [
+            {
+                "id": "channel",
+                "title": "Channel",
+                "column": "channel",
+                "values": ["chat", "phone", "email"],
+            }
+        ],
+        "sql_patterns": [{"id": "pattern-chat", "title": "Chat breakdown"}],
+        "findings": [{"id": "finding-active", "title": "Chat quality changed", "status": "active"}],
+        "related": ["contact_volume"],
+    }
+
+
+def test_budgeted_pack_keeps_safety_core_and_defers_whole_nodes():
+    context = _context()
+    too_small = budget_metric_context(context, max_chars=256, query="chat")
+    assert "minimum_chars" in too_small
+
+    limit = too_small["minimum_chars"] + 550
+    packed = budget_metric_context(context, max_chars=limit, query="chat")
+
+    assert len(json.dumps(packed, indent=1)) <= limit
+    assert packed["metric"] == context["metric"]
+    assert packed["table"] == context["table"]
+    assert packed["sql_template"] == context["sql_template"]
+    assert packed["incidents"] == context["incidents"]
+    assert packed["quirks"] == context["quirks"]
+    assert packed["segments"][0]["id"] == "segment-chat"
+    assert packed["segments"][0] == context["segments"][1]
+    assert packed["budget"]["used_chars"] == len(json.dumps(packed, indent=1))
+
+    for section in ("segments", "dimensions", "sql_patterns", "findings", "related"):
+        included = {item["id"] if isinstance(item, dict) else item for item in packed[section]}
+        deferred = {
+            item["id"] if isinstance(item, dict) else item for item in packed["deferred"][section]
+        }
+        original = {item["id"] if isinstance(item, dict) else item for item in context[section]}
+        assert included.isdisjoint(deferred)
+        assert included | deferred == original
+
+
+def test_budget_fails_closed_when_required_context_cannot_fit():
+    result = budget_metric_context(_context(), max_chars=256)
+    assert result["error"].startswith("required metric context")
+    assert result["minimum_chars"] > result["max_chars"]
+    assert "sql_template" not in result
+
+
+def test_budget_rejects_bool_and_non_integer_limits():
+    assert "integer" in budget_metric_context(_context(), max_chars=True)["error"]
+    assert "integer" in budget_metric_context(_context(), max_chars=512.5)["error"]
+
+
+def test_budget_output_is_deterministic():
+    context = _context()
+    first = budget_metric_context(context, max_chars=2400, query="chat")
+    second = budget_metric_context(context, max_chars=2400, query="chat")
+    assert first == second

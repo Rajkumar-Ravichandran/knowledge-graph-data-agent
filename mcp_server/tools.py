@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from mcp_server.context_pack import budget_metric_context
 from mcp_server.kgstore import DIR_TO_TYPE, BaseStore
 from mcp_server.staging import StagingError, stage_draft
 
@@ -44,10 +45,25 @@ TOOL_SPECS: list[dict[str, Any]] = [
     },
     {
         "name": "kg_get_metric_context",
-        "description": "Everything needed to compute a metric in one call: formula, source "
-        "table, mandatory filters, known literals, joinable segments and dimensions, SQL "
-        "patterns, open data incidents, active findings and caveats (quirks).",
-        "inputSchema": _schema({"metric": {"type": "string"}}, ["metric"]),
+        "description": "Everything needed to compute a metric in one call. Set max_chars to "
+        "request a deterministic, query-aware response cap. Metric and table safety context "
+        "always stays complete. Deferred nodes are listed and can be fetched with kg_get_node.",
+        "inputSchema": _schema(
+            {
+                "metric": {"type": "string"},
+                "query": {
+                    "type": "string",
+                    "description": "Question used to rank optional context.",
+                },
+                "max_chars": {
+                    "type": "integer",
+                    "minimum": 256,
+                    "maximum": 1000000,
+                    "description": "Maximum rendered JSON characters. Omit for the full response.",
+                },
+            },
+            ["metric"],
+        ),
     },
     {
         "name": "kg_neighbors",
@@ -172,7 +188,16 @@ def call_tool(store: BaseStore, name: str, args: Any, kg_root: Path) -> Any:
         if name == "kg_get_node":
             return store.get_node(args["id"], bool(args.get("full", False)))
         if name == "kg_get_metric_context":
-            return store.metric_context(args["metric"])
+            context = store.metric_context(args["metric"])
+            if "max_chars" not in args:
+                return context
+            if isinstance(args["max_chars"], bool) or not isinstance(args["max_chars"], int):
+                return {"error": "max_chars must be an integer"}
+            if args["max_chars"] > 1_000_000:
+                return {"error": "max_chars must be at most 1000000"}
+            return budget_metric_context(
+                context, max_chars=args["max_chars"], query=args.get("query")
+            )
         if name == "kg_neighbors":
             return store.neighbors(args["id"], args.get("depth", 1), args.get("relationship"))
         if name == "kg_list_by_type":
