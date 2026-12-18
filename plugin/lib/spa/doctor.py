@@ -29,6 +29,7 @@ PIP_NAMES = {
     "google_auth_oauthlib": "google-auth-oauthlib",
     "sklearn": "scikit-learn",
     "sentence_transformers": "sentence-transformers",
+    "psycopg": "psycopg[binary]",
 }
 # Keyed by the extra's name in pyproject.toml, so the fix is `pip install -e '.[<name>]'`.
 OPTIONAL_GROUPS: dict[str, tuple[tuple[str, ...], str]] = {
@@ -38,6 +39,7 @@ OPTIONAL_GROUPS: dict[str, tuple[tuple[str, ...], str]] = {
     "mcp": (("mcp",), "KG MCP server"),
     "graph": (("networkx", "neo4j"), "graph export and the optional Neo4j backend"),
     "integrations": (("boto3", "requests"), "S3 archive and GitHub crawling"),
+    "postgres": (("psycopg",), "the optional PostgreSQL warehouse adapter"),
     "google": (("googleapiclient", "google_auth_oauthlib"), "Google Workspace delivery"),
 }
 
@@ -124,7 +126,7 @@ def check_demo_db(path: Path | None = None, expected: list[str] | None = None) -
 
 def check_backend() -> Check:
     try:
-        from spa.sql.backends import get_backend
+        from spa.sql.backends import PostgresBackend, get_backend
     except ImportError:
         return Check("warehouse backend", "warn", "backends unavailable (ImportError)")
     try:
@@ -135,6 +137,26 @@ def check_backend() -> Check:
             "fail",
             f"backend initialization failed ({type(e).__name__})",
             "check config/warehouse.yaml and SPA_BACKEND",
+        )
+    if isinstance(backend, PostgresBackend):
+        if not backend.dsn:
+            return Check(
+                "warehouse backend",
+                "fail",
+                "PostgreSQL DSN is not configured",
+                "set POSTGRES_DSN and select backend: postgres",
+            )
+        if not _has("psycopg"):
+            return Check(
+                "warehouse backend",
+                "warn",
+                "PostgreSQL driver is not installed",
+                "pip install -e '.[postgres]'",
+            )
+        return Check(
+            "warehouse backend",
+            "ok",
+            "PostgreSQL is configured; doctor does not test the network connection",
         )
     missing = backend.missing_settings() if hasattr(backend, "missing_settings") else []
     if hasattr(backend, "missing_settings"):

@@ -21,7 +21,7 @@ documented as untrusted input throughout the agent guidance.
 
 **Warehouse adapters**
 - A reference implementation of at least one cloud backend, tested against a local
-  container, alongside the current stubs.
+  container, alongside the current stubs. PostgreSQL is now an optional, read-only adapter.
 
 **Resolver**
 - Relative windows beyond the current set, guided by resolver eval misses.

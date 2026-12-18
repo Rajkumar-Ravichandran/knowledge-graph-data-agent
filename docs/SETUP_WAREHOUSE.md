@@ -6,8 +6,9 @@ Everything that keeps the agent safe and correct (the read-only guard, the query
 cache, retries, tracing) runs before the backend, in `spa.sql.executor.run_sql`, so a new
 backend inherits it without extra work.
 
-Only DuckDB is implemented. Databricks, Snowflake, BigQuery and Postgres are stubs that raise
-a message saying what to implement. All values on this page are placeholders.
+DuckDB and PostgreSQL are implemented. Databricks, Snowflake and BigQuery remain stubs that
+raise a message saying what to implement. PostgreSQL support is optional and requires the
+`postgres` extra. All connection values on this page are placeholders.
 
 ## 1. How a backend is chosen
 
@@ -18,7 +19,7 @@ a message saying what to implement. All values on this page are placeholders.
 3. The settings: the mapping under that name in the config file, with every `${NAME}`
    replaced by the environment variable `NAME` (an unset variable becomes an empty string).
 4. The implementation: a backend registered with `register_backend` wins; then the built-in
-   DuckDB backend; then a stub for `databricks`, `snowflake`, `bigquery` and `postgres`.
+   DuckDB or PostgreSQL backend; then a stub for `databricks`, `snowflake` and `bigquery`.
    Any other name fails with `Unknown backend '<name>'. Choose from [...]`.
 
 `config/warehouse.yaml` ships like this:
@@ -49,6 +50,7 @@ bigquery:
 postgres:
   dsn: ${POSTGRES_DSN}
   statement_timeout_ms: 60000
+  connect_timeout_s: 10
 ```
 
 Keep only `${NAME}` placeholders in this file. Values come from the environment, a git-ignored
@@ -90,47 +92,58 @@ What the backend should do:
 What it should not do: parse, rewrite or approve SQL. Everything it receives has already
 passed the guard and the contract.
 
-## 3. Write and register the adapter
+## 3. Use the built-in PostgreSQL adapter
+
+Install the optional driver and set `backend: postgres`:
+
+```bash
+python -m pip install '.[postgres]'
+export POSTGRES_DSN='postgresql://<user>:<password>@<host>:5432/<database>'
+```
+
+The adapter starts a read-only transaction, applies `statement_timeout_ms` on the server, and
+uses a server-side cursor. It rejects results above the shared 100,000-row or 32 MiB estimated
+DataFrame-size limits. It checks each 1,000-row batch after fetch. This bounds accepted result
+size, but it does not guarantee peak process memory stays below 32 MiB for a large batch or one
+large row. Set `connect_timeout_s` to bound connection setup. Use a database role that can read
+only the tables in the knowledge graph. The read-only transaction is an additional guard. The
+adapter does not enable result caching because it has no reliable snapshot identity.
+
+After the live tables have reviewed table nodes in the knowledge graph, run the built-in commands:
+
+```bash
+spa sql --sql 'SELECT COUNT(*) AS n FROM analytics.orders'
+spa kg draft-table analytics.orders
+spa kg drift
+```
+
+For local integration testing, set `SPA_TEST_POSTGRES_DSN` to a PostgreSQL database and run
+`pytest tests/test_postgres_integration.py`. The tests run read-only queries and do not create
+or change database objects. They are skipped when the variable is unset. Do not point the
+tests at a production service.
+
+## 4. Write and register another adapter
 
 Keep the adapter in your own module, outside `src/spa/`, so template updates do not conflict
 with it.
 
-This is the shape of a Postgres adapter. The connection call and option names are
-placeholders; check your client library's documentation.
+For a custom adapter, implement the `Backend` interface in the table above. Use the driver's
+parameter APIs for settings, and do not log DSNs or credentials. The implementation must use a
+read-only role and transaction, apply a server-side statement timeout, fetch incrementally,
+enforce both shared result limits, and raise `QueryTimeout` or `ConnectionError` for the
+matching failure classes. Do not add a `cache_token()` unless it identifies both the source and
+an immutable data revision.
 
 ```python
 # my_pkg/warehouse.py
-import pandas as pd
-
-from spa.errors import BackendNotConfigured
+from my_pkg.backend import CustomBackend
 from spa.sql.backends import register_backend
 
-
-class PostgresBackend:
-    name = "postgres"
-    dialect = "postgres"
-
-    def __init__(self, settings: dict):
-        self.dsn = settings.get("dsn") or ""
-        self.timeout_ms = int(settings.get("statement_timeout_ms") or 60000)
-        if not self.dsn:
-            raise BackendNotConfigured("Set POSTGRES_DSN (see config/warehouse.yaml).")
-
-    def query(self, sql: str) -> pd.DataFrame:
-        import psycopg  # your client library
-
-        with psycopg.connect(self.dsn) as con:           # a SELECT-only role
-            con.execute(f"SET statement_timeout = {self.timeout_ms}")
-            cur = con.execute(sql)
-            columns = [c.name for c in cur.description]
-            return pd.DataFrame(cur.fetchall(), columns=columns)
-
-
-register_backend("postgres", PostgresBackend)
+register_backend("custom_warehouse", CustomBackend)
 ```
 
-Registering under `postgres` replaces the stub of the same name. You can also use a new name
-and add a matching section to the config file.
+Registering under an existing name replaces that built-in backend. You can also use a new
+name and add a matching section to the config file.
 
 The registration runs when the module is imported, so import it before anything calls the
 executor. From your own agent or service, `import my_pkg.warehouse` at the top is enough. For
@@ -148,13 +161,13 @@ sys.exit(main())
 
 ```bash
 python spa_local.py sql --sql "SELECT 1 AS ok"
-python spa_local.py doctor            # "warehouse backend  postgres"
+python spa_local.py doctor            # "warehouse backend  custom_warehouse"
 ```
 
-The alternative is to replace the matching `StubBackend` entry in `src/spa/sql/backends.py`
-directly. That is simpler, but you then carry a change to the template's code.
+The alternative is to edit `src/spa/sql/backends.py` directly, but then you carry a change to
+the template's code.
 
-## 4. Configure it
+## 5. Configure it
 
 1. Put the backend's settings in `config/warehouse.yaml` (or in a separate file you point
    `SPA_WAREHOUSE_CONFIG` at), using `${NAME}` placeholders only:
@@ -164,6 +177,7 @@ directly. That is simpler, but you then carry a change to the template's code.
    postgres:
      dsn: ${POSTGRES_DSN}
      statement_timeout_ms: 60000
+     connect_timeout_s: 10
    ```
 
 2. Set the variables in your environment or `.env`:
@@ -185,7 +199,7 @@ They apply the guard but not the contract (they read metadata, not rows). `spa k
 always re-reads the live schema and stores it under `$SPA_HOME/cache/schemas/`;
 `spa cache clear` empties that folder.
 
-## 5. Things that change with a real warehouse
+## 6. Things that change with a real warehouse
 
 - **Table names.** A table node's `full_name` is what appears in `FROM` (for example
   `analytics.orders`). By default, the contract folds identifiers using ASCII case rules, as
@@ -209,7 +223,7 @@ always re-reads the live schema and stores it under `$SPA_HOME/cache/schemas/`;
   the tenant/source identity and a data revision (such as a load timestamp or snapshot id), so
   results cannot cross sources and a reloaded table gets a new cache namespace.
 
-## 6. Checklist
+## 7. Checklist
 
 - [ ] The role can only `SELECT` the tables the graph documents.
 - [ ] A server-side statement timeout is set.
