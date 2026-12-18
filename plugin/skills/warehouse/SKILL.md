@@ -1,6 +1,6 @@
 ---
 name: warehouse
-description: Configure and use the warehouse backend behind the SQL executor - the offline DuckDB demo by default, or a cloud warehouse adapter (Databricks, Snowflake, BigQuery, Postgres stubs). Use for "connect to my warehouse", "switch backend", "set up Snowflake", "which database am I querying", "spa sql fails to connect", or when adapting the template to real data.
+description: Configure and use the warehouse backend behind the SQL executor - the offline DuckDB demo by default, the optional read-only PostgreSQL adapter, or a custom/cloud warehouse adapter (Databricks, Snowflake, BigQuery stubs). Use for "connect to my warehouse", "switch backend", "set up PostgreSQL", "set up Snowflake", "which database am I querying", "spa sql fails to connect", or when adapting the template to real data.
 ---
 
 # warehouse
@@ -14,11 +14,13 @@ or diagnosing a connection problem. Writing queries is the `sql` skill's job.
 
 - All queries go through the executor in `spa.sql.executor`; it applies the read-only guard
   and the query contract, then hands the SQL to a backend from `spa.sql.backends`.
-- The backend is chosen by `config/warehouse.yaml` or the `SPA_WAREHOUSE` environment
+- The backend is chosen by `config/warehouse.yaml` or the `SPA_BACKEND` environment
   variable. The default is `duckdb`, reading the synthetic demo database (`spa data generate`).
-- Cloud adapters are stubs: they define the interface and read their settings from the
-  environment, with no endpoints filled in. Implementing one means filling in its connect and
-  query methods; the guard and contract stay in the executor and apply unchanged.
+- PostgreSQL is an optional built-in adapter. It uses a read-only transaction, a server-side
+  statement timeout, a server-side cursor, and the shared result bounds. Install it with
+  `python -m pip install '.[postgres]'`, then provide `POSTGRES_DSN` through the environment.
+- Databricks, Snowflake and BigQuery are stubs. They read settings from the environment but
+  have no connection implementation.
 
 ## Gates
 
@@ -38,9 +40,9 @@ or diagnosing a connection problem. Writing queries is the `sql` skill's job.
 1. Check the current state: `spa doctor` reports the configured backend, whether its settings
    are present and whether a trivial query runs.
 2. Demo backend: `spa data generate`, then `spa sql "SELECT COUNT(*) AS n FROM contacts c WHERE c.is_test = FALSE"`.
-3. Cloud backend: set the backend name and its environment variables, rerun `spa doctor`,
-   then run the same count query. If the adapter is still a stub, it raises a clear "not
-   implemented" error; say so and point at `spa.sql.backends`.
+3. PostgreSQL: install the optional driver, set `backend: postgres` and `POSTGRES_DSN`, then
+   rerun `spa doctor` and the count query. Other cloud backends remain stubs. If a user asks
+   for one, say so and point at `spa.sql.backends`.
 4. On a connection error, report the error class and message without echoing settings.
 
 ## Output

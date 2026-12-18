@@ -169,6 +169,29 @@ def test_backend_initialization_error_hides_exception_details(monkeypatch):
     assert "synthetic-private-value" not in check.detail
 
 
+def test_postgres_backend_doctor_reports_missing_dsn_and_optional_driver(monkeypatch, tmp_path):
+    config = tmp_path / "warehouse.yaml"
+    config.write_text("backend: postgres\npostgres:\n  dsn: ${POSTGRES_DSN}\n")
+    monkeypatch.setenv("SPA_WAREHOUSE_CONFIG", str(config))
+    monkeypatch.delenv("SPA_BACKEND", raising=False)
+    monkeypatch.delenv("POSTGRES_DSN", raising=False)
+
+    missing_dsn = doctor.check_backend()
+    assert missing_dsn.status == "fail"
+    assert missing_dsn.fix == "set POSTGRES_DSN and select backend: postgres"
+
+    monkeypatch.setenv("POSTGRES_DSN", "postgresql://synthetic")
+    monkeypatch.setattr(doctor, "_has", lambda module: module != "psycopg")
+    missing_driver = doctor.check_backend()
+    assert missing_driver.status == "warn"
+    assert missing_driver.fix == "pip install -e '.[postgres]'"
+
+    monkeypatch.setattr(doctor, "_has", lambda _module: True)
+    configured = doctor.check_backend()
+    assert configured.status == "ok"
+    assert "does not test the network" in configured.detail
+
+
 def test_denylist_terms_never_printed(monkeypatch, tmp_path):
     secret = tmp_path / "deny.txt"
     secret.write_text("supersecretterm\n")

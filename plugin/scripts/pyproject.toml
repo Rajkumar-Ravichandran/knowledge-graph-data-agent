@@ -34,6 +34,9 @@ integrations = [
 mcp = [
     "mcp>=1.2",
 ]
+postgres = [
+    "psycopg[binary]>=3.2",
+]
 stats = [
     "scipy>=1.11",
     "statsmodels>=0.14",

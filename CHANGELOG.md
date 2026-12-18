@@ -8,6 +8,10 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- An optional PostgreSQL warehouse adapter with read-only transactions, server-side
+  statement timeouts, server-side cursors, and bounded row and byte results. Install the
+  `postgres` extra and configure its DSN through an environment variable.
+
 - Acme **causal DAG** starter: `causal-dag` (tables, mermaid, evidence log),
   `causal-analysis-workflow`, and `causal-method-selector`; resolver Tier 4 methodology refs;
   golden eval cases `tier4_significant_fcr` and `tier4_causal_staffing`.

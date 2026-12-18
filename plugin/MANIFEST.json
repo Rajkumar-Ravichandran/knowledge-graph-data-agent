@@ -53,7 +53,7 @@
       "source": "config/palette.yaml"
     },
     "config/warehouse.yaml": {
-      "sha256": "79a007c5355614479d41a5b45ffc2a2be477ab14fcd1dc74b9f3092f45ee5aa8",
+      "sha256": "15de49fc6342b53fb0d14c57a26bb03443a0a101bedf89cfc6ec040d5be713e7",
       "source": "config/warehouse.yaml"
     },
     "eval/README.md": {
@@ -929,7 +929,7 @@
       "source": "src/spa/data/transcripts.py"
     },
     "lib/spa/doctor.py": {
-      "sha256": "7a28eb95ddb32c44718aaf64c965f52532437860a8e66e6d3e6afe121b9c3897",
+      "sha256": "52a6beba07c6169bca2a8bf1c0125e01750a83ff28e182aa150c88abebdf4369",
       "source": "src/spa/doctor.py"
     },
     "lib/spa/errors.py": {
@@ -1045,7 +1045,7 @@
       "source": "src/spa/sql/__init__.py"
     },
     "lib/spa/sql/backends.py": {
-      "sha256": "6962109bf11123743aa2cf16a29e0aa8bc572574d41107caf11c66d35a3dbf5d",
+      "sha256": "d669ab889e50bb4d2f152303a892e2bf93fbd7de64b9575fa0da0490ecfd34c1",
       "source": "src/spa/sql/backends.py"
     },
     "lib/spa/sql/builder.py": {
@@ -1121,7 +1121,7 @@
       "source": "scripts/pr_review_sweep.py"
     },
     "scripts/pyproject.toml": {
-      "sha256": "8f82570d36702c1dbf63589b807165280974ed273ad9c34f286f543c6356a6b1",
+      "sha256": "e00ba2692dbf98a2c0727a21c18d9db61222dbed91edf80ebe7d3aed5855991e",
       "source": "generated"
     },
     "scripts/scan_sensitive.py": {
@@ -1241,7 +1241,7 @@
       "source": "skills/voc/SKILL.md"
     },
     "skills/warehouse/SKILL.md": {
-      "sha256": "7f3292368d350a986567042a66e0a6e066c5bce3e2079fdebd99d1e181c32d57",
+      "sha256": "e44c5812ade49787f628fe1d93a01f37456b32658564007d20ab8ea304b79d99",
       "source": "skills/warehouse/SKILL.md"
     }
   }

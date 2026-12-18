@@ -298,7 +298,7 @@ def test_missing_demo_db_explains_next_step(tmp_path):
         backends.DuckDBBackend(path=tmp_path / "nope.duckdb").query("SELECT 1")
 
 
-@pytest.mark.parametrize("name", ["databricks", "snowflake", "bigquery", "postgres"])
+@pytest.mark.parametrize("name", ["databricks", "snowflake", "bigquery"])
 def test_stub_backends_explain_what_to_implement(name, monkeypatch):
     for var in ("DATABRICKS_TOKEN", "POSTGRES_DSN", "SNOWFLAKE_ACCOUNT", "BIGQUERY_PROJECT"):
         monkeypatch.delenv(var, raising=False)

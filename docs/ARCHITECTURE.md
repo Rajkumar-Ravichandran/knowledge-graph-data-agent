@@ -72,8 +72,9 @@ Every query the agent writes goes through one function, `spa.sql.executor.run_sq
 4. **Backend** (`backends.py`): DuckDB for the demo, opened read-only with external access
    disabled, a query timeout, a 100,000-row result limit, and a 32 MiB estimated in-memory
    result limit. The byte estimate includes deep Python object sizes. Oversized results fail
-   instead of being silently truncated. Databricks, Snowflake, BigQuery and Postgres are stubs that
-   say exactly what to implement; settings come from `config/warehouse.yaml` with `${ENV}`
+   instead of being silently truncated. PostgreSQL also runs in a read-only transaction with a
+   server-side statement timeout and cursor. Databricks, Snowflake and BigQuery are stubs that say
+   exactly what to implement; settings come from `config/warehouse.yaml` with `${ENV}`
    placeholders, and `register_backend` plugs in your own adapter
    (see [SETUP_WAREHOUSE.md](SETUP_WAREHOUSE.md)). Transient connection errors are retried
    with backoff; SQL and contract errors never are.

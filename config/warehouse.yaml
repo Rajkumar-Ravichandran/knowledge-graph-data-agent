@@ -7,7 +7,7 @@ duckdb:
   path: ${SPA_DEMO_DB}
   timeout_s: 60
 
-# The adapters below are stubs: fill in `query` in src/spa/sql/backends.py.
+# The adapters below are optional. PostgreSQL is built in. Other adapters are stubs.
 databricks:
   server_hostname: ${DATABRICKS_SERVER_HOSTNAME}
   http_path: ${DATABRICKS_HTTP_PATH}
@@ -27,3 +27,4 @@ bigquery:
 postgres:
   dsn: ${POSTGRES_DSN}
   statement_timeout_ms: 60000
+  connect_timeout_s: 10
