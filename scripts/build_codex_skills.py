@@ -26,9 +26,15 @@ def _digest(path: Path) -> str:
 
 
 def _skills(source: Path) -> list[Path]:
+    if source.is_symlink():
+        raise ValueError(f"skills source directory cannot be a symlink: {source}")
     if not source.is_dir():
         raise ValueError(f"skills source directory does not exist: {source}")
-    skills = sorted(path for path in source.iterdir() if path.is_dir())
+    entries = sorted(source.iterdir())
+    if any(path.is_symlink() and path.is_dir() for path in entries):
+        linked = next(path for path in entries if path.is_symlink() and path.is_dir())
+        raise ValueError(f"skill directory cannot be a symlink: {linked}")
+    skills = [path for path in entries if path.is_dir()]
     if not skills:
         raise ValueError(f"no skill directories found in {source}")
     for skill in skills:
