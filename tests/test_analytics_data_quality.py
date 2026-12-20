@@ -320,8 +320,12 @@ def test_sql_checks_on_kg_tables_pass_the_query_contract(graph):
     r = dq.freshness_from_sql(run, "contacts", "contact_date", "2025-03-11", graph=graph)
     assert r.status == "pass"
     assert "c.contact_date" in seen[0] and "c.is_test = FALSE" in seen[0]
-    dq.run_table_checks(run, "contacts", limit=10, graph=graph)
+    report = dq.run_table_checks(
+        run, "contacts", numeric_bounds={"contact_id": (1, 1)}, limit=10, graph=graph
+    )
     assert seen[1] == "SELECT * FROM contacts c WHERE (c.is_test = FALSE) LIMIT 10"
+    numeric = next(result for result in report.results if result.check == "numeric:contact_id")
+    assert numeric.status == "pass"
     for invalid_limit in (0, -1, 1.5, True, "10"):
         with pytest.raises(ValueError, match="limit must be a positive integer or None"):
             dq.run_table_checks(run, "contacts", limit=invalid_limit, graph=graph)

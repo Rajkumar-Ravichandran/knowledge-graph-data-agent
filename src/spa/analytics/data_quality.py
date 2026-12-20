@@ -560,13 +560,15 @@ def run_table_checks(
     keys: Sequence[str] | None = None,
     required_columns: Sequence[str] | None = None,
     flag_column: str | None = None,
+    numeric_bounds: Mapping[str, tuple[float | None, float | None]] | None = None,
     limit: int | None = None,
     graph: Any | None = None,
 ) -> DataQualityReport:
     """Pull ``table`` through ``run_sql`` (optionally limited) and run :func:`run_checks`.
     ``limit=None`` reads all rows; a positive integer bounds the rows read. A zero-row
-    result cannot support meaningful data-quality checks, so a zero limit is rejected. ``graph``
-    defaults to the live knowledge graph."""
+    result cannot support meaningful data-quality checks, so a zero limit is rejected. Numeric
+    bounds use the same inclusive rules as :func:`run_checks`. ``graph`` defaults to the live
+    knowledge graph."""
     if limit is not None and (
         isinstance(limit, bool) or not isinstance(limit, Integral) or limit <= 0
     ):
@@ -582,6 +584,7 @@ def run_table_checks(
         keys=keys,
         required_columns=required_columns,
         flag_column=flag_column,
+        numeric_bounds=numeric_bounds,
     )
 
 
