@@ -258,6 +258,16 @@ the numeric and categorical distribution tests. The default practical-effect thr
 generic screening value; calibrate it on historical data before using a failing report as an
 automated production gate.
 
+For explicit numeric bounds and robust outlier screening in Python, use
+`spa.analytics.data_quality.numeric_profile(frame, "amount", minimum=0, maximum=100)`.
+Bounds fail when values are outside the inclusive range. Missing, non-numeric and infinite
+values fail. Median-absolute-deviation outliers warn and include sample rows. Add checks to
+`run_checks(..., numeric_bounds={"amount": (0, 100)})` when you want them in a composite report.
+Outlier screening is a review signal, not a claim that a value is wrong.
+Run the same check on a local CSV with `spa quality profile --csv metrics.csv --column amount
+--minimum 0 --maximum 100 --json`. The command returns exit code 1 for invalid values or bound
+violations, and exit code 0 for pass or warning. Add `--no-outliers` to disable outlier warnings.
+
 ## Project layout
 
 | Path | Contents |

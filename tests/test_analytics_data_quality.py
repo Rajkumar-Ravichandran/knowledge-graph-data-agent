@@ -95,6 +95,51 @@ def test_duplicate_keys_reports_groups_with_missing_key_values():
     assert result.data.iloc[0]["rows"] == 2
 
 
+def test_numeric_profile_checks_bounds_and_robust_outliers():
+    frame = pd.DataFrame({"amount": [10, 11, 12, 13, 14, 1000, -5]})
+
+    result = dq.numeric_profile(frame, "amount", minimum=0, maximum=100)
+
+    assert result.status == "fail"
+    assert result.value["below_minimum"] == 1
+    assert result.value["above_maximum"] == 1
+    assert result.value["outliers"] == 1
+    assert set(result.data["reason"]) == {"outside bounds", "robust outlier"}
+
+
+def test_numeric_profile_reports_invalid_and_constant_values():
+    invalid = dq.numeric_profile(pd.DataFrame({"x": [1, None, "bad", np.inf]}), "x")
+    constant = dq.numeric_profile(pd.DataFrame({"x": [4, 4, 4]}), "x")
+
+    assert invalid.status == "fail"
+    assert invalid.value["missing_or_invalid"] == 3
+    assert constant.status == "pass"
+    assert constant.value["outliers"] == 0
+
+
+@pytest.mark.parametrize(
+    "kwargs, message",
+    [
+        ({"minimum": np.inf}, "minimum must be a finite number or None"),
+        ({"minimum": 2, "maximum": 1}, "minimum must be less than or equal to maximum"),
+        ({"outlier_z": 0}, "outlier_z must be a finite positive number or None"),
+    ],
+)
+def test_numeric_profile_rejects_invalid_rules(kwargs, message):
+    with pytest.raises(ValueError, match=message):
+        dq.numeric_profile(pd.DataFrame({"x": [1]}), "x", **kwargs)
+
+
+def test_run_checks_accepts_explicit_numeric_bounds():
+    report = dq.run_checks(
+        pd.DataFrame({"amount": [1, 2, 200]}), flag_column=None, volume=False,
+        numeric_bounds={"amount": (0, 100)},
+    )
+
+    assert report.status == "fail"
+    assert report.to_frame().iloc[0]["check"] == "numeric:amount"
+
+
 def test_volume_detects_planted_outage_spike_and_survey_gap(demo_tables):
     contacts = demo_tables["contacts"]
     r = dq.volume_anomalies(contacts, "contact_date")
