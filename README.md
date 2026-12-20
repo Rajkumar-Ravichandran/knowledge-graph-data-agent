@@ -202,6 +202,7 @@ The demo domain is an example, not a dependency. To point the template at your o
 |---|---|
 | `spa data generate [--seed N] [--path FILE]` | Build the synthetic Acme warehouse (DuckDB) and its private ground truth |
 | `spa kg validate [--strict] [--fail-stale] [--files ...]` | Validate nodes against `knowledge_graph/SCHEMA.md` (staleness fails only with `--fail-stale`) |
+| `spa kg pack --out FILE` / `spa kg verify FILE` | Build and verify a deterministic local snapshot of approved graph nodes; staged drafts are excluded |
 | `spa kg resolve "<question>" [--json] [--out FILE]` | The mandatory gate: map a question to nodes, tier, window, caveats |
 | `spa kg show <id>` / `spa kg index` | Print a node / regenerate `INDEX.md` |
 | `spa kg review [--diff ID \| --impact ID \| --approve ID \| --reject ID --note TEXT \| reindex]` | Review staged changes, including declared dependency impact (default: list drafts) |
@@ -217,6 +218,20 @@ The demo domain is an example, not a dependency. To point the template at your o
 | `spa cache clear` | Delete cached query results and schemas |
 | `spa new-domain <name>` | Scaffold `knowledge_graph/domains/<name>/` |
 | `spa doctor [--json]` | Check the local setup and print a fix for each problem |
+
+### Portable knowledge graph snapshots
+
+`spa kg pack` writes a deterministic `.spakg` file after strict graph validation. The archive contains typed Markdown nodes and the approved root reference files. It excludes templates, rejected files, and staged drafts. Repeated packs of unchanged content produce the same archive bytes. Existing output files are not overwritten.
+
+```bash
+spa kg pack --out ./acme-support.spakg
+spa kg verify ./acme-support.spakg
+mkdir -p ./imported
+unzip ./acme-support.spakg -d ./imported
+SPA_KG_ROOT=./imported/knowledge_graph spa kg validate --strict
+```
+
+Verification checks archive paths, size limits, per-file SHA-256 values, the content-root digest, and the graph schema. The printed digest can pin a snapshot in a review or deployment record. SHA-256 detects content changes. It does not prove who created the archive. Verify a trusted digest through a separate channel when publisher identity matters. This local snapshot does not provide encryption, a signature, or a vector-search service.
 
 Run `spa <command> --help` for every flag.
 

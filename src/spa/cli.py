@@ -92,6 +92,17 @@ def cmd_data(a: argparse.Namespace) -> int:
 def cmd_kg(a: argparse.Namespace) -> int:
     from spa.kg import load_graph
 
+    if a.kg_cmd == "pack":
+        from spa.kg.bundle import pack_knowledge_graph
+        from spa.paths import KG_ROOT
+
+        print(json.dumps(pack_knowledge_graph(KG_ROOT, a.out), indent=2, sort_keys=True))
+        return 0
+    if a.kg_cmd == "verify":
+        from spa.kg.bundle import verify_knowledge_bundle
+
+        print(json.dumps(verify_knowledge_bundle(a.bundle), indent=2, sort_keys=True))
+        return 0
     if a.kg_cmd == "validate":
         from spa.kg.index import index_is_current
         from spa.kg.validate import validate
@@ -547,6 +558,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="nodes not verified recently fail too (use in a scheduled freshness job)",
     )
     v.add_argument("--files", nargs="*", help="only these node files")
+    pack = ksub.add_parser("pack", help="write a deterministic, integrity-checked KG snapshot")
+    pack.add_argument("--out", required=True, help="new .spakg bundle path; existing files are preserved")
+    verify = ksub.add_parser("verify", help="verify bundle digests and the KG schema")
+    verify.add_argument("bundle", help="local .spakg file")
     provenance = ksub.add_parser(
         "provenance", help="audit node citations against the SOURCES.md registry"
     )
