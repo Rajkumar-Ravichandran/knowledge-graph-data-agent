@@ -38,6 +38,15 @@ def _content_root(files: list[dict[str, Any]]) -> str:
     return hashlib.sha256(_canonical_json(files)).hexdigest()
 
 
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise SpaError(f"bundle manifest contains duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
 def _validate_graph(root: Path) -> tuple[Graph, int]:
     if root.is_symlink() or not root.is_dir():
         raise SpaError("knowledge graph root must be a real directory")
@@ -225,7 +234,10 @@ def verify_knowledge_bundle(bundle_path: str | Path) -> dict[str, Any]:
                 manifest_info = next(info for info in infos if info.filename == MANIFEST_NAME)
                 if manifest_info.file_size > MAX_MANIFEST_BYTES:
                     raise SpaError("bundle manifest is above the size limit")
-                manifest = json.loads(archive.read(manifest_info).decode("utf-8"))
+                manifest = json.loads(
+                    archive.read(manifest_info).decode("utf-8"),
+                    object_pairs_hook=_unique_json_object,
+                )
                 expected_keys = {
                     "format",
                     "format_version",

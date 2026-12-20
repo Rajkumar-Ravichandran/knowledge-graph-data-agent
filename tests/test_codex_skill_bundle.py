@@ -80,3 +80,27 @@ def test_build_rejects_path_traversal_in_previous_manifest(tmp_path):
         builder.build(REPO / "skills", out)
 
     assert outside.read_text(encoding="utf-8") == "preserve me\n"
+
+
+def test_build_rejects_symlinked_skill_directory(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    external = tmp_path / "external-skill"
+    external.mkdir()
+    (external / "SKILL.md").write_text(
+        "---\nname: external-skill\ndescription: external\n---\n", encoding="utf-8"
+    )
+    (source / "external-skill").symlink_to(external, target_is_directory=True)
+
+    with pytest.raises(ValueError, match="skill directory cannot be a symlink"):
+        builder.build(source, tmp_path / "out")
+
+
+def test_build_rejects_symlinked_source_directory(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    linked_source = tmp_path / "linked-source"
+    linked_source.symlink_to(source, target_is_directory=True)
+
+    with pytest.raises(ValueError, match="skills source directory cannot be a symlink"):
+        builder.build(linked_source, tmp_path / "out")

@@ -66,6 +66,63 @@ def test_sql_command_exports_full_result_without_printing_rows(spa_env, capsys, 
     assert output.read_text(encoding="utf-8") == "value\nprivate sample\n"
 
 
+def test_sql_spreadsheet_safe_csv_escapes_formula_like_text_and_preserves_numbers(
+    spa_env, capsys, tmp_path
+):
+    output = tmp_path / "safe.csv"
+    status = main(
+        [
+            "sql",
+            "--sql",
+            "SELECT '=1+1' AS equals_text, '  @SUM(A1:A2)' AS spaced_text, "
+            "'+SUM(A1:A2)' AS plus_text, '-2' AS negative_text, "
+            "-2 AS negative_number, 'plain' AS normal_text",
+            "--format",
+            "csv",
+            "--spreadsheet-safe",
+            "--out",
+            str(output),
+        ]
+    )
+
+    captured = capsys.readouterr()
+    assert status == 0
+    assert captured.err == ""
+    assert output.read_text(encoding="utf-8") == (
+        "equals_text,spaced_text,plus_text,negative_text,negative_number,normal_text\n"
+        "'=1+1,'  @SUM(A1:A2),'+SUM(A1:A2),'-2,-2,plain\n"
+    )
+
+
+def test_sql_spreadsheet_safe_csv_applies_to_stdout(spa_env, capsys):
+    status = main(
+        [
+            "sql",
+            "--sql",
+            "SELECT chr(9) || 'cmd' AS tab_prefix, chr(13) || '=1+1' AS cr_prefix",
+            "--format",
+            "csv",
+            "--spreadsheet-safe",
+        ]
+    )
+
+    captured = capsys.readouterr()
+    assert status == 0
+    assert captured.out == "tab_prefix,cr_prefix\n'\tcmd,\"'\r=1+1\"\n"
+    assert captured.err == ""
+
+
+def test_sql_spreadsheet_safe_requires_csv_before_query_execution(spa_env, capsys):
+    status = main(
+        ["sql", "--sql", "SELECT 1 AS value", "--spreadsheet-safe", "--format", "json"]
+    )
+
+    captured = capsys.readouterr()
+    assert status == 1
+    assert captured.out == ""
+    assert "--spreadsheet-safe requires --format csv" in captured.err
+
+
 def test_sql_command_export_never_replaces_existing_path(spa_env, capsys, tmp_path):
     output = tmp_path / "result.csv"
     output.write_text("keep this file\n", encoding="utf-8")
