@@ -127,3 +127,18 @@ def test_stopword_only_query_is_not_reported_as_query_aware():
 
 def test_query_tokens_match_human_words_in_graph_identifiers():
     assert _tokens("partner-b_chat plan_tier") == {"partner", "b", "chat", "plan", "tier"}
+
+def test_query_aware_flag_requires_tokens_used_for_relevance():
+    assert budget_metric_context(_context(), max_chars=2400)["budget"]["query_aware"] is False
+    assert (
+        budget_metric_context(_context(), max_chars=2400, query=" the and ")["budget"][
+            "query_aware"
+        ]
+        is False
+    )
+    assert (
+        budget_metric_context(_context(), max_chars=2400, query="chat agents")["budget"][
+            "query_aware"
+        ]
+        is True
+    )

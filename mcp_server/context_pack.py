@@ -68,6 +68,7 @@ def budget_metric_context(
         return {"error": "max_chars must be an integer of at least 256"}
     if query is not None and not isinstance(query, str):
         return {"error": "query must be a string"}
+    query_tokens = _tokens(query or "") - _QUERY_STOPWORDS
 
     query_tokens = _tokens(query or "") - _QUERY_STOPWORDS
 
