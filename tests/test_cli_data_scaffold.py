@@ -43,6 +43,56 @@ def test_sql_command_applies_configured_output_limit_without_partial_stdout(spa_
     assert "above the 1-byte limit" in captured.err
 
 
+def test_sql_command_exports_full_result_without_printing_rows(spa_env, capsys, tmp_path):
+    output = tmp_path / "result.csv"
+    status = main(
+        [
+            "sql",
+            "--sql",
+            "SELECT 'private sample' AS value",
+            "--format",
+            "csv",
+            "--max-output-bytes",
+            "1",
+            "--out",
+            str(output),
+        ]
+    )
+
+    captured = capsys.readouterr()
+    assert status == 0
+    assert captured.out == f"Wrote 1 row ({output.stat().st_size:,} bytes) to {output}\n"
+    assert "private sample" not in captured.out
+    assert output.read_text(encoding="utf-8") == "value\nprivate sample\n"
+
+
+def test_sql_command_export_never_replaces_existing_path(spa_env, capsys, tmp_path):
+    output = tmp_path / "result.csv"
+    output.write_text("keep this file\n", encoding="utf-8")
+
+    status = main(["sql", "--sql", "SELECT 1 AS value", "--format", "csv", "--out", str(output)])
+
+    captured = capsys.readouterr()
+    assert status == 1
+    assert output.read_text(encoding="utf-8") == "keep this file\n"
+    assert "refusing to replace it" in captured.err
+
+
+def test_sql_command_export_never_follows_output_symlink(spa_env, capsys, tmp_path):
+    protected = tmp_path / "protected.csv"
+    protected.write_text("keep this file\n", encoding="utf-8")
+    output = tmp_path / "result.csv"
+    output.symlink_to(protected)
+
+    status = main(["sql", "--sql", "SELECT 1 AS value", "--format", "csv", "--out", str(output)])
+
+    captured = capsys.readouterr()
+    assert status == 1
+    assert output.is_symlink()
+    assert protected.read_text(encoding="utf-8") == "keep this file\n"
+    assert "refusing to replace it" in captured.err
+
+
 def test_generator_is_deterministic_and_keeps_truth_out_of_the_db(tmp_path):
     a = build_tables(Config(seed=3, n_customers=500, n_agents=20, base_daily_contacts=20))
     b = build_tables(Config(seed=3, n_customers=500, n_agents=20, base_daily_contacts=20))

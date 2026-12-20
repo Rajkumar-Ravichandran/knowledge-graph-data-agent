@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -76,6 +77,41 @@ def _print_df(df, fmt: str, max_output_bytes: int = DEFAULT_MAX_OUTPUT_BYTES) ->
             print()
 
 
+def _write_df_new(df, fmt: str, output_path: str | Path) -> tuple[Path, int]:
+    """Write a complete query result to a new local file without replacing a target."""
+    target = Path(output_path)
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w+",
+            encoding="utf-8",
+            newline="",
+            dir=target.parent,
+            prefix=f".{target.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as output:
+            temporary_path = Path(output.name)
+            if fmt == "json":
+                df.to_json(output, orient="records", date_format="iso", indent=2)
+            elif fmt == "csv":
+                df.to_csv(output, index=False)
+            else:
+                output.write(df.to_string(index=False) if len(df) else "(no rows)")
+            output.flush()
+            os.fsync(output.fileno())
+        size = temporary_path.stat().st_size
+        os.link(temporary_path, target)
+        return target, size
+    except FileExistsError as exc:
+        raise SpaError(f"output already exists; refusing to replace it: {target}") from exc
+    except OSError as exc:
+        raise SpaError(f"cannot write query result to {target}: {exc}") from exc
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+
+
 def cmd_data(a: argparse.Namespace) -> int:
     from spa.data.generate import Config, write_warehouse
     from spa.paths import demo_db
@@ -92,6 +128,17 @@ def cmd_data(a: argparse.Namespace) -> int:
 def cmd_kg(a: argparse.Namespace) -> int:
     from spa.kg import load_graph
 
+    if a.kg_cmd == "pack":
+        from spa.kg.bundle import pack_knowledge_graph
+        from spa.paths import KG_ROOT
+
+        print(json.dumps(pack_knowledge_graph(KG_ROOT, a.out), indent=2, sort_keys=True))
+        return 0
+    if a.kg_cmd == "verify":
+        from spa.kg.bundle import verify_knowledge_bundle
+
+        print(json.dumps(verify_knowledge_bundle(a.bundle), indent=2, sort_keys=True))
+        return 0
     if a.kg_cmd == "validate":
         from spa.kg.index import index_is_current
         from spa.kg.validate import validate
@@ -245,7 +292,13 @@ def cmd_sql(a: argparse.Namespace) -> int:
     )
     for w in res.warnings:
         print(f"WARNING: {w}", file=sys.stderr)
-    _print_df(res.df, a.format, a.max_output_bytes)
+    if a.out:
+        target, size = _write_df_new(res.df, a.format, a.out)
+        count = len(res.df)
+        unit = "row" if count == 1 else "rows"
+        print(f"Wrote {count:,} {unit} ({size:,} bytes) to {target}")
+    else:
+        _print_df(res.df, a.format, a.max_output_bytes)
     return 0
 
 
@@ -547,6 +600,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="nodes not verified recently fail too (use in a scheduled freshness job)",
     )
     v.add_argument("--files", nargs="*", help="only these node files")
+    pack = ksub.add_parser("pack", help="write a deterministic, integrity-checked KG snapshot")
+    pack.add_argument(
+        "--out", required=True, help="new .spakg bundle path; existing files are preserved"
+    )
+    verify = ksub.add_parser("verify", help="verify bundle digests and the KG schema")
+    verify.add_argument("bundle", help="local .spakg file")
     provenance = ksub.add_parser(
         "provenance", help="audit node citations against the SOURCES.md registry"
     )
@@ -594,6 +653,10 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("-f", "--file", help="read the query from a file")
     q.add_argument("--stdin", action="store_true", help="read the query from stdin")
     q.add_argument("--format", choices=["table", "json", "csv"], default="table")
+    q.add_argument(
+        "--out",
+        help="write the full result to a new local file; an existing path is never replaced",
+    )
     q.add_argument(
         "--max-output-bytes",
         type=_positive_int,

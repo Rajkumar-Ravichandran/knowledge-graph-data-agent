@@ -19,7 +19,9 @@ def _packed_graph(mini_kg: Path, tmp_path: Path) -> Path:
     return output
 
 
-def test_bundle_is_byte_reproducible_and_excludes_staged_content(mini_kg: Path, tmp_path: Path) -> None:
+def test_bundle_is_byte_reproducible_and_excludes_staged_content(
+    mini_kg: Path, tmp_path: Path
+) -> None:
     staged = mini_kg / "_staged" / "finding.md"
     staged.parent.mkdir()
     staged.write_text("private unapproved draft", encoding="utf-8")

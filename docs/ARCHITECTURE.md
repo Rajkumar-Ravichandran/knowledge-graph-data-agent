@@ -80,7 +80,9 @@ Every query the agent writes goes through one function, `spa.sql.executor.run_sq
    with backoff; SQL and contract errors never are.
 5. **CLI output** (`cli.py`): SQL and metric results are formatted to a temporary file before
    stdout. Output above 256 KiB fails without writing a partial result. Raise the limit with
-   `--max-output-bytes` when a larger result is needed.
+   `--max-output-bytes` when a larger result is needed. `spa sql --out FILE` writes the complete
+   formatted result to a new local file and prints only its row count, byte size and path. It
+   never replaces an existing path, including a symlink.
 
 The **builder** (`builder.py`) writes standard metric SQL from the nodes: the metric's
 expression, the segment's filter, each dimension's column, a breadth-first join path
