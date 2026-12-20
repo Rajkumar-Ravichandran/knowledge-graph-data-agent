@@ -29,7 +29,9 @@ MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
 
 
 def _canonical_json(value: Any) -> bytes:
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode(
+        "utf-8"
+    )
 
 
 def _content_root(files: list[dict[str, Any]]) -> str:
@@ -140,11 +142,15 @@ def pack_knowledge_graph(graph_root: str | Path, output_path: str | Path) -> dic
         "staged_content_included": False,
         "digest_scope": "integrity only; the digest does not identify or authenticate a publisher",
     }
-    manifest_bytes = json.dumps(manifest, sort_keys=True, indent=2, ensure_ascii=False).encode("utf-8") + b"\n"
+    manifest_bytes = (
+        json.dumps(manifest, sort_keys=True, indent=2, ensure_ascii=False).encode("utf-8") + b"\n"
+    )
     if len(manifest_bytes) > MAX_MANIFEST_BYTES:
         raise SpaError("knowledge graph manifest is above the size limit")
     archive_buffer = io.BytesIO()
-    with zipfile.ZipFile(archive_buffer, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+    with zipfile.ZipFile(
+        archive_buffer, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9
+    ) as archive:
         for name, content in sorted(payloads.items()):
             info = zipfile.ZipInfo(f"knowledge_graph/{name}", date_time=(1980, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
@@ -204,7 +210,10 @@ def verify_knowledge_bundle(bundle_path: str | Path) -> dict[str, Any]:
                 if sum(info.file_size for info in infos) > MAX_TOTAL_BYTES + MAX_MANIFEST_BYTES:
                     raise SpaError("bundle uncompressed size is above the limit")
                 for info in infos:
-                    if info.flag_bits & 0x1 or info.compress_type not in {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED}:
+                    if info.flag_bits & 0x1 or info.compress_type not in {
+                        zipfile.ZIP_STORED,
+                        zipfile.ZIP_DEFLATED,
+                    }:
                         raise SpaError("bundle uses an unsupported ZIP feature")
                     if info.is_dir() or stat.S_ISLNK(info.external_attr >> 16):
                         raise SpaError("bundle cannot contain directories or symbolic links")
@@ -217,7 +226,16 @@ def verify_knowledge_bundle(bundle_path: str | Path) -> dict[str, Any]:
                 if manifest_info.file_size > MAX_MANIFEST_BYTES:
                     raise SpaError("bundle manifest is above the size limit")
                 manifest = json.loads(archive.read(manifest_info).decode("utf-8"))
-                expected_keys = {"format", "format_version", "node_count", "file_count", "files", "content_root_sha256", "staged_content_included", "digest_scope"}
+                expected_keys = {
+                    "format",
+                    "format_version",
+                    "node_count",
+                    "file_count",
+                    "files",
+                    "content_root_sha256",
+                    "staged_content_included",
+                    "digest_scope",
+                }
                 if not isinstance(manifest, dict) or set(manifest) != expected_keys:
                     raise SpaError("bundle manifest fields are invalid")
                 if (
@@ -237,20 +255,30 @@ def verify_knowledge_bundle(bundle_path: str | Path) -> dict[str, Any]:
                     raise SpaError("bundle file manifest is invalid")
                 if type(manifest["node_count"]) is not int or manifest["node_count"] < 1:
                     raise SpaError("bundle node count is invalid")
-                if type(manifest["file_count"]) is not int or manifest["file_count"] != len(entries):
+                if type(manifest["file_count"]) is not int or manifest["file_count"] != len(
+                    entries
+                ):
                     raise SpaError("bundle file manifest order or count is invalid")
                 if not all(isinstance(item, dict) for item in entries):
                     raise SpaError("bundle file manifest entry is invalid")
                 if not all(isinstance(item.get("path"), str) for item in entries):
                     raise SpaError("bundle file path is invalid")
-                if [item.get("path") for item in entries] != sorted(item.get("path") for item in entries):
+                if [item.get("path") for item in entries] != sorted(
+                    item.get("path") for item in entries
+                ):
                     raise SpaError("bundle file manifest order is invalid")
-                if not isinstance(manifest["content_root_sha256"], str) or manifest["content_root_sha256"] != _content_root(entries):
+                if not isinstance(manifest["content_root_sha256"], str) or manifest[
+                    "content_root_sha256"
+                ] != _content_root(entries):
                     raise SpaError("bundle content root digest is invalid")
                 expected_names = {MANIFEST_NAME}
                 checked_payloads: dict[str, bytes] = {}
                 for entry in entries:
-                    if not isinstance(entry, dict) or set(entry) != {"path", "size_bytes", "sha256"}:
+                    if not isinstance(entry, dict) or set(entry) != {
+                        "path",
+                        "size_bytes",
+                        "sha256",
+                    }:
                         raise SpaError("bundle file entry is invalid")
                     relative = _safe_member_path(entry["path"])
                     if type(entry["size_bytes"]) is not int or entry["size_bytes"] < 0:
@@ -273,7 +301,14 @@ def verify_knowledge_bundle(bundle_path: str | Path) -> dict[str, Any]:
                     checked_payloads[relative] = payload
                 if set(names) != expected_names:
                     raise SpaError("bundle contains files that are not listed in its manifest")
-    except (zipfile.BadZipFile, UnicodeDecodeError, json.JSONDecodeError, OSError, KeyError, TypeError) as exc:
+    except (
+        zipfile.BadZipFile,
+        UnicodeDecodeError,
+        json.JSONDecodeError,
+        OSError,
+        KeyError,
+        TypeError,
+    ) as exc:
         if isinstance(exc, SpaError):
             raise
         raise SpaError(f"invalid knowledge bundle: {type(exc).__name__}") from exc
