@@ -203,6 +203,7 @@ The demo domain is an example, not a dependency. To point the template at your o
 | `spa data generate [--seed N] [--path FILE]` | Build the synthetic Acme warehouse (DuckDB) and its private ground truth |
 | `spa kg validate [--strict] [--fail-stale] [--files ...]` | Validate nodes against `knowledge_graph/SCHEMA.md` (staleness fails only with `--fail-stale`) |
 | `spa kg pack --out FILE` / `spa kg verify FILE` | Build and verify a deterministic local snapshot of approved graph nodes; staged drafts are excluded |
+| `spa kg export-ossie --out FILE` | Export tables, metrics and supported joins as a local Apache Ossie YAML model |
 | `spa kg resolve "<question>" [--json] [--out FILE]` | The mandatory gate: map a question to nodes, tier, window, caveats |
 | `spa kg provenance [--details] [--fail-missing]` / `spa kg source-impact <source-id> [--json]` | Audit citation coverage / list live nodes that cite a source before it changes |
 | `spa kg show <id>` / `spa kg index` | Print a node / regenerate `INDEX.md` |
@@ -233,6 +234,17 @@ SPA_KG_ROOT=./imported/knowledge_graph spa kg validate --strict
 ```
 
 Verification checks archive paths, size limits, per-file SHA-256 values, the content-root digest, and the graph schema. The printed digest can pin a snapshot in a review or deployment record. SHA-256 detects content changes. It does not prove who created the archive. Verify a trusted digest through a separate channel when publisher identity matters. This local snapshot does not provide encryption, a signature, or a vector-search service.
+
+### Apache Ossie export
+
+`spa kg export-ossie --out ./service.ossie.yaml` converts the approved tables, metrics and
+supported equality joins to the Apache Ossie YAML model. The target file must not already exist.
+The exporter uses no model, API key, network connection or inference step. It records KGA filters,
+join rules and metric checks in a KGA vendor extension. A consumer that ignores this extension
+does not enforce those KGA safeguards. The export targets Ossie core spec `0.3.0.dev0`, which is a
+draft and can change. The exporter reports joins that it cannot represent as portable
+relationships; it keeps their original definitions in the KGA extension. Review the output before
+you give it to another tool.
 
 Run `spa <command> --help` for every flag.
 

@@ -143,6 +143,15 @@ def cmd_data(a: argparse.Namespace) -> int:
 def cmd_kg(a: argparse.Namespace) -> int:
     from spa.kg import load_graph
 
+    if a.kg_cmd == "export-ossie":
+        from spa.kg.ossie import export_ossie
+        from spa.kg.validate import validate
+
+        validation = validate()
+        if not validation.ok(strict=True):
+            raise SpaError("cannot export an invalid knowledge graph; run `spa kg validate --strict`")
+        print(json.dumps(export_ossie(load_graph(), a.out), indent=2, sort_keys=True))
+        return 0
     if a.kg_cmd == "pack":
         from spa.kg.bundle import pack_knowledge_graph
         from spa.paths import KG_ROOT
@@ -643,6 +652,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     k = sub.add_parser("kg", help="knowledge graph")
     ksub = k.add_subparsers(dest="kg_cmd", required=True)
+    ossie = ksub.add_parser(
+        "export-ossie", help="export supported tables and metrics as Apache Ossie YAML"
+    )
+    ossie.add_argument(
+        "--out", required=True, help="new .ossie.yaml path; existing files are preserved"
+    )
     v = ksub.add_parser("validate", help="validate nodes against SCHEMA.md")
     v.add_argument("--strict", action="store_true", help="warnings fail too (except staleness)")
     v.add_argument(
