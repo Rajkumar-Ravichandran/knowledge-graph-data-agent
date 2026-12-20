@@ -56,7 +56,9 @@ def test_exports_project_graph_with_kga_policy_extensions(tmp_path: Path) -> Non
 def test_export_does_not_overwrite_existing_target(tmp_path: Path) -> None:
     graph = Graph(root=tmp_path)
     graph.nodes["orders"] = _node(
-        "orders", "table", {"columns": {"order_id": "Order identifier"}, "grain": "one row per order_id"}
+        "orders",
+        "table",
+        {"columns": {"order_id": "Order identifier"}, "grain": "one row per order_id"},
     )
     output = tmp_path / "existing.yaml"
     output.write_text("keep this\n", encoding="utf-8")
@@ -92,7 +94,11 @@ def test_unsupported_join_is_warned_and_preserved_in_extension() -> None:
     target = _node(
         "actors",
         "table",
-        {"alias": "a", "columns": {"actor_id": "Actor identifier"}, "grain": "one row per actor_id"},
+        {
+            "alias": "a",
+            "columns": {"actor_id": "Actor identifier"},
+            "grain": "one row per actor_id",
+        },
     )
     graph = Graph(root=Path("."), nodes={source.id: source, target.id: target})
 
@@ -103,6 +109,63 @@ def test_unsupported_join_is_warned_and_preserved_in_extension() -> None:
         "nonportable_extensions"
     ][0]["data"]
     assert ext["joins"] == source.get("joins")
+
+
+def test_composite_grain_and_join_are_exported_as_one_relationship() -> None:
+    order_lines = _node(
+        "order_lines",
+        "table",
+        {
+            "alias": "ol",
+            "columns": {
+                "order_id": "Order identifier",
+                "line_number": "Line number",
+                "sku": "Product identifier",
+                "region": "Sales region",
+            },
+            "grain": "one row per order_id and line_number",
+            "joins": [
+                {
+                    "table": "products",
+                    "condition": "ol.sku = p.sku AND ol.region = p.region",
+                }
+            ],
+        },
+    )
+    products = _node(
+        "products",
+        "table",
+        {
+            "alias": "p",
+            "columns": {"sku": "Product identifier", "region": "Sales region"},
+            "grain": "one row per sku, region",
+            "joins": [
+                {
+                    "table": "order_lines",
+                    "condition": "p.region = ol.region AND p.sku = ol.sku",
+                }
+            ],
+        },
+    )
+    graph = Graph(root=Path("."), nodes={order_lines.id: order_lines, products.id: products})
+
+    document, warnings = build_ossie_document(graph)
+
+    assert warnings == []
+    order_dataset = next(item for item in document["datasets"] if item["name"] == "order_lines")
+    product_dataset = next(item for item in document["datasets"] if item["name"] == "products")
+    assert order_dataset["primary_key"] == ["order_id", "line_number"]
+    assert product_dataset["primary_key"] == ["sku", "region"]
+    assert document["relationships"] == [
+        {
+            "name": "order_lines_region_sku_to_products_region_sku",
+            "from": "order_lines",
+            "to": "products",
+            "from_columns": ["region", "sku"],
+            "to_columns": ["region", "sku"],
+            "cardinality": "ManyToOne",
+        }
+    ]
 
 
 def test_export_rejects_graph_errors_and_empty_graph() -> None:
