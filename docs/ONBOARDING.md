@@ -42,7 +42,7 @@ Three rules hold everywhere:
 
 ### Prerequisites
 
-- Python 3.11 or newer (`python3 --version`).
+- Python 3.13–3.15 (`python3.15 --version` by default; Python 3.13 and 3.14 are supported).
 - `git` and `make`.
 - Optional: Claude Code or Cursor, if you want to drive the agent rather than the CLI.
 
@@ -51,8 +51,9 @@ Three rules hold everywhere:
 ```bash
 git clone <your-fork-url> service_performance_data_agent_public
 cd service_performance_data_agent_public
-python3 --version                   # Confirm this interpreter is Python 3.11 or newer.
-make setup PYTHON=python3           # Use any installed Python 3.11+ interpreter.
+python3.15 --version                # Confirm the current default interpreter.
+make setup                          # Use Python 3.15; set PYTHON=python3.13 or python3.14 to select another.
+make setup PYTHON=python3           # Use this alias only when it resolves to Python 3.13–3.15.
 ```
 
 `scripts/setup.sh` is an alternative that also generates the demo data, validates the

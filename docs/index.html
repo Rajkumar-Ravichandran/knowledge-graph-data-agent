@@ -34,10 +34,13 @@ deterministic code enforces those definitions on every query; an LLM agent plans
 top. It ships with a fictional support company, Acme Support, on a synthetic offline warehouse.</p>
 
 <h2>Start in four commands</h2>
-<pre tabindex="0"><code># Confirm Python 3.11 or newer
-python3 --version
+<pre tabindex="0"><code># Confirm a supported Python version (3.13–3.15)
+python3.15 --version
 
 # Create the virtual environment and install the project
+make setup
+
+# Or use the generic alias when it resolves to Python 3.13–3.15
 make setup PYTHON=python3
 
 # Generate the synthetic warehouse in ~/.spa/demo

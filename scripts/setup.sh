@@ -5,7 +5,7 @@
 #   scripts/setup.sh --extras mcp,graph    # plus optional extras (comma-separated)
 #   scripts/setup.sh --no-data --no-hooks
 #
-# Re-run safe. Uses python3.11+ found on PATH (override with PYTHON=/path/to/python).
+# Re-run safe. Uses Python 3.13–3.15 found on PATH (override with PYTHON=/path/to/python).
 
 set -euo pipefail
 
@@ -30,20 +30,29 @@ say()  { printf '\n==> %s\n' "$*"; }
 die()  { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 find_python() {
-  for py in "${PYTHON:-}" python3.13 python3.12 python3.11 python3; do
+  for py in "${PYTHON:-}" python3.15 python3.14 python3.13 python3; do
     [ -z "$py" ] && continue
     command -v "$py" >/dev/null 2>&1 || continue
-    if "$py" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)'; then
+    if "$py" -c 'import sys; sys.exit(0 if (3, 13) <= sys.version_info[:2] < (3, 16) else 1)'; then
       echo "$py"; return 0
     fi
   done
   return 1
 }
 
-PY_SYS="$(find_python)" || die "need Python 3.11+ on PATH (or set PYTHON=...)"
+PY_SYS="$(find_python)" || die "need Python 3.13–3.15 on PATH (or set PYTHON=...)"
 say "Using $("$PY_SYS" --version) ($PY_SYS)"
 
-if [ ! -x "$VENV/bin/python" ]; then
+target_version="$($PY_SYS -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
+current_version=""
+if [ -x "$VENV/bin/python" ]; then
+  current_version="$($VENV/bin/python -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")' 2>/dev/null || true)"
+fi
+
+if [ "$current_version" != "$target_version" ] && [ -x "$VENV/bin/python" ]; then
+  say "Replacing .venv Python $current_version with Python $target_version"
+  "$PY_SYS" -m venv --clear "$VENV"
+elif [ ! -x "$VENV/bin/python" ]; then
   say "Creating virtualenv at .venv"
   "$PY_SYS" -m venv "$VENV"
 fi

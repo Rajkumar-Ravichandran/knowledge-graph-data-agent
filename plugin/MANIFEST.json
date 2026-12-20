@@ -1105,7 +1105,7 @@
       "source": "src/spa/voc/trending.py"
     },
     "plugin-extended-metadata.json": {
-      "sha256": "9ab6658ce5cd68a574394083155085d89013c7ff07c3365570f20dee8799871b",
+      "sha256": "e94a4ebda6db53ebc0bb05bcff67c0f09cffc4a500ddf747814d61b681f7450b",
       "source": "generated"
     },
     "scripts/check_freshness.py": {
@@ -1121,7 +1121,7 @@
       "source": "scripts/pr_review_sweep.py"
     },
     "scripts/pyproject.toml": {
-      "sha256": "e00ba2692dbf98a2c0727a21c18d9db61222dbed91edf80ebe7d3aed5855991e",
+      "sha256": "95bc40a4a5be7e0f2c396f1313a8096b46f973c7a0f4ad05c2d0f07d2b983eff",
       "source": "generated"
     },
     "scripts/scan_sensitive.py": {
@@ -1137,7 +1137,7 @@
       "source": "generated"
     },
     "scripts/spa-python": {
-      "sha256": "a54caab202cba57360ddf2d9d6f2fe402a69aceb8d243f1f98e70f414dc6e66e",
+      "sha256": "02853c0d82d6ae65cceaa6f5ed7d12aa5028a8a6a33300782fc9b0e7d73d44dc",
       "source": "generated"
     },
     "scripts/voc_query.py": {

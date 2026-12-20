@@ -244,6 +244,34 @@ def test_launchers_are_executable_and_valid_bash(bundle):
 
 
 @pytest.mark.skipif(not shutil.which("bash"), reason="bash not available")
+def test_python_launcher_rejects_unsupported_explicit_interpreter(bundle, tmp_path):
+    out, _ = bundle
+    unsupported = tmp_path / "python3.12"
+    unsupported.write_text(
+        '#!/bin/sh\nif [ "$1" = "-c" ]; then exit 1; fi\nexit 0\n',
+        encoding="utf-8",
+    )
+    unsupported.chmod(0o755)
+    env = {
+        "PATH": os.environ.get("PATH", ""),
+        "HOME": str(tmp_path),
+        "SPA_HOME": str(tmp_path / "spa"),
+        "SPA_PYTHON": str(unsupported),
+    }
+
+    proc = subprocess.run(
+        [str(out / "scripts" / "spa-python"), "--version"],
+        capture_output=True,
+        text=True,
+        env=env,
+        cwd=tmp_path,
+    )
+
+    assert proc.returncode == 127
+    assert "Python 3.13–3.15 is required" in proc.stderr
+
+
+@pytest.mark.skipif(not shutil.which("bash"), reason="bash not available")
 def test_launcher_runs_bundled_library(bundle, tmp_path):
     out, _ = bundle
     env = {

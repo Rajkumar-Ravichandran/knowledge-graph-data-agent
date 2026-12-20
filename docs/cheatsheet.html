@@ -41,7 +41,8 @@ virtual environment is active (<code>source .venv/bin/activate</code>); otherwis
 <section>
 <h2>Setup</h2>
 <dl>
-<dt>make setup PYTHON=python3</dt><dd>Use Python 3.11 or newer to create <code>.venv</code> and install <code>.[dev]</code></dd>
+<dt>make setup</dt><dd>Use Python 3.15 by default. Set <code>PYTHON=python3.13</code> or <code>python3.14</code> to select another supported version.</dd>
+<dt>make setup PYTHON=python3</dt><dd>Use this alias only when it resolves to Python 3.13–3.15.</dd>
 <dt>scripts/setup.sh --extras mcp,graph</dt><dd>Setup plus data, KG check, git hooks, <code>.env</code>, doctor</dd>
 <dt>spa data generate</dt><dd>Synthetic Acme warehouse in <code>$SPA_HOME/demo/</code></dd>
 <dt>spa doctor</dt><dd>One line per check, with a <code>fix:</code> for each problem</dd>

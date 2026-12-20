@@ -70,7 +70,7 @@
   "runtime": {
     "launcher": "scripts/spa-python",
     "cli": "scripts/spa",
-    "requires_python": ">=3.11",
+    "requires_python": ">=3.13,<3.16",
     "dependencies": "scripts/pyproject.toml"
   },
   "generated_by": "scripts/build_plugin.py",

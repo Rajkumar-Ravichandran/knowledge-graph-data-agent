@@ -59,12 +59,13 @@ desktopLayout.addEventListener('change', syncGuideNavigation);
 <ul><li>The knowledge graph defines; code enforces; the model plans and explains.</li><li>Every number comes from a query result.</li><li>The agent proposes knowledge; a person approves it.</li></ul>
 <h2 id="2-setup">2. Setup</h2>
 <h3 id="prerequisites">Prerequisites</h3>
-<ul><li>Python 3.11 or newer (<code>python3 --version</code>).</li><li><code>git</code> and <code>make</code>.</li><li>Optional: Claude Code or Cursor, if you want to drive the agent rather than the CLI.</li></ul>
+<ul><li>Python 3.13–3.15 (<code>python3.15 --version</code> by default).</li><li><code>git</code> and <code>make</code>.</li><li>Optional: Claude Code or Cursor, if you want to drive the agent rather than the CLI.</li></ul>
 <h3 id="install">Install</h3>
 <pre tabindex="0"><code class="language-bash">git clone &lt;your-fork-url&gt; service_performance_data_agent_public
 cd service_performance_data_agent_public
-python3 --version                   # confirm Python 3.11 or newer
-make setup PYTHON=python3           # creates .venv and installs '.[dev]'</code></pre>
+python3.15 --version                # confirm the default interpreter
+make setup                          # use Python 3.15; set PYTHON=python3.13 or python3.14 to select another
+make setup PYTHON=python3           # use this alias only when it resolves to Python 3.13–3.15</code></pre>
 <p><code>scripts/setup.sh</code> is an alternative that also generates the demo data, validates the graph, installs the git hooks, copies <code>.env.example</code> to <code>.env</code> and runs <code>spa doctor</code>:</p>
 <pre tabindex="0"><code class="language-bash">scripts/setup.sh                    # core + dev tools
 scripts/setup.sh --extras mcp,graph # plus optional extras</code></pre>
