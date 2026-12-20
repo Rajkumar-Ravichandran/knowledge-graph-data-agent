@@ -23,21 +23,27 @@ def _extension(data: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _source_heading(body: str, heading: str) -> str | None:
-    match = re.search(
-        rf"^## {re.escape(heading)}\s*\n(.*?)(?=^## |\Z)", body, flags=re.M | re.S
-    )
+    match = re.search(rf"^## {re.escape(heading)}\s*\n(.*?)(?=^## |\Z)", body, flags=re.M | re.S)
     if not match:
         return None
     text = re.sub(r"\s+", " ", match.group(1)).strip()
     return text or None
 
 
-def _grain_key(node: Node) -> str | None:
+def _grain_keys(node: Node) -> tuple[str, ...] | None:
     grain = node.get("grain")
     if not isinstance(grain, str):
         return None
-    match = re.fullmatch(r"\s*one row per\s+([A-Za-z_][A-Za-z0-9_]*)\s*", grain, re.I)
-    return match.group(1) if match else None
+    primary_grain = grain.split(";", 1)[0]
+    match = re.fullmatch(r"\s*one row per\s+(.+?)\s*", primary_grain, re.I)
+    if not match:
+        return None
+    keys = tuple(re.split(r"\s*,\s*|\s+and\s+", match.group(1), flags=re.I))
+    if not keys or any(not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key) for key in keys):
+        return None
+    if len(set(keys)) != len(keys):
+        return None
+    return keys
 
 
 def _metric_expression(metric: Node, table: Node) -> str:
@@ -61,9 +67,7 @@ def _metric_expression(metric: Node, table: Node) -> str:
                 "only its owning table can be exported"
             )
         if column.name not in columns:
-            raise SpaError(
-                f"metric {metric.id!r} references undeclared column {column.name!r}"
-            )
+            raise SpaError(f"metric {metric.id!r} references undeclared column {column.name!r}")
         column.set("table", None)
     return parsed.sql(dialect="duckdb")
 
@@ -96,7 +100,7 @@ def _relationships(tables: list[Node]) -> tuple[list[dict[str, Any]], list[str]]
         for node in tables
         if isinstance(node.get("alias"), str) and node.get("alias")
     }
-    pairs: dict[tuple[tuple[str, str], tuple[str, str]], dict[str, Any]] = {}
+    joins_by_key: set[tuple[str, str, tuple[tuple[str, str], ...]]] = set()
     warnings: list[str] = []
     for source in tables:
         joins = source.get("joins") or []
@@ -110,13 +114,15 @@ def _relationships(tables: list[Node]) -> tuple[list[dict[str, Any]], list[str]]
             target = by_id.get(str(join.get("table", "")))
             condition = join.get("condition")
             if target is None or not isinstance(condition, str):
-                warnings.append(f"table {source.id}: skipped a join with an unknown target or condition")
+                warnings.append(
+                    f"table {source.id}: skipped a join with an unknown target or condition"
+                )
                 continue
             equality_pairs = _split_join_condition(condition)
             if not equality_pairs:
                 warnings.append(f"table {source.id}: skipped unsupported join {condition!r}")
                 continue
-            resolved: list[tuple[tuple[str, str], tuple[str, str]]] = []
+            resolved: list[tuple[str, str]] = []
             for left, right in equality_pairs:
                 left_node = by_alias.get(left.table)
                 right_node = by_alias.get(right.table)
@@ -126,49 +132,70 @@ def _relationships(tables: list[Node]) -> tuple[list[dict[str, Any]], list[str]]
                 }:
                     resolved = []
                     break
-                left_key = (left_node.id, left.name)
-                right_key = (right_node.id, right.name)
-                resolved.append((left_key, right_key))
+                resolved.append((left.name, right.name))
             if not resolved:
-                warnings.append(f"table {source.id}: skipped join with unresolved aliases {condition!r}")
+                warnings.append(
+                    f"table {source.id}: skipped join with unresolved aliases {condition!r}"
+                )
                 continue
-            for left_key, right_key in resolved:
-                left_table, right_table = by_id[left_key[0]], by_id[right_key[0]]
-                for node, key in ((left_table, left_key[1]), (right_table, right_key[1])):
+            canonical_tables = tuple(sorted((source.id, target.id)))
+            canonical_pairs: list[tuple[str, str]] = []
+            invalid_column = False
+            for left_name, right_name in resolved:
+                left_table, right_table = source, target
+                left_key, right_key = left_name, right_name
+                if source.id != canonical_tables[0]:
+                    left_table, right_table = target, source
+                    left_key, right_key = right_name, left_name
+                for node, key in ((left_table, left_key), (right_table, right_key)):
                     columns = node.get("columns")
                     if not isinstance(columns, dict) or key not in columns:
                         warnings.append(
                             f"table {source.id}: skipped join with undeclared column {key!r}"
                         )
+                        invalid_column = True
                         break
-                else:
-                    endpoints = tuple(sorted((left_key, right_key)))
-                    pairs[endpoints] = {"left": endpoints[0], "right": endpoints[1]}
+                if invalid_column:
+                    break
+                canonical_pairs.append((left_key, right_key))
+            if invalid_column:
+                continue
+            ordered_pairs = tuple(sorted(set(canonical_pairs)))
+            if len(ordered_pairs) != len(resolved):
+                warnings.append(f"table {source.id}: skipped join with duplicate key pairs")
+                continue
+            key = (canonical_tables[0], canonical_tables[1], ordered_pairs)
+            joins_by_key.add(key)
 
     relationships: list[dict[str, Any]] = []
-    for (left, right), _ in sorted(pairs.items()):
-        left_table, right_table = by_id[left[0]], by_id[right[0]]
-        left_unique = _grain_key(left_table) == left[1]
-        right_unique = _grain_key(right_table) == right[1]
-        if left_unique and right_unique:
+    for from_id, to_id, column_pairs in sorted(joins_by_key):
+        from_table, to_table = by_id[from_id], by_id[to_id]
+        from_columns = [pair[0] for pair in column_pairs]
+        to_columns = [pair[1] for pair in column_pairs]
+        from_grain = _grain_keys(from_table)
+        to_grain = _grain_keys(to_table)
+        from_unique = from_grain is not None and set(from_grain) == set(from_columns)
+        to_unique = to_grain is not None and set(to_grain) == set(to_columns)
+        if from_unique and to_unique:
             cardinality = "OneToOne"
-        elif left_unique:
-            cardinality = "OneToMany"
-        elif right_unique:
+        elif to_unique:
             cardinality = "ManyToOne"
+        elif from_unique:
+            cardinality = "OneToMany"
         else:
             warnings.append(
-                f"join {left[0]}.{left[1]} = {right[0]}.{right[1]} has no declared unique side; "
+                f"join {from_id}.{','.join(from_columns)} = {to_id}.{','.join(to_columns)} "
+                "has no declared unique side; "
                 "it remains in the KGA extension"
             )
             continue
         relationships.append(
             {
-                "name": f"{left[0]}_{left[1]}_to_{right[0]}_{right[1]}",
-                "from": left[0],
-                "to": right[0],
-                "from_columns": [left[1]],
-                "to_columns": [right[1]],
+                "name": f"{from_id}_{'_'.join(from_columns)}_to_{to_id}_{'_'.join(to_columns)}",
+                "from": from_id,
+                "to": to_id,
+                "from_columns": from_columns,
+                "to_columns": to_columns,
                 "cardinality": cardinality,
             }
         )
@@ -194,9 +221,9 @@ def build_ossie_document(graph: Graph) -> tuple[dict[str, Any], list[str]]:
             "description": _source_heading(table.body, "Purpose") or table.title,
             "fields": [],
         }
-        key = _grain_key(table)
-        if key in columns:
-            dataset["primary_key"] = [key]
+        keys = _grain_keys(table)
+        if keys is not None and all(key in columns for key in keys):
+            dataset["primary_key"] = list(keys)
         date_column = table.get("date_column")
         if isinstance(date_column, str):
             date_name = date_column.rsplit(".", 1)[-1]

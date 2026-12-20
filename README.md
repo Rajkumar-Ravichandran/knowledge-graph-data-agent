@@ -238,7 +238,9 @@ Verification checks archive paths, size limits, per-file SHA-256 values, the con
 ### Apache Ossie export
 
 `spa kg export-ossie --out ./service.ossie.yaml` converts the approved tables, metrics and
-supported equality joins to the Apache Ossie YAML model. The target file must not already exist.
+supported equality joins, including composite keys, to the Apache Ossie YAML model. The target
+file must not already exist. Grain metadata in the form `one row per key_a and key_b` or
+`one row per key_a, key_b` exports as a composite primary key.
 The exporter uses no model, API key, network connection or inference step. It records KGA filters,
 join rules and metric checks in a KGA vendor extension. A consumer that ignores this extension
 does not enforce those KGA safeguards. The export targets Ossie core spec `0.3.0.dev0`, which is a
