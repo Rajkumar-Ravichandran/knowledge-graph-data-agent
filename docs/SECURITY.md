@@ -32,6 +32,13 @@ The demo's answer key (`ground_truth.json`) sits next to the database, outside t
 so SQL cannot reach it. An agent with general shell access can still read the file: for
 blind evaluations, keep it on another machine or account.
 
+CSV output is raw by default so that exports preserve query values. When a CSV file or
+stdout may be opened in a spreadsheet, add `--spreadsheet-safe`. It prefixes text cells
+that begin with formula syntax (including after spaces) or control characters with an
+apostrophe. The control-character check covers tab, carriage return and line feed. This
+changes those cell values. Use raw CSV only when a downstream
+consumer needs the exact query text and does not evaluate spreadsheet formulas.
+
 ## Credentials
 
 - Never in the repo. `config/warehouse.yaml` holds `${ENV}` placeholders only; values come
