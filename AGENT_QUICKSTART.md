@@ -12,15 +12,16 @@ Read this file first, then `AGENTS.md` (routing rules) and `skills/kg-resolver/S
 
 ## 1. Unpack and one-time setup
 
-**Prerequisites:** Python **3.11+**, `make`, and a shell.
+**Prerequisites:** Python **3.13–3.15**, `make`, and a shell.
 
 ```bash
 unzip service_performance_data_agent_public-0.1.0.zip
 cd service_performance_data_agent_public
 
 # Editable install is required so Python can see knowledge_graph/
-python3 --version                     # Confirm this interpreter is Python 3.11 or newer.
-make setup PYTHON=python3             # Use any installed Python 3.11+ interpreter.
+python3.15 --version                  # Confirm the current default interpreter.
+make setup                            # Use Python 3.15; pass PYTHON=python3.13 or python3.14 to select another.
+make setup PYTHON=python3             # Use this alias only when it resolves to Python 3.13–3.15.
 
 # Synthetic warehouse + transcripts (writes outside the repo)
 .venv/bin/spa data generate           # default: ~/.spa/demo/acme.duckdb

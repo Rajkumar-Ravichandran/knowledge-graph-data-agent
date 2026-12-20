@@ -32,12 +32,13 @@ This template puts that knowledge in reviewable markdown files and makes code en
 
 ## Quickstart
 
-Requires Python 3.11 or newer and `make`. Use an **editable** install (`make setup` or
+Requires Python 3.13–3.15 and `make`. The default setup uses Python 3.15. Use an **editable** install (`make setup` or
 `pip install -e '.[dev]'`); a plain `pip install .` does not bundle `knowledge_graph/`.
 
 ```bash
-python3 --version                # Confirm this interpreter is Python 3.11 or newer.
-make setup PYTHON=python3        # Use any installed Python 3.11+ interpreter.
+python3.15 --version             # Confirm the current default interpreter.
+make setup                       # Use Python 3.15; override with PYTHON=python3.13 or python3.14.
+make setup PYTHON=python3        # Use this alias only when it resolves to Python 3.13–3.15.
 .venv/bin/spa data generate      # synthetic warehouse in $SPA_HOME/demo (default ~/.spa, outside the repo)
 make check                       # lint, tests, KG validation, leak scan, both evals
 ```

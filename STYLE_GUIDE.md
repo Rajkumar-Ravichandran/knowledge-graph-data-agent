@@ -40,7 +40,7 @@ example. `spa scan` enforces part of this.
 ## Code
 
 **Python.**
-- Python 3.11+, `from __future__ import annotations` at the top of modules.
+- Python 3.13–3.15, `from __future__ import annotations` at the top of modules.
 - `ruff` is the linter and formatter (version pinned in the `dev` extra): line length 100,
   rules `E`, `F`, `I`, `UP`, `B`. Run `.venv/bin/python -m ruff format .` and
   `.venv/bin/python -m ruff check .` before committing.

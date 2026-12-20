@@ -24,7 +24,17 @@ export SPA_KG_ROOT="${SPA_KG_ROOT:-$root/knowledge_graph}"
 # Keep bytecode out of the plugin directory so the installed bundle stays unmodified.
 export PYTHONPYCACHEPREFIX="${PYTHONPYCACHEPREFIX:-$spa_home/pycache}"
 
+is_supported_python() {
+  command -v "$1" >/dev/null 2>&1 && \
+    "$1" -c 'import sys; sys.exit(0 if (3, 13) <= sys.version_info[:2] < (3, 16) else 1)' \
+      >/dev/null 2>&1
+}
+
 if [ -n "${SPA_PYTHON:-}" ]; then
+  if ! is_supported_python "$SPA_PYTHON"; then
+    echo "spa-python: Python 3.13–3.15 is required (set SPA_PYTHON to a supported interpreter)." >&2
+    exit 127
+  fi
   exec "$SPA_PYTHON" "$@"
 fi
 
@@ -32,13 +42,26 @@ want="$(cat "$here/pyproject.toml" | cksum | awk '{print $1}')-$extras"
 stamp="$venv/.spa-runtime"
 
 if [ ! -x "$venv/bin/python" ] || [ "$(cat "$stamp" 2>/dev/null || true)" != "$want" ]; then
-  base="$(command -v python3 || true)"
-  if [ -z "$base" ] || ! "$base" -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then
-    echo "spa-python: Python 3.11 or newer is required (set SPA_PYTHON to use a specific one)." >&2
-    exit 127
+  if [ ! -x "$venv/bin/python" ] || ! is_supported_python "$venv/bin/python"; then
+    base=""
+    for candidate in python3.15 python3.14 python3.13 python3; do
+      if is_supported_python "$candidate"; then
+        base="$(command -v "$candidate")"
+        break
+      fi
+    done
+    if [ -z "$base" ]; then
+      echo "spa-python: Python 3.13–3.15 is required (set SPA_PYTHON to use a supported interpreter)." >&2
+      exit 127
+    fi
+    if [ -x "$venv/bin/python" ]; then
+      echo "spa-python: replacing an incompatible environment at $venv" >&2
+      "$base" -m venv --clear "$venv" >&2
+    else
+      echo "spa-python: preparing $venv (first run, or dependencies changed)" >&2
+      "$base" -m venv "$venv" >&2
+    fi
   fi
-  echo "spa-python: preparing $venv (first run, or dependencies changed)" >&2
-  "$base" -m venv "$venv" >&2
   "$venv/bin/python" - "$here/pyproject.toml" "$extras" > "$venv/.spa-requirements.txt" <<'PY'
 import sys
 import tomllib

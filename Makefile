@@ -1,10 +1,19 @@
-PYTHON ?= python3
+PYTHON ?= python3.15
 PY ?= .venv/bin/python
 
 .PHONY: setup data lint test kg scan eval plugin-parity codex-skills publish-check check
 
 setup:
-	$(PYTHON) -m venv .venv
+	@"$(PYTHON)" -c 'import sys; raise SystemExit(0 if (3, 13) <= sys.version_info[:2] < (3, 16) else 1)' || { echo "error: setup needs Python 3.13–3.15 (set PYTHON=...)" >&2; exit 1; }
+	@target_version=$$("$(PYTHON)" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")'); \
+	current_version=""; \
+	if [ -x .venv/bin/python ]; then current_version=$$(.venv/bin/python -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")' 2>/dev/null || true); fi; \
+	if [ "$$current_version" != "$$target_version" ]; then \
+		echo "Creating .venv with Python $$target_version"; \
+		"$(PYTHON)" -m venv --clear .venv; \
+	else \
+		"$(PYTHON)" -m venv .venv; \
+	fi
 	$(PY) -m pip install -q --upgrade pip
 	$(PY) -m pip install -q -e '.[dev]'
 
