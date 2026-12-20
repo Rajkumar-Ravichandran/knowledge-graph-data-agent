@@ -86,6 +86,10 @@ by node type and flags IDs that do not exist in `SOURCES.md`. Use `--details` to
 without a registered citation. Use `--fail-missing` when a workflow requires every live node to
 cite at least one registered source. This audit does not add citations or alter graph files.
 
+Before a registered source changes, run `spa kg source-impact <source-id>` to list every live
+node that cites it, with its `last_verified` date. The command does not change nodes; review and
+update each affected node through the normal staged curation process.
+
 Nodes that state facts about the generated warehouse, metric values, operational policies,
 incidents, or historical findings must cite the source that supports those facts. Use
 `src-generator` for generated schemas and literals, `src-profiling` for measured rates, shares

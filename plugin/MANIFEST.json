@@ -109,11 +109,11 @@
       "source": "knowledge_graph/README.md"
     },
     "knowledge_graph/SCHEMA.md": {
-      "sha256": "45d84f267e20448f0ac2d5e66339bd633907a4936abcbeac670d279392f494c2",
+      "sha256": "864951e04fb6014246b4ff5810681750f0ccc8242255fd50ee4d66781c7182bb",
       "source": "knowledge_graph/SCHEMA.md"
     },
     "knowledge_graph/SOURCES.md": {
-      "sha256": "203fb336b6c087bf93c9168b87d113f7e08a3394f929b5691ed1c887a0e45ab4",
+      "sha256": "34bcb8d0aa65aea5514d5c381a21418fcd842f35ebcd756e55ab5c46f5fba875",
       "source": "knowledge_graph/SOURCES.md"
     },
     "knowledge_graph/TARGETS.md": {
@@ -885,7 +885,7 @@
       "source": "src/spa/analytics/stats.py"
     },
     "lib/spa/cli.py": {
-      "sha256": "31452808083e43bdf24afd826ebed0ca99a8a4e8bc1bee3958722eb285e15881",
+      "sha256": "609a2f26e4e354d10cd34a6750124a0d0da3a3074e2fbe57e157cf1c033a6ef6",
       "source": "src/spa/cli.py"
     },
     "lib/spa/crawler/__init__.py": {
@@ -997,7 +997,7 @@
       "source": "src/spa/kg/loader.py"
     },
     "lib/spa/kg/provenance.py": {
-      "sha256": "5ad0a642c4d16ff287b5dc0acfac4e1a2bd34a3533e933a242f15a6614325a74",
+      "sha256": "7262357f1415b3212c25dd902337e90ff4eb84c40c4ff0ad3acecc8ef081c9bb",
       "source": "src/spa/kg/provenance.py"
     },
     "lib/spa/kg/resolve.py": {

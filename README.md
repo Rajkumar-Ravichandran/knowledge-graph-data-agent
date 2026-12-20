@@ -204,6 +204,7 @@ The demo domain is an example, not a dependency. To point the template at your o
 | `spa kg validate [--strict] [--fail-stale] [--files ...]` | Validate nodes against `knowledge_graph/SCHEMA.md` (staleness fails only with `--fail-stale`) |
 | `spa kg pack --out FILE` / `spa kg verify FILE` | Build and verify a deterministic local snapshot of approved graph nodes; staged drafts are excluded |
 | `spa kg resolve "<question>" [--json] [--out FILE]` | The mandatory gate: map a question to nodes, tier, window, caveats |
+| `spa kg provenance [--details] [--fail-missing]` / `spa kg source-impact <source-id> [--json]` | Audit citation coverage / list live nodes that cite a source before it changes |
 | `spa kg show <id>` / `spa kg index` | Print a node / regenerate `INDEX.md` |
 | `spa kg review [--diff ID \| --impact ID \| --approve ID \| --reject ID --note TEXT \| reindex]` | Review staged changes, including declared dependency impact (default: list drafts) |
 | `spa kg draft-table <table> [--domain NAME]` / `spa kg drift` | Stage a table node from the live schema / compare table nodes with the warehouse |
