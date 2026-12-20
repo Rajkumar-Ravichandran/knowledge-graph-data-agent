@@ -30,6 +30,16 @@ class ProvenanceReport:
         return self.total_nodes - len(self.missing_citations)
 
 
+@dataclass(frozen=True)
+class SourceImpactNode:
+    """One live graph node that cites a registered source."""
+
+    id: str
+    type: str
+    last_verified: str | None
+    path: str
+
+
 def _registered_source_ids(path: Path) -> set[str]:
     try:
         text = path.read_text(encoding="utf-8")
@@ -77,3 +87,24 @@ def audit_provenance(graph: Graph) -> ProvenanceReport:
     report.missing_citations.sort()
     report.unknown_citations.sort()
     return report
+
+
+def source_impact(graph: Graph, source_id: str) -> list[SourceImpactNode]:
+    """List live nodes that cite a registered source, in stable ID order."""
+    registered = _registered_source_ids(graph.root / "SOURCES.md")
+    if source_id not in registered:
+        raise ValueError(f"source id {source_id!r} is not registered in SOURCES.md")
+
+    affected = [
+        SourceImpactNode(
+            id=node.id,
+            type=node.type,
+            last_verified=(
+                str(node.get("last_verified")) if node.get("last_verified") is not None else None
+            ),
+            path=node.path.relative_to(graph.root).as_posix(),
+        )
+        for node in graph.nodes.values()
+        if source_id in _source_ids(node)
+    ]
+    return sorted(affected, key=lambda item: (item.id, item.path))

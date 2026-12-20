@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -7,7 +8,7 @@ import pytest
 
 from spa.cli import main
 from spa.kg.loader import load_graph
-from spa.kg.provenance import audit_provenance
+from spa.kg.provenance import audit_provenance, source_impact
 from spa.paths import KG_ROOT
 
 SOURCE_BACKED_TYPES = {
@@ -26,12 +27,14 @@ SOURCE_BACKED_TYPES = {
 }
 
 
-def _write_node(root: Path, path: str, body: str) -> Path:
+def _write_node(root: Path, path: str, body: str, last_verified: str | None = None) -> Path:
     node_path = root / path
     node_path.parent.mkdir(parents=True, exist_ok=True)
     node_id = node_path.stem
+    verified = f"last_verified: {last_verified}\n" if last_verified else ""
     node_path.write_text(
-        f"---\nid: {node_id}\ntitle: {node_id}\ntype: {node_path.parent.name[:-1]}\n---\n{body}",
+        f"---\nid: {node_id}\ntitle: {node_id}\ntype: {node_path.parent.name[:-1]}\n"
+        f"{verified}---\n{body}",
         encoding="utf-8",
     )
     return node_path
@@ -111,6 +114,61 @@ def test_citations_outside_source_section_do_not_count(tmp_path):
 
     assert report.cited_nodes == 0
     assert report.missing_citations == ["core/metrics/mentioned.md"]
+
+
+def test_source_impact_lists_only_matching_live_nodes_in_stable_order(tmp_path):
+    _registry(tmp_path)
+    _write_node(
+        tmp_path,
+        "core/metrics/z_metric.md",
+        "## Source\n`src-other` and `src-known`\n",
+        last_verified="2026-11-24",
+    )
+    _write_node(tmp_path, "core/tables/a_table.md", "## Source\n`src-known`\n")
+    _write_node(tmp_path, "core/metrics/not-a-match.md", "## Definition\n`src-known`\n")
+
+    impact = source_impact(load_graph(tmp_path), "src-known")
+
+    assert [(node.id, node.type, node.path) for node in impact] == [
+        ("a_table", "table", "core/tables/a_table.md"),
+        ("z_metric", "metric", "core/metrics/z_metric.md"),
+    ]
+    assert [node.last_verified for node in impact] == [None, "2026-11-24"]
+
+
+def test_source_impact_rejects_unregistered_source(tmp_path):
+    _registry(tmp_path)
+
+    with pytest.raises(ValueError, match="'src-unknown' is not registered"):
+        source_impact(load_graph(tmp_path), "src-unknown")
+
+
+def test_source_impact_cli_reports_affected_nodes_as_json(tmp_path, monkeypatch, capsys):
+    _registry(tmp_path)
+    _write_node(
+        tmp_path,
+        "core/metrics/fcr.md",
+        "## Source\n`src-known`\n",
+        last_verified="2026-11-24",
+    )
+    import spa.kg.loader
+
+    monkeypatch.setattr(spa.kg.loader, "KG_ROOT", tmp_path)
+
+    assert main(["kg", "source-impact", "src-known", "--json"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report == {
+        "source_id": "src-known",
+        "node_count": 1,
+        "nodes": [
+            {
+                "id": "fcr",
+                "type": "metric",
+                "last_verified": "2026-11-24",
+                "path": "core/metrics/fcr.md",
+            }
+        ],
+    }
 
 
 def test_live_source_backed_nodes_cite_registered_sources():
