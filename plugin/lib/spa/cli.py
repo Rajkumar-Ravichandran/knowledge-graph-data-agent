@@ -112,6 +112,21 @@ def _write_df_new(df, fmt: str, output_path: str | Path) -> tuple[Path, int]:
             temporary_path.unlink(missing_ok=True)
 
 
+def _spreadsheet_safe_df(df):
+    """Prefix formula-like text cells so spreadsheet apps treat them as text."""
+    dangerous_prefixes = ("=", "+", "-", "@", "\t", "\r", "\n")
+
+    def escape(value):
+        if not isinstance(value, str):
+            return value
+        trimmed = value.lstrip()
+        if value.startswith(dangerous_prefixes) or trimmed.startswith(("=", "+", "-", "@")):
+            return "'" + value
+        return value
+
+    return df.map(escape)
+
+
 def cmd_data(a: argparse.Namespace) -> int:
     from spa.data.generate import Config, write_warehouse
     from spa.paths import demo_db
@@ -276,6 +291,8 @@ def cmd_kg(a: argparse.Namespace) -> int:
 def cmd_sql(a: argparse.Namespace) -> int:
     from spa.sql.executor import run_sql
 
+    if a.spreadsheet_safe and a.format != "csv":
+        raise SpaError("--spreadsheet-safe requires --format csv")
     sources = [x for x in (a.query, a.sql_opt, a.file) if x] + (["-"] if a.stdin else [])
     if len(sources) != 1:
         raise SpaError("Give exactly one of: a query argument, --sql, --file/-f, or --stdin.")
@@ -290,15 +307,16 @@ def cmd_sql(a: argparse.Namespace) -> int:
         use_cache=not a.no_cache,
         case_sensitive_quoted_identifiers=a.case_sensitive_quoted_identifiers,
     )
+    output_df = _spreadsheet_safe_df(res.df) if a.spreadsheet_safe else res.df
     for w in res.warnings:
         print(f"WARNING: {w}", file=sys.stderr)
     if a.out:
-        target, size = _write_df_new(res.df, a.format, a.out)
-        count = len(res.df)
+        target, size = _write_df_new(output_df, a.format, a.out)
+        count = len(output_df)
         unit = "row" if count == 1 else "rows"
         print(f"Wrote {count:,} {unit} ({size:,} bytes) to {target}")
     else:
-        _print_df(res.df, a.format, a.max_output_bytes)
+        _print_df(output_df, a.format, a.max_output_bytes)
     return 0
 
 
@@ -653,6 +671,11 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("-f", "--file", help="read the query from a file")
     q.add_argument("--stdin", action="store_true", help="read the query from stdin")
     q.add_argument("--format", choices=["table", "json", "csv"], default="table")
+    q.add_argument(
+        "--spreadsheet-safe",
+        action="store_true",
+        help="prefix formula-like CSV text cells with an apostrophe",
+    )
     q.add_argument(
         "--out",
         help="write the full result to a new local file; an existing path is never replaced",
