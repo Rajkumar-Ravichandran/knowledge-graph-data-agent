@@ -90,6 +90,18 @@ def test_budget_rejects_bool_and_non_integer_limits():
     assert "integer" in budget_metric_context(_context(), max_chars=512.5)["error"]
 
 
+def test_budget_returns_error_for_malformed_optional_sections():
+    context = _context()
+    context["segments"] = "segment-chat"
+    assert budget_metric_context(context, max_chars=2400)["error"] == "segments must be a list"
+
+    context = _context()
+    context["segments"] = [None]
+    assert budget_metric_context(context, max_chars=2400)["error"] == (
+        "segments items must be objects or strings"
+    )
+
+
 def test_budget_output_is_deterministic():
     context = _context()
     first = budget_metric_context(context, max_chars=2400, query="chat")
@@ -115,3 +127,18 @@ def test_stopword_only_query_is_not_reported_as_query_aware():
 
 def test_query_tokens_match_human_words_in_graph_identifiers():
     assert _tokens("partner-b_chat plan_tier") == {"partner", "b", "chat", "plan", "tier"}
+
+def test_query_aware_flag_requires_tokens_used_for_relevance():
+    assert budget_metric_context(_context(), max_chars=2400)["budget"]["query_aware"] is False
+    assert (
+        budget_metric_context(_context(), max_chars=2400, query=" the and ")["budget"][
+            "query_aware"
+        ]
+        is False
+    )
+    assert (
+        budget_metric_context(_context(), max_chars=2400, query="chat agents")["budget"][
+            "query_aware"
+        ]
+        is True
+    )
