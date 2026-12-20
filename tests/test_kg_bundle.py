@@ -77,6 +77,19 @@ def test_bundle_verification_rejects_tampered_file(mini_kg: Path, tmp_path: Path
         verify_knowledge_bundle(tampered)
 
 
+def test_bundle_verification_rejects_duplicate_zip_paths(mini_kg: Path, tmp_path: Path) -> None:
+    original = _packed_graph(mini_kg, tmp_path)
+    duplicated = tmp_path / "duplicate-path.spakg"
+    with zipfile.ZipFile(original) as source, zipfile.ZipFile(duplicated, "w") as target:
+        for info in source.infolist():
+            target.writestr(info, source.read(info.filename))
+        with pytest.warns(UserWarning, match="Duplicate name"):
+            target.writestr("manifest.json", source.read("manifest.json"))
+
+    with pytest.raises(SpaError, match="duplicate paths"):
+        verify_knowledge_bundle(duplicated)
+
+
 def test_bundle_verification_rejects_path_traversal(mini_kg: Path, tmp_path: Path) -> None:
     original = _packed_graph(mini_kg, tmp_path)
     malicious = tmp_path / "traversal.spakg"
