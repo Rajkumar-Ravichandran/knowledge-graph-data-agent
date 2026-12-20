@@ -37,4 +37,6 @@ replace each entry with the real document, system or role, and keep the id stabl
 - Numbers in nodes come from `src-profiling` or `src-generator` only. Organisational sources
   supply definitions, policies and context, never metric values.
 - When a source changes, update `last_verified` on every node that cites it.
+- Run `spa kg source-impact <source-id>` first to list those live nodes and their current
+  `last_verified` dates.
 - External material that is not listed here follows `external-kb-policy`.

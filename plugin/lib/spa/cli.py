@@ -205,6 +205,39 @@ def cmd_kg(a: argparse.Namespace) -> int:
             a.fail_missing and bool(report.missing_citations)
         )
         return 1 if failed else 0
+    if a.kg_cmd == "source-impact":
+        from spa.kg.provenance import source_impact
+
+        graph = load_graph()
+        if graph.errors:
+            details = "; ".join(f"{path}: {message}" for path, message in graph.errors[:5])
+            raise SpaError(
+                f"cannot inspect source impact for an invalid knowledge graph: {details}"
+            )
+        nodes = source_impact(graph, a.source_id)
+        result = {
+            "source_id": a.source_id,
+            "node_count": len(nodes),
+            "nodes": [
+                {
+                    "id": node.id,
+                    "type": node.type,
+                    "last_verified": node.last_verified,
+                    "path": node.path,
+                }
+                for node in nodes
+            ],
+        }
+        if a.json:
+            print(json.dumps(result, indent=2, sort_keys=True))
+        else:
+            print(f"Source {a.source_id}: {len(nodes)} dependent live node(s)")
+            for node in nodes:
+                verified = node.last_verified or "not recorded"
+                print(f"  {node.id} ({node.type}; verified {verified}) — {node.path}")
+            if not nodes:
+                print("  No live nodes cite this source.")
+        return 0
     if a.kg_cmd == "index":
         from spa.kg.index import write_index
 
@@ -634,6 +667,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     provenance.add_argument(
         "--details", action="store_true", help="list paths for nodes without citations"
+    )
+    source_impact = ksub.add_parser(
+        "source-impact", help="list live nodes that depend on one registered source"
+    )
+    source_impact.add_argument(
+        "source_id", help="registered source id from knowledge_graph/SOURCES.md"
+    )
+    source_impact.add_argument(
+        "--json", action="store_true", help="print a machine-readable report"
     )
     ksub.add_parser("index", help="regenerate INDEX.md")
     r = ksub.add_parser("resolve", help="map a question to KG nodes (the mandatory gate)")
