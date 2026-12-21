@@ -169,9 +169,7 @@ def cmd_kg(a: argparse.Namespace) -> int:
         from spa.kg.bundle import compare_knowledge_bundles
 
         print(
-            json.dumps(
-                compare_knowledge_bundles(a.previous, a.current), indent=2, sort_keys=True
-            )
+            json.dumps(compare_knowledge_bundles(a.previous, a.current), indent=2, sort_keys=True)
         )
         return 0
     if a.kg_cmd == "validate":
