@@ -30,6 +30,7 @@ on:
       - "skills/insights/**"
       - "skills/orchestration/**"
       - "skills/agent-hub/**"
+      - "skills/causal/**"
       - ".github/workflows/skillevaluator-sql.yml"
 
 jobs:
@@ -50,6 +51,7 @@ jobs:
           - insights
           - orchestration
           - agent-hub
+          - causal
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
