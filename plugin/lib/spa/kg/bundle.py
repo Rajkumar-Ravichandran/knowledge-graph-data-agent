@@ -196,7 +196,9 @@ def pack_knowledge_graph(graph_root: str | Path, output_path: str | Path) -> dic
     }
 
 
-def verify_knowledge_bundle(bundle_path: str | Path) -> dict[str, Any]:
+def verify_knowledge_bundle(
+    bundle_path: str | Path, *, include_files: bool = False
+) -> dict[str, Any]:
     """Check archive structure, every file digest, and the KG schema without persistent extraction."""
     path = Path(bundle_path).expanduser()
     if path.is_symlink() or not path.is_file():
@@ -336,10 +338,83 @@ def verify_knowledge_bundle(bundle_path: str | Path) -> dict[str, Any]:
         _graph, node_count = _validate_graph(root)
         if node_count != manifest["node_count"]:
             raise SpaError("bundle node count does not match its manifest")
-    return {
+    result = {
         "status": "verified",
         "file_count": manifest["file_count"],
         "node_count": manifest["node_count"],
         "content_root_sha256": manifest["content_root_sha256"],
         "publisher_authenticated": False,
+    }
+    if include_files:
+        result["files"] = [dict(entry) for entry in manifest["files"]]
+    return result
+
+
+def compare_knowledge_bundles(
+    previous_path: str | Path, current_path: str | Path
+) -> dict[str, Any]:
+    """Verify two bundles and report file-level changes without exposing file contents."""
+    previous = verify_knowledge_bundle(previous_path, include_files=True)
+    current = verify_knowledge_bundle(current_path, include_files=True)
+    previous_files = {entry["path"]: entry for entry in previous["files"]}
+    current_files = {entry["path"]: entry for entry in current["files"]}
+
+    added_paths = sorted(current_files.keys() - previous_files.keys())
+    removed_paths = sorted(previous_files.keys() - current_files.keys())
+    changed_paths = sorted(
+        path
+        for path in previous_files.keys() & current_files.keys()
+        if previous_files[path]["sha256"] != current_files[path]["sha256"]
+    )
+    changes = [
+        {
+            "path": path,
+            "change": "added",
+            "new_sha256": current_files[path]["sha256"],
+            "new_size_bytes": current_files[path]["size_bytes"],
+        }
+        for path in added_paths
+    ]
+    changes.extend(
+        {
+            "path": path,
+            "change": "removed",
+            "previous_sha256": previous_files[path]["sha256"],
+            "previous_size_bytes": previous_files[path]["size_bytes"],
+        }
+        for path in removed_paths
+    )
+    changes.extend(
+        {
+            "path": path,
+            "change": "modified",
+            "previous_sha256": previous_files[path]["sha256"],
+            "current_sha256": current_files[path]["sha256"],
+            "previous_size_bytes": previous_files[path]["size_bytes"],
+            "current_size_bytes": current_files[path]["size_bytes"],
+        }
+        for path in changed_paths
+    )
+    changes.sort(key=lambda item: (item["path"], item["change"]))
+    return {
+        "status": "unchanged" if not changes else "changed",
+        "previous": {
+            "file_count": previous["file_count"],
+            "node_count": previous["node_count"],
+            "content_root_sha256": previous["content_root_sha256"],
+            "publisher_authenticated": False,
+        },
+        "current": {
+            "file_count": current["file_count"],
+            "node_count": current["node_count"],
+            "content_root_sha256": current["content_root_sha256"],
+            "publisher_authenticated": False,
+        },
+        "counts": {
+            "added": len(added_paths),
+            "removed": len(removed_paths),
+            "modified": len(changed_paths),
+        },
+        "changes": changes,
+        "file_contents_disclosed": False,
     }

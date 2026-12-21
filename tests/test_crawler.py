@@ -765,6 +765,81 @@ def test_incremental_recrawl_and_force(tmp_path, repo):
     assert forced.record.stats["fetched"] == 4
 
 
+def test_transform_change_reprocesses_files_and_limited_runs_progress(tmp_path, repo, monkeypatch):
+    from importlib import import_module
+
+    crawl_module = import_module("spa.crawler.crawl")
+    fingerprint = "transform-v1"
+    monkeypatch.setattr(crawl_module, "_transformation_fingerprint", lambda _dialect: fingerprint)
+    kg = make_kg(tmp_path / "kg")
+    manifest = tmp_path / "m.json"
+
+    first = run_crawl(str(repo), kg_root=kg, manifest_path=manifest, max_files=1, today=DAY)
+    assert first.record.stats["fetched"] == 1
+    fingerprint = "transform-v2"
+
+    second = run_crawl(str(repo), kg_root=kg, manifest_path=manifest, max_files=1, today=DAY)
+    third = run_crawl(str(repo), kg_root=kg, manifest_path=manifest, max_files=1, today=DAY)
+    fourth = run_crawl(str(repo), kg_root=kg, manifest_path=manifest, max_files=1, today=DAY)
+    fifth = run_crawl(str(repo), kg_root=kg, manifest_path=manifest, max_files=1, today=DAY)
+
+    assert [r.record.stats["fetched"] for r in (second, third, fourth, fifth)] == [1, 1, 1, 1]
+    assert second.record.stats["fingerprint_invalidated"] == 1
+    assert all(r.record.stats["fingerprint_invalidated"] == 0 for r in (third, fourth, fifth))
+    stored = Manifest.load(manifest)
+    assert set(stored.known_shas(str(repo.resolve()), fingerprint)) == {
+        "README.md",
+        "etl/conf.yaml",
+        "etl/daily.sql",
+        "etl/report.sql",
+    }
+
+
+def test_failed_extraction_is_retried_and_not_cached(tmp_path, repo, monkeypatch):
+    from importlib import import_module
+
+    crawl_module = import_module("spa.crawler.crawl")
+    original_extract = crawl_module.extract
+    failed = {"etl/daily.sql"}
+
+    def selective_extract(path, *args, **kwargs):
+        if path in failed:
+            raise RuntimeError("synthetic failure")
+        return original_extract(path, *args, **kwargs)
+
+    monkeypatch.setattr(crawl_module, "extract", selective_extract)
+    manifest = tmp_path / "m.json"
+    kg = make_kg(tmp_path / "kg")
+    report = run_crawl(str(repo), kg_root=kg, manifest_path=manifest, today=DAY)
+    stored = Manifest.load(manifest)
+    key = str(repo.resolve())
+
+    assert "etl/daily.sql" not in stored.known_shas(key)
+    assert report.record.errors
+    failed.clear()
+    retried = run_crawl(str(repo), kg_root=kg, manifest_path=manifest, today=DAY)
+
+    assert retried.record.stats["fetched"] == 1
+    assert "etl/daily.sql" in Manifest.load(manifest).known_shas(key)
+
+
+def test_legacy_manifest_files_are_invalidated_once(tmp_path, repo, monkeypatch):
+    from importlib import import_module
+
+    crawl_module = import_module("spa.crawler.crawl")
+    monkeypatch.setattr(crawl_module, "_transformation_fingerprint", lambda _dialect: "v1")
+    manifest_path = tmp_path / "m.json"
+    manifest_path.write_text(
+        json.dumps({"version": 1, "crawls": [], "files": {str(repo.resolve()): {}}}),
+        encoding="utf-8",
+    )
+    report = run_crawl(
+        str(repo), kg_root=make_kg(tmp_path / "kg"), manifest_path=manifest_path, today=DAY
+    )
+    assert report.record.stats["fetched"] == 4
+    assert len(Manifest.load(manifest_path).known_shas(str(repo.resolve()), "v1")) == 4
+
+
 def test_recrawl_merges_new_columns_into_existing_draft(tmp_path, repo):
     kg = make_kg(tmp_path / "kg")
     manifest = tmp_path / "m.json"

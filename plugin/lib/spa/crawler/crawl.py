@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
+import importlib.metadata
+import sys
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -30,6 +33,32 @@ def _now() -> str:
     return dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
 
 
+def _transformation_fingerprint(dialect: str | None) -> str:
+    """Identify code and parser settings that can change extracted KG facts."""
+    crawler_dir = Path(__file__).resolve().parent
+    spa_dir = crawler_dir.parent
+    transform_files = (
+        Path(__file__).resolve(),
+        crawler_dir / "classify.py",
+        crawler_dir / "extract.py",
+        crawler_dir / "fetcher.py",
+        crawler_dir / "generator.py",
+        spa_dir / "kg" / "loader.py",
+        spa_dir / "kg" / "taxonomy.py",
+    )
+    digest = hashlib.sha256()
+    digest.update(b"spa-crawler-transform-v1\0")
+    digest.update((dialect or "").strip().encode("utf-8"))
+    digest.update(sys.version.encode("utf-8"))
+    for dependency in ("sqlglot", "PyYAML"):
+        digest.update(dependency.encode("utf-8"))
+        digest.update(importlib.metadata.version(dependency).encode("utf-8"))
+    for path in transform_files:
+        digest.update(path.name.encode("utf-8"))
+        digest.update(path.read_bytes())
+    return digest.hexdigest()
+
+
 def run_crawl(
     source: str,
     kg_root: Path | None = None,
@@ -52,19 +81,24 @@ def run_crawl(
     kg_root = Path(kg_root or KG_ROOT)
     manifest = Manifest.load(manifest_path)
     key = source_key(source)
-    known = {} if force else manifest.known_shas(key)
+    fingerprint = _transformation_fingerprint(dialect)
+    old_shas = manifest.known_shas(key)
+    known = {} if force else manifest.known_shas(key, fingerprint)
+    fingerprint_invalidated = sum(1 for path in old_shas if path not in known)
     record = CrawlRecord(manifest.new_crawl_id(today), key, "", _now(), dry_run=dry_run)
     report = CrawlReport(record)
     fetched = fetch(source, ref, known, include, subpath, max_files, client)
     record.ref = fetched.ref
 
     categories: Counter[str] = Counter()
+    cacheable_paths: set[str] = set()
     for f in fetched.files:
         if f.content is None:
             continue
         category = classify(f.path, f.content)
         categories[category.value] += 1
         if category == Category.SKIP:
+            cacheable_paths.add(f.path)
             continue
         try:
             facts = extract(f.path, f.content, category, dialect)
@@ -72,6 +106,7 @@ def run_crawl(
             # Extractor exceptions may include snippets from untrusted source files.
             record.errors.append(f"{f.path}: extraction failed ({type(e).__name__})")
             continue
+        cacheable_paths.add(f.path)
         report.facts.append(facts)
         if facts.config and facts.config.error:
             record.errors.append(f"{f.path}: {facts.config.error}")
@@ -83,6 +118,7 @@ def run_crawl(
         "fetched": sum(f.content is not None for f in fetched.files),
         "unchanged": fetched.skipped_unchanged,
         "filtered": fetched.skipped_filtered,
+        "fingerprint_invalidated": fingerprint_invalidated,
         "by_category": dict(sorted(categories.items())),
         "tables_seen": len(collect_tables(report.facts)),
         "sql_parse_fallbacks": sum(f.sql.parse_errors for f in report.facts if f.sql),
@@ -91,7 +127,14 @@ def run_crawl(
     }
     record.finished = _now()
     if not dry_run:
-        manifest.record_files(key, {f.path: f.sha for f in fetched.files})
+        # A fetch result can contain listed files that were not read because of
+        # max_files. Record only files that reached classification and were safe
+        # to cache. Failed extraction remains stale and is retried next time.
+        manifest.record_files(
+            key,
+            {f.path: f.sha for f in fetched.files if f.path in cacheable_paths},
+            fingerprint=fingerprint,
+        )
         manifest.crawls.append(record)
         manifest.save(manifest_path)
     return report

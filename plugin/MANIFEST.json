@@ -885,7 +885,7 @@
       "source": "src/spa/analytics/stats.py"
     },
     "lib/spa/cli.py": {
-      "sha256": "9ca30bc3337e0dc2f8f7bb35ba2724ebb3edcbc8d171c5af02ed125e0feca297",
+      "sha256": "ca733db31949ea29112bbf31c6adfbfc1467f9777cb8e91642b9d1ba437b0a06",
       "source": "src/spa/cli.py"
     },
     "lib/spa/crawler/__init__.py": {
@@ -897,7 +897,7 @@
       "source": "src/spa/crawler/classify.py"
     },
     "lib/spa/crawler/crawl.py": {
-      "sha256": "3f2c72dc9cb7e172d0bc4c2bc2e1dfa5b3f60d5f2e645250e30f9430f201c60d",
+      "sha256": "4083e83bdbadd623a3140f0360d1b498e2976600ada7e4f0b3985f2336d359bb",
       "source": "src/spa/crawler/crawl.py"
     },
     "lib/spa/crawler/extract.py": {
@@ -913,7 +913,7 @@
       "source": "src/spa/crawler/generator.py"
     },
     "lib/spa/crawler/manifest.py": {
-      "sha256": "f988a751c05a87acc24437709df3889c4f3bff6be104c15c1d76a894904ac86b",
+      "sha256": "d123fc0533c2cd374af3e4b2b1a234740091e2d8246b732ee499aaebe729943c",
       "source": "src/spa/crawler/manifest.py"
     },
     "lib/spa/data/__init__.py": {
@@ -981,7 +981,7 @@
       "source": "src/spa/kg/__init__.py"
     },
     "lib/spa/kg/bundle.py": {
-      "sha256": "b555373d594e6912d7e0d629c9267ac913242ffa05db9ca591858fa2beded213",
+      "sha256": "d3c4cd936cd4215039c71d533be69e831351859b6fb498ba054bf499363d5f7a",
       "source": "src/spa/kg/bundle.py"
     },
     "lib/spa/kg/freshness.py": {
