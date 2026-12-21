@@ -9,7 +9,7 @@
       "source": ".claude-plugin/plugin.json"
     },
     "AGENTS.md": {
-      "sha256": "e749eff347859c258e116a22fa07f19d4f6a338c2e45f3ab793ed1e81038c897",
+      "sha256": "12f444041ad718984597dd135e03f9533eee46b4d13ad150758ec9b113e15c34",
       "source": "AGENTS.md"
     },
     "CLAUDE.md": {
@@ -17,7 +17,7 @@
       "source": "CLAUDE.md"
     },
     "README.md": {
-      "sha256": "dae6199b7f8a7ac358c2a517465131a0a798ba780738d3c96c8011dafb35e740",
+      "sha256": "bca0f3a8e22a4a3e9d63c3576acd8626524dbfd29464c6d403fba1123d4f614e",
       "source": "generated"
     },
     "agents/analyst.md": {
@@ -68,6 +68,10 @@
       "sha256": "21603e996f18532df59d2e439f96be0b951899446ce0aeb66ed9a77da1cea9a6",
       "source": "eval/context_budget_golden.json"
     },
+    "eval/export_tracebench_context.py": {
+      "sha256": "c897985394fd15f407b90e105640a19ea8f198a672ebfb51e4bc6fd52915f8ee",
+      "source": "eval/export_tracebench_context.py"
+    },
     "eval/golden.yaml": {
       "sha256": "b789157cd8662b0db39ba9573b08bb57d05d094f32e54580b86851f5b2fd68c8",
       "source": "eval/golden.yaml"
@@ -93,7 +97,7 @@
       "source": "hooks/hooks.json"
     },
     "hooks/routing-core.md": {
-      "sha256": "a4a93bb4f44058c799510cb429343b4dc02010e42a5fa768a12914f1c5b730bc",
+      "sha256": "c76e8ebb71ed4875c4b6dd69821508e1b56d4e3c60b1eb63627bc2c9426d50ab",
       "source": "generated"
     },
     "hooks/session_start.sh": {
@@ -1092,6 +1096,18 @@
       "sha256": "a7e64fa86e2fb4b2a0b4be38d9906bab204d6273c9441b57623f25cefa9f26d1",
       "source": "src/spa/tracing.py"
     },
+    "lib/spa/util/__init__.py": {
+      "sha256": "e9d5f8c092a6893673ff55176901ee0749366b586142a2c9ce95f5a6deb7f96b",
+      "source": "src/spa/util/__init__.py"
+    },
+    "lib/spa/util/tool_output_compress.py": {
+      "sha256": "d0588020a1ded1b51002e8e4806e02d70632e5eb71224adb0fee9bde410569e1",
+      "source": "src/spa/util/tool_output_compress.py"
+    },
+    "lib/spa/util/tracebench_context.py": {
+      "sha256": "480213f462d2cd68c58527f47c9f61bbbc3064cb0d88f38e3889a196a316f070",
+      "source": "src/spa/util/tracebench_context.py"
+    },
     "lib/spa/voc/__init__.py": {
       "sha256": "efc3d338545c181a7b35b343bad98722383ebca516cf72fd6d8f8da7c76acad9",
       "source": "src/spa/voc/__init__.py"
@@ -1113,7 +1129,7 @@
       "source": "src/spa/voc/trending.py"
     },
     "plugin-extended-metadata.json": {
-      "sha256": "e94a4ebda6db53ebc0bb05bcff67c0f09cffc4a500ddf747814d61b681f7450b",
+      "sha256": "c63dc7dabb0f3b03ed9fa68e94c176cc18c934714f28aa0b06b114d044733e27",
       "source": "generated"
     },
     "scripts/check_freshness.py": {
@@ -1163,6 +1179,10 @@
     "skills/agent-hub/SKILL.md": {
       "sha256": "11568794c26b278a01b4d16b21a3ecfa99db513c65ff16bad97181461fab3cc5",
       "source": "skills/agent-hub/SKILL.md"
+    },
+    "skills/analyst-coach/SKILL.md": {
+      "sha256": "acca0b67ccfc2e842cdc7c4cd65ee7ac13e709435a35e3e002f1867acbc7754e",
+      "source": "skills/analyst-coach/SKILL.md"
     },
     "skills/business-review/SKILL.md": {
       "sha256": "bffa30cfe4832f69e07c6c0451735673dd7e545d00e3a1246823397efa1ac3cc",

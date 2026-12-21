@@ -83,6 +83,7 @@ When unsure between two tiers, pick the higher one.
 | `rca` | "Why did X change", "what is driving", decomposition, bridges | `spa rca` |
 | `orchestration` | Tier 3 and 4 work: coordinator plus parallel subagents | (process) |
 | `judge` | Before handing over any written deliverable | `spa judge` |
+| `analyst-coach` | When the user asks to learn, practice, or be quizzed on an analytics concept | (guided lesson) |
 | `contribute` | You learned something the KG should know (new term, caveat, fix) | `spa kg review` |
 | `new-domain` | Adapting this template to a different business domain | `spa new-domain` |
 
