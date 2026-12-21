@@ -2,8 +2,9 @@
   "files": {
     "account-health/SKILL.md": "5f6887b11664e1637bceaee835e24c4785832ba72275855e3aee91225ca021f0",
     "agent-hub/SKILL.md": "11568794c26b278a01b4d16b21a3ecfa99db513c65ff16bad97181461fab3cc5",
+    "analyst-coach/SKILL.md": "acca0b67ccfc2e842cdc7c4cd65ee7ac13e709435a35e3e002f1867acbc7754e",
     "business-review/SKILL.md": "bffa30cfe4832f69e07c6c0451735673dd7e545d00e3a1246823397efa1ac3cc",
-    "causal/SKILL.md": "6d7b8d93742fc21b761d7bcb4617f34d2b706a74a5af9aba17eda96d63f63b95",
+    "causal/SKILL.md": "f046a1e8c5fcfaa546938f4b0ffcc9ab06ceb38a158ee231a8a64eacea2597d1",
     "contribute/SKILL.md": "7c2d88907032c412ad3bc796631a5871b2ac68a75916e95a66d6f8482dd57d51",
     "daily-brief/SKILL.md": "e615be6054ba9a3e8bd0eebf60e86e109e7d7f98a14051bb323a2c78eb9787de",
     "external-kb/SKILL.md": "877b7c8c631717524b8b536654f42fc27c798dfcfca593fb68a7182a8ddcf67c",
@@ -30,6 +31,7 @@
   "skills": [
     "account-health",
     "agent-hub",
+    "analyst-coach",
     "business-review",
     "causal",
     "contribute",
