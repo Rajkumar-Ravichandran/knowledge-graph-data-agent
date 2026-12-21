@@ -39,7 +39,8 @@ def test_build_is_repeatable_and_preserves_unmanaged_skills(tmp_path):
     builder.check(REPO / "skills", out)
 
     assert (custom / "SKILL.md").read_text(encoding="utf-8") == "user-owned skill\n"
-    assert len(list(out.glob("*/SKILL.md"))) == 25
+    source_count = len(list((REPO / "skills").glob("*/SKILL.md")))
+    assert len(list(out.glob("*/SKILL.md"))) == source_count + 1
 
 
 def test_build_refuses_to_replace_unmanaged_skill_with_same_name(tmp_path):
