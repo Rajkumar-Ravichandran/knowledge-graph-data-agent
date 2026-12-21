@@ -35,7 +35,9 @@ def normalize_evidence_need_graph(value: dict[str, Any]) -> dict[str, Any]:
             or not markers
             or any(not isinstance(item, str) or not item.strip() for item in markers)
         ):
-            raise ValueError(f"evidence_need_graph node {node_id!r} markers must be non-empty strings")
+            raise ValueError(
+                f"evidence_need_graph node {node_id!r} markers must be non-empty strings"
+            )
         nodes.append({"id": node_id, "requires": requires, "markers": markers})
     ids = {node["id"] for node in nodes}
     for node in nodes:
@@ -94,7 +96,9 @@ def build_context_case(
     dedupe_calls = compress_tool_output_calls(full_text, required_evidence)
     joined = "\n".join(dedupe_calls)
     if evidence_recall(joined, required_evidence) < 1.0:
-        raise ValueError("log-dedupe strategy dropped required evidence; widen phrases or fix input")
+        raise ValueError(
+            "log-dedupe strategy dropped required evidence; widen phrases or fix input"
+        )
     case: dict[str, Any] = {
         "id": case_id,
         "baseline": baseline,
