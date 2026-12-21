@@ -8,7 +8,11 @@ import pytest
 
 from spa.cli import main
 from spa.errors import SpaError
-from spa.kg.bundle import pack_knowledge_graph, verify_knowledge_bundle
+from spa.kg.bundle import (
+    compare_knowledge_bundles,
+    pack_knowledge_graph,
+    verify_knowledge_bundle,
+)
 from spa.kg.index import write_index
 
 
@@ -44,6 +48,54 @@ def test_bundle_verifies_content_and_graph_schema(mini_kg: Path, tmp_path: Path)
     assert result["status"] == "verified"
     assert result["node_count"] == 2
     assert result["publisher_authenticated"] is False
+    assert "files" not in result
+
+
+def test_bundle_compare_reports_added_and_modified_files_without_contents(
+    mini_kg: Path, tmp_path: Path
+) -> None:
+    (mini_kg / "README.md").write_text("Original bundle notes.\n", encoding="utf-8")
+    previous = _packed_graph(mini_kg, tmp_path)
+    (mini_kg / "README.md").write_text("Updated bundle notes.\n", encoding="utf-8")
+    (mini_kg / "TARGETS.md").write_text("Reviewed deployment targets.\n", encoding="utf-8")
+    current = tmp_path / "current.spakg"
+    pack_knowledge_graph(mini_kg, current)
+
+    report = compare_knowledge_bundles(previous, current)
+
+    assert report["status"] == "changed"
+    assert report["counts"] == {"added": 1, "removed": 0, "modified": 1}
+    assert [(item["path"], item["change"]) for item in report["changes"]] == [
+        ("README.md", "modified"),
+        ("TARGETS.md", "added"),
+    ]
+    assert report["file_contents_disclosed"] is False
+    assert "Updated bundle notes." not in json.dumps(report)
+    assert report["previous"]["content_root_sha256"] != report["current"]["content_root_sha256"]
+
+
+def test_bundle_compare_reports_unchanged_snapshots(mini_kg: Path, tmp_path: Path) -> None:
+    bundle = _packed_graph(mini_kg, tmp_path)
+
+    report = compare_knowledge_bundles(bundle, bundle)
+
+    assert report["status"] == "unchanged"
+    assert report["counts"] == {"added": 0, "removed": 0, "modified": 0}
+    assert report["changes"] == []
+
+
+def test_bundle_compare_reports_removed_files(mini_kg: Path, tmp_path: Path) -> None:
+    (mini_kg / "TARGETS.md").write_text("Old deployment target.\n", encoding="utf-8")
+    previous = _packed_graph(mini_kg, tmp_path)
+    (mini_kg / "TARGETS.md").unlink()
+    current = tmp_path / "current.spakg"
+    pack_knowledge_graph(mini_kg, current)
+
+    report = compare_knowledge_bundles(previous, current)
+
+    assert report["counts"] == {"added": 0, "removed": 1, "modified": 0}
+    assert report["changes"][0]["path"] == "TARGETS.md"
+    assert report["changes"][0]["change"] == "removed"
 
 
 def test_bundle_pack_never_overwrites_an_existing_path(mini_kg: Path, tmp_path: Path) -> None:
@@ -139,6 +191,10 @@ def test_bundle_cli_pack_and_verify(mini_kg: Path, tmp_path: Path, monkeypatch, 
     assert json.loads(capsys.readouterr().out)["node_count"] == 2
     assert main(["kg", "verify", str(bundle)]) == 0
     assert json.loads(capsys.readouterr().out)["status"] == "verified"
+    assert main(["kg", "compare", str(bundle), str(bundle)]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["status"] == "unchanged"
+    assert report["file_contents_disclosed"] is False
 
 
 def test_bundle_refuses_a_stale_graph_index(mini_kg: Path, tmp_path: Path) -> None:
