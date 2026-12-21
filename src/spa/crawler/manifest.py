@@ -53,6 +53,7 @@ class Manifest:
     version: int = MANIFEST_VERSION
     crawls: list[CrawlRecord] = field(default_factory=list)
     files: dict[str, dict[str, str]] = field(default_factory=dict)  # source -> path -> sha
+    file_fingerprints: dict[str, dict[str, str]] = field(default_factory=dict)
 
     @classmethod
     def load(cls, path: Path | None = None) -> Manifest:
@@ -64,7 +65,12 @@ class Manifest:
         for c in raw.get("crawls", []):
             arts = [Artifact(**a) for a in c.pop("artifacts", [])]
             crawls.append(CrawlRecord(**c, artifacts=arts))
-        return cls(raw.get("version", MANIFEST_VERSION), crawls, raw.get("files", {}))
+        return cls(
+            raw.get("version", MANIFEST_VERSION),
+            crawls,
+            raw.get("files", {}),
+            raw.get("file_fingerprints", {}),
+        )
 
     def save(self, path: Path | None = None) -> Path:
         path = Path(path or default_manifest_path())
@@ -74,11 +80,21 @@ class Manifest:
         os.replace(tmp, path)
         return path
 
-    def known_shas(self, source: str) -> dict[str, str]:
-        return dict(self.files.get(source, {}))
+    def known_shas(self, source: str, fingerprint: str | None = None) -> dict[str, str]:
+        known = self.files.get(source, {})
+        if fingerprint is None:
+            return dict(known)
+        fingerprints = self.file_fingerprints.get(source, {})
+        return {path: sha for path, sha in known.items() if fingerprints.get(path) == fingerprint}
 
-    def record_files(self, source: str, shas: dict[str, str]) -> None:
+    def record_files(
+        self, source: str, shas: dict[str, str], fingerprint: str | None = None
+    ) -> None:
         self.files.setdefault(source, {}).update(shas)
+        if fingerprint is not None:
+            self.file_fingerprints.setdefault(source, {}).update(
+                {path: fingerprint for path in shas}
+            )
 
     def new_crawl_id(self, today: dt.date | None = None) -> str:
         stamp = (today or dt.date.today()).isoformat()
