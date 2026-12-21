@@ -31,5 +31,6 @@ tracebench context-relai-export /tmp/kga-context.json --json-out /tmp/relai.json
 | Need-graph order | `PROACTIVE_INQUIRER.md` | Multi-hop proactive evidence |
 | GUI abstain | `EVIDENCE_LEDGERS.md` | Compressed GUI trajectories |
 | Memory bank | `HINDSIGHT.md` | Wrong-bank recall OTLP |
+| Answer facts (tool platform) | `AGENT_EVAL_PLATFORM.md` | `general-case-context-import` on GeneralCase JSONL |
 
 Hub: [TraceBench `integrations/PORTFOLIO_EVALS.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/PORTFOLIO_EVALS.md).
