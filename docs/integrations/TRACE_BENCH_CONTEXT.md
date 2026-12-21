@@ -37,7 +37,10 @@ Then on a machine with [TraceBench](https://github.com/Rajkumar-Ravichandran/Tra
 
 ```bash
 tracebench context-benchmark /tmp/kga-context.json --json-out /tmp/report.json
+tracebench context-relai-export /tmp/kga-context.json --json-out /tmp/relai-audit.json
 ```
+
+The RELAI bundle feeds [agent-eval-loop](https://github.com/relai-ai/agent-eval-loop) discover workflows; context gates stay deterministic. See TraceBench `integrations/AGENT_EVAL_LOOP.md`.
 
 ## SkillEvaluator
 
