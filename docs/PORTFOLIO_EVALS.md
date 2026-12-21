@@ -28,7 +28,7 @@ skillevaluator validate skills/sql --tiers 1
   --out /tmp/kga-context.json
 ```
 
-See [`integrations/TRACE_BENCH_CONTEXT.md`](integrations/TRACE_BENCH_CONTEXT.md) and [`integrations/SKILL_EVALUATOR_CI.md`](integrations/SKILL_EVALUATOR_CI.md).
+See [`integrations/TRACE_BENCH_CONTEXT.md`](integrations/TRACE_BENCH_CONTEXT.md), [`integrations/SKILL_EVALUATOR_CI.md`](integrations/SKILL_EVALUATOR_CI.md), and trending [`integrations/SKILLSBENCH.md`](integrations/SKILLSBENCH.md) (offline tier-1 only).
 
 ## Trend intake
 
