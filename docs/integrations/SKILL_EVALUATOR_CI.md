@@ -1,6 +1,6 @@
 # SkillEvaluator CI (NVIDIA trend)
 
-Pilot workflow: [`.github/workflows/skillevaluator-sql.yml`](../../.github/workflows/skillevaluator-sql.yml) runs **tier-1** static checks on the `skills/sql` folder only.
+Pilot workflow: [`.github/workflows/skillevaluator-sql.yml`](../../.github/workflows/skillevaluator-sql.yml) runs **tier-1** static checks on `skills/sql` and `skills/kg-resolver` (matrix).
 
 ## Why a pilot
 
