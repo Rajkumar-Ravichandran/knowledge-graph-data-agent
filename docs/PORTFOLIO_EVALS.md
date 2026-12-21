@@ -28,7 +28,7 @@ skillevaluator validate skills/sql --tiers 1
   --out /tmp/kga-context.json
 ```
 
-Discover portable summaries: [`integrations/TRACE_BENCH_DISCOVER.md`](integrations/TRACE_BENCH_DISCOVER.md); sketch index [`examples/portable-discover/README.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/examples/portable-discover/README.md). See [`integrations/TRACE_BENCH_CONTEXT.md`](integrations/TRACE_BENCH_CONTEXT.md), [`integrations/SKILL_EVALUATOR_CI.md`](integrations/SKILL_EVALUATOR_CI.md), trending [`integrations/SKILLSBENCH.md`](integrations/SKILLSBENCH.md) (offline tier-1 only).
+Discover portable summaries: [`integrations/TRACE_BENCH_DISCOVER.md`](integrations/TRACE_BENCH_DISCOVER.md); sketch index [`examples/portable-discover/README.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/examples/portable-discover/README.md). Row builders: [`integrations/SKILL_EVALUATOR_CI.md`](integrations/SKILL_EVALUATOR_CI.md), [`integrations/DAB_DISCOVER_CI.md`](integrations/DAB_DISCOVER_CI.md). See [`integrations/TRACE_BENCH_CONTEXT.md`](integrations/TRACE_BENCH_CONTEXT.md), trending [`integrations/SKILLSBENCH.md`](integrations/SKILLSBENCH.md) (offline tier-1 only).
 
 ## Trend intake
 
