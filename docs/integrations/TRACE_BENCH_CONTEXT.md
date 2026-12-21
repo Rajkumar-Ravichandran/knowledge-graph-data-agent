@@ -30,6 +30,8 @@ Export a one-case benchmark (after saving raw SQL/tool text to a file):
   --input /tmp/query_result.txt \
   --evidence fcr_rate \
   --evidence "channel: chat" \
+  --evidence PartnerB \
+  --need-graph examples/tracebench/fcr-need-graph.json \
   --out /tmp/kga-context.json
 ```
 
@@ -44,7 +46,7 @@ The RELAI bundle feeds [agent-eval-loop](https://github.com/relai-ai/agent-eval-
 
 ## Need-graph coverage (ProactiveInquirer twist)
 
-For multi-hop tool traces, add `evidence_need_graph` on exported benchmarks so child evidence only counts after parent markers appear (judge-free horizontal/vertical proactivity). See TraceBench [`PROACTIVE_INQUIRER.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/PROACTIVE_INQUIRER.md). The smoke file `examples/kga-sql-context-smoke.json` in TraceBench shows the shape.
+For multi-hop tool traces, pass `--need-graph` (see `examples/tracebench/fcr-need-graph.json`) so child evidence only counts after parent markers appear (judge-free horizontal/vertical proactivity). See TraceBench [`PROACTIVE_INQUIRER.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/PROACTIVE_INQUIRER.md).
 
 ## SkillEvaluator
 
