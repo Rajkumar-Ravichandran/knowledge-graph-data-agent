@@ -1,0 +1,15 @@
+# TraceBench discover compose (warehouse agents)
+
+KGA pins **tool-output retention** via `export_tracebench_context.py` and SkillEvaluator tier-1. TraceBench adds **offline discover imports** when external harness runs fail tasks (no live τ-bench / Harbor / sandboxes in KGA CI).
+
+## Compose order
+
+1. **Tier-1 skills** — `skillevaluator validate skills/<name> --tiers 1` (see [`SKILL_EVALUATOR_CI.md`](SKILL_EVALUATOR_CI.md)).
+2. **Context regression** — export JSON → TraceBench `context-benchmark` ([`TRACE_BENCH_CONTEXT.md`](TRACE_BENCH_CONTEXT.md)).
+3. **Portable harness summaries** (author-maintained JSON from external runs):
+   - τ-bench tool–user sims → [`TAU2_BENCH.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/TAU2_BENCH.md) / `tau2-discover-import`
+   - Harbor / Terminal-Bench → [`HARBOR_RUN_DISCOVER.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/HARBOR_RUN_DISCOVER.md) / `harbor-run-discover-import`
+   - Skill harness pass rates → [`SKILLGRADE.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/SKILLGRADE.md) / `skillgrade-discover-import`
+4. **Decisions** — when answers drive ship/hold, stack [`ds-decision-agents` `TRACE_DISCOVER_COMPOSE`](https://github.com/Rajkumar-Ravichandran/ds-decision-agents/blob/main/docs/integrations/TRACE_DISCOVER_COMPOSE.md) abstain gates.
+
+Hub: TraceBench [`PORTFOLIO_RELAI_STACK.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/PORTFOLIO_RELAI_STACK.md). Ledger: `github-portfolio/TREND_LEDGER.jsonl`.
