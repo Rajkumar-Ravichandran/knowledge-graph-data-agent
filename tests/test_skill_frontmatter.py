@@ -29,6 +29,7 @@ PLUGIN_SKILLS = (
     "daily-brief",
     "insights",
     "warehouse",
+    "analyst-coach",
 )
 PLUGIN_COMMANDS = (
     "spa",
@@ -100,6 +101,23 @@ def test_external_kb_is_advisory_and_local_wins():
     text = (REPO / "skills" / "external-kb" / "SKILL.md").read_text("utf-8").lower()
     assert "advisory" in text
     assert "local wins" in text or "local kg first" in text
+
+
+def test_analyst_coach_is_opt_in_and_preserves_analysis_gates():
+    text = (REPO / "skills" / "analyst-coach" / "SKILL.md").read_text("utf-8")
+    normalized = " ".join(text.split())
+    assert "only when the user asks" in text
+    assert "Answer a one-off question normally." in text
+    assert "one question and wait" in text
+    assert "run `kg-resolver` before every metric" in text
+    assert "read-only query" in text and "contract" in text
+    assert "Modeling Brief" in text
+    assert "conceptual hypothetical only" in text
+    assert "ground_truth.json" in text
+    assert "active conversation only" in text
+    assert "do not repeat or save it" in normalized
+    assert "conversation-local estimates" in text
+    assert "after at least two other" in normalized
 
 
 @pytest.mark.parametrize(

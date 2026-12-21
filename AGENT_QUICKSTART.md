@@ -182,6 +182,7 @@ return real rows.
 | Why / drivers | `skills/rca/SKILL.md` |
 | Multi-part analysis | `skills/orchestration/SKILL.md` |
 | Before shipping text | `skills/judge/SKILL.md` |
+| Learn an analytics concept | `skills/analyst-coach/SKILL.md` |
 | VOC / transcripts | `skills/voc/SKILL.md` |
 | New company domain | `skills/new-domain/SKILL.md` |
 
