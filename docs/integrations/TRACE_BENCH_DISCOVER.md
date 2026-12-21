@@ -12,6 +12,7 @@ KGA pins **tool-output retention** via `export_tracebench_context.py` and SkillE
    - RSI Eval trial exports → [`RSI_EVAL.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/RSI_EVAL.md) / `rsi-eval-discover-import`
    - DataAgentBench validate.py rollup → [`DAB_DISCOVER.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/DAB_DISCOVER.md) / `dab-discover-import`
    - Skill harness pass rates → [`SKILLGRADE.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/SKILLGRADE.md) / `skillgrade-discover-import`
+   - SkillEvaluator tier-1 failures → [`SKILLEVALUATOR_DISCOVER.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/SKILLEVALUATOR_DISCOVER.md) / `skillevaluator-discover-import`
    - claw-eval Pass^3 misses → [`CLAW_EVAL.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/CLAW_EVAL.md) / `claw-eval-discover-import`
    - FrontierHarness CLI configs → [`FRONTIER_HARNESS.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/FRONTIER_HARNESS.md) / `frontier-harness-discover-import`
    - SanityHarness weighted coding tasks → [`SANITYHARNESS.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/SANITYHARNESS.md) / `sanityharness-discover-import`
