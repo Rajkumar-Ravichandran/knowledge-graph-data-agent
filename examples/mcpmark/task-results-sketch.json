@@ -1,0 +1,17 @@
+{
+  "model_name": "kga-portfolio-sketch/mcp-agent",
+  "mcpmark_verified": true,
+  "task_results": [
+    {
+      "task_name": "postgres__warehouse_fcr_report",
+      "success": true,
+      "category_id": "postgres"
+    },
+    {
+      "task_name": "filesystem__skill_export_audit",
+      "success": false,
+      "category_id": "filesystem",
+      "verification_error": "expected metric file missing required_evidence lines"
+    }
+  ]
+}
