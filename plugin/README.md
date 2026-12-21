@@ -23,7 +23,7 @@ repository root.
 
 ## Contents
 
-- Skills (24): `account-health`, `agent-hub`, `business-review`, `causal`, `contribute`, `daily-brief`, `external-kb`, `github-crawler`, `insights`, `judge`, `kg-resolver`, `metrics`, `model-routing`, `new-domain`, `orchestration`, `pr-review`, `pr-review-invoke`, `rca`, `slack`, `sql`, `stats`, `viz`, `voc`, `warehouse`
+- Skills (25): `account-health`, `agent-hub`, `analyst-coach`, `business-review`, `causal`, `contribute`, `daily-brief`, `external-kb`, `github-crawler`, `insights`, `judge`, `kg-resolver`, `metrics`, `model-routing`, `new-domain`, `orchestration`, `pr-review`, `pr-review-invoke`, `rca`, `slack`, `sql`, `stats`, `viz`, `voc`, `warehouse`
 - Commands (5): `/spa`, `/spa-contribute`, `/spa-doctor`, `/spa-external-contribute`, `/spa-pr-review-sweep`
 - Subagents (2): `analyst`, `specialist`
 - `hooks/`: session start, mutating-SQL guard, and `routing-core.md` (trimmed AGENTS.md)
