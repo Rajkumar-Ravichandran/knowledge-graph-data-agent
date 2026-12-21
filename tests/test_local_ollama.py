@@ -80,6 +80,41 @@ def test_chat_json_sends_non_streaming_json_request_and_parses_result(monkeypatc
     assert result == {"sql": "SELECT 1"}
 
 
+def test_chat_json_sends_sampling_temperature_and_seed(monkeypatch):
+    captured = {}
+    client = local_ollama.OllamaClient()
+    monkeypatch.setattr(
+        client,
+        "_request",
+        lambda path, payload: (
+            captured.update(path=path, payload=payload)
+            or {"message": {"content": '{"sql":"SELECT 1"}'}}
+        ),
+    )
+
+    result = client.chat_json(
+        "qwen3.5:4b", [{"role": "user", "content": "test"}], temperature=0.2, seed=19
+    )
+
+    assert result == {"sql": "SELECT 1"}
+    assert captured["path"] == "/api/chat"
+    assert captured["payload"]["options"] == {"temperature": 0.2, "seed": 19}
+
+
+@pytest.mark.parametrize("temperature", [True, -0.1, 2.1, float("nan"), float("inf")])
+def test_chat_json_rejects_invalid_temperature(temperature):
+    client = local_ollama.OllamaClient()
+    with pytest.raises(local_ollama.LocalModelError, match="Temperature"):
+        client.chat_json("model", [], temperature=temperature)
+
+
+@pytest.mark.parametrize("seed", [True, -1, 1.5, "12"])
+def test_chat_json_rejects_invalid_seed(seed):
+    client = local_ollama.OllamaClient()
+    with pytest.raises(local_ollama.LocalModelError, match="Seed"):
+        client.chat_json("model", [], seed=seed)
+
+
 def test_sql_prompt_requires_complete_cte_select_and_prevents_group_by_one(monkeypatch):
     client = FakeClient({"sql": "SELECT COUNT(*) FROM contacts"})
     prompt = {"question": "How many contacts?"}
@@ -214,6 +249,41 @@ def test_model_check_does_not_download_missing_models(monkeypatch):
     assert requested == [("/api/tags", None)]
 
 
+def test_model_check_returns_reproducibility_metadata(monkeypatch):
+    client = local_ollama.OllamaClient()
+    monkeypatch.setattr(
+        client,
+        "_request",
+        lambda *_args, **_kwargs: {
+            "models": [
+                {
+                    "name": "qwen3.5:4b",
+                    "digest": "abc123",
+                    "modified_at": "2026-12-20T00:00:00Z",
+                    "size": 123,
+                    "details": {
+                        "format": "safetensors",
+                        "family": "qwen",
+                        "parameter_size": "4B",
+                        "quantization_level": "Q4_K_M",
+                    },
+                }
+            ]
+        },
+    )
+
+    assert client.require_installed_model("qwen3.5:4b") == {
+        "name": "qwen3.5:4b",
+        "digest": "abc123",
+        "modified_at": "2026-12-20T00:00:00Z",
+        "size_bytes": 123,
+        "format": "safetensors",
+        "family": "qwen",
+        "parameter_size": "4B",
+        "quantization_level": "Q4_K_M",
+    }
+
+
 def test_missing_model_error_does_not_echo_requested_model(monkeypatch):
     client = local_ollama.OllamaClient()
     monkeypatch.setattr(client, "_request", lambda *_args, **_kwargs: {"models": []})
@@ -227,8 +297,9 @@ class FakeClient:
         self.responses = list(responses)
         self.calls = []
 
-    def chat_json(self, model, messages):
+    def chat_json(self, model, messages, **options):
         self.calls.append((model, messages))
+        self.options = getattr(self, "options", []) + [options]
         return self.responses.pop(0)
 
 
@@ -263,6 +334,30 @@ def test_generate_record_resolves_before_sql_and_uses_guarded_result(monkeypatch
     assert record["model"] == "qwen3.5:4b"
     assert record["resolution_artifact"] == "resolutions/fcr_2025/kg_resolution.md"
     assert record["resolution"]["metrics"] == ["fcr_rate"]
+
+
+def test_generate_record_uses_same_sampling_seed_for_both_phases(monkeypatch, graph, tmp_path):
+    prompt = {"id": "fcr_2025", "question": "What was FCR in 2025?", "gold_sql": "SELECT 1"}
+    client = FakeClient(
+        {
+            "sql": "SELECT SUM(CASE WHEN c.resolved_first_contact THEN 1 ELSE 0 END) / COUNT(*) AS fcr_rate FROM contacts c WHERE c.is_test = FALSE AND c.contact_date BETWEEN DATE '2025-01-01' AND DATE '2025-12-31'"
+        },
+        {"answer": "The result is 0.71."},
+    )
+    monkeypatch.setattr(
+        local_ollama,
+        "run_sql",
+        lambda *_args, **_kwargs: SimpleNamespace(df=pd.DataFrame({"fcr_rate": [0.71]})),
+    )
+
+    local_ollama.generate_record(
+        prompt, graph, client, "qwen3.5:4b", tmp_path, temperature=0.3, seed=19
+    )
+
+    assert client.options == [
+        {"temperature": 0.3, "seed": 19},
+        {"temperature": 0.3, "seed": 19},
+    ]
 
 
 def test_generate_record_does_not_write_sql_when_resolver_needs_clarification(

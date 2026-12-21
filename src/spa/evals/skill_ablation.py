@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
+import random
 import sys
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -20,6 +22,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 SKILLS_ROOT = REPO_ROOT / "skills"
 DEFAULT_SKILL = SKILLS_ROOT / "sql" / "SKILL.md"
 MAX_SKILL_BYTES = 50_000
+MIN_SEEDS_FOR_INTERVAL = 10
 
 
 def load_skill_text(path: str | Path = DEFAULT_SKILL) -> tuple[str, str]:
@@ -202,7 +205,7 @@ def _render_markdown(summary: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def run_skill_ablation(
+def _run_single_skill_ablation(
     model: str,
     ids: set[str] | None = None,
     base_url: str = local_ollama.DEFAULT_BASE_URL,
@@ -212,10 +215,12 @@ def run_skill_ablation(
     out_dir: Path | None = None,
     client=None,
     on_progress: Callable[[int, int, str, str], None] | None = None,
+    temperature: float = 0.0,
+    seed: int | None = None,
 ) -> tuple[dict[str, Any], Path]:
     """Compare the existing local SQL prompt with the SQL skill included as data."""
     client = client or local_ollama.OllamaClient(base_url, timeout)
-    client.require_installed_model(model)
+    model_metadata = client.require_installed_model(model)
     golden_path = Path(golden or run_eval.DEFAULT_GOLDEN)
     prompts = run_eval.load_golden(golden_path)
     if ids is not None:
@@ -253,6 +258,8 @@ def run_skill_ablation(
                     model,
                     variant_dirs[variant],
                     skill_context if variant == "with-skill" else None,
+                    temperature=temperature,
+                    seed=seed,
                 )
             )
             _write_records(records[variant], variant_dirs[variant] / "answers.jsonl")
@@ -276,7 +283,13 @@ def run_skill_ablation(
         )
 
     summary = _comparison(prompts, cards["baseline"], cards["with-skill"], skill_name)
-    summary["model_settings"] = {"temperature": 0, "thinking": False, "seed": "not set"}
+    summary["model_settings"] = {
+        "temperature": temperature,
+        "thinking": False,
+        "seed": seed if seed is not None else "not set",
+    }
+    if model_metadata is not None:
+        summary["model_metadata"] = model_metadata
     summary["skill_chars"] = len(skill_context)
     summary["run_order"] = "Alternating baseline-first and skill-first by prompt index."
     summary["skill_sha256"] = hashlib.sha256(skill_context.encode("utf-8")).hexdigest()
@@ -295,6 +308,242 @@ def run_skill_ablation(
     return summary, run_dir
 
 
+def _percentile(values: list[float], fraction: float) -> float:
+    ordered = sorted(values)
+    position = (len(ordered) - 1) * fraction
+    lower = int(position)
+    upper = min(lower + 1, len(ordered) - 1)
+    return ordered[lower] * (1 - position + lower) + ordered[upper] * (position - lower)
+
+
+def aggregate_replicates(
+    summaries: list[dict[str, Any]], *, bootstrap_draws: int = 10_000
+) -> dict[str, Any]:
+    """Summarize paired run-level effects without treating repeated prompts as independent."""
+    if len(summaries) < 2:
+        raise ValueError("at least two replicate summaries are required")
+    if type(bootstrap_draws) is not int or bootstrap_draws < 100:
+        raise ValueError("bootstrap_draws must be an integer of at least 100")
+    reference = summaries[0]
+    reference_cases = [case["id"] for case in reference["case_results"]]
+    reference_settings = {
+        key: value for key, value in reference.get("model_settings", {}).items() if key != "seed"
+    }
+    seeds: list[int] = []
+    for summary in summaries:
+        if any(
+            summary.get(key) != reference.get(key)
+            for key in (
+                "model",
+                "model_metadata",
+                "skill",
+                "skill_sha256",
+                "golden_sha256",
+                "cases",
+            )
+        ):
+            raise ValueError("replicate summaries must use the same model, skill, and prompts")
+        if [case["id"] for case in summary["case_results"]] != reference_cases:
+            raise ValueError("replicate summaries must contain the same ordered prompt IDs")
+        settings = summary.get("model_settings", {})
+        if {key: value for key, value in settings.items() if key != "seed"} != reference_settings:
+            raise ValueError("replicate summaries must use the same non-seed model settings")
+        seed = settings.get("seed")
+        if type(seed) is not int:
+            raise ValueError("replicate summaries need an integer seed")
+        if seed in seeds:
+            raise ValueError("replicate seeds must be unique")
+        seeds.append(seed)
+
+    deltas = [float(summary["pass_rate_delta"]) for summary in summaries]
+    interval = None
+    if len(summaries) >= MIN_SEEDS_FOR_INTERVAL:
+        rng = random.Random(20261221)
+        bootstrap_means = [
+            sum(rng.choice(deltas) for _ in deltas) / len(deltas) for _ in range(bootstrap_draws)
+        ]
+        interval = {
+            "lower_95": _percentile(bootstrap_means, 0.025),
+            "upper_95": _percentile(bootstrap_means, 0.975),
+            "method": "percentile bootstrap over seed-level paired pass-rate changes",
+            "draws": bootstrap_draws,
+            "seed": 20261221,
+            "scope": (
+                "Variation across the listed model seeds for this fixed prompt set and model. "
+                "This interval does not cover prompt, model, host, or user-workload variation."
+            ),
+        }
+    seed_results = [
+        {
+            "seed": seed,
+            "baseline_pass_rate": float(summary["baseline_pass_rate"]),
+            "with_skill_pass_rate": float(summary["with_skill_pass_rate"]),
+            "pass_rate_delta": float(summary["pass_rate_delta"]),
+            "wins": int(summary["wins"]),
+            "losses": int(summary["losses"]),
+            "ties": int(summary["ties"]),
+        }
+        for seed, summary in zip(seeds, summaries, strict=True)
+    ]
+    return {
+        "schema_version": 2,
+        "method": "Paired SQL skill ablation, summarized by model seed",
+        "model": reference["model"],
+        "model_metadata": reference.get("model_metadata"),
+        "skill": reference["skill"],
+        "skill_sha256": reference["skill_sha256"],
+        "golden_sha256": reference["golden_sha256"],
+        "cases": reference["cases"],
+        "replicates": len(summaries),
+        "seed_results": seed_results,
+        "baseline_pass_rate_mean": sum(row["baseline_pass_rate"] for row in seed_results)
+        / len(seed_results),
+        "with_skill_pass_rate_mean": sum(row["with_skill_pass_rate"] for row in seed_results)
+        / len(seed_results),
+        "pass_rate_delta_mean": sum(deltas) / len(deltas),
+        "pass_rate_delta_ci_95": interval,
+        "paired_wins": sum(row["wins"] for row in seed_results),
+        "paired_losses": sum(row["losses"] for row in seed_results),
+        "paired_ties": sum(row["ties"] for row in seed_results),
+        "runs": [summary["run_id"] for summary in summaries],
+        "interpretation": (
+            "The interval describes variation across these seeds on this fixed prompt set and "
+            "model. It is not evidence for other prompts, models, skill hosts, or user workloads. "
+            "Intervals from few seeds are unstable."
+        ),
+    }
+
+
+def _render_repeated_markdown(summary: dict[str, Any]) -> str:
+    interval = summary["pass_rate_delta_ci_95"]
+    lines = [
+        "# Repeated local SQL skill ablation",
+        "",
+        f"- Model: `{summary['model']}`",
+        f"- Skill: `{summary['skill']}`",
+        f"- Skill SHA-256: `{summary['skill_sha256']}`",
+        f"- Golden SHA-256: `{summary['golden_sha256']}`",
+        f"- Fixed prompts: {summary['cases']}",
+        f"- Replicates: {summary['replicates']}",
+        f"- Mean baseline pass rate: {summary['baseline_pass_rate_mean']:.1%}",
+        f"- Mean pass rate with skill: {summary['with_skill_pass_rate_mean']:.1%}",
+        f"- Mean paired change: {summary['pass_rate_delta_mean']:+.1%}",
+    ]
+    if interval is None:
+        lines.append(
+            f"- 95% interval: unavailable; at least {MIN_SEEDS_FOR_INTERVAL} seeds are required"
+        )
+    else:
+        lines.append(
+            f"- Seed-level 95% interval: [{interval['lower_95']:+.1%}, {interval['upper_95']:+.1%}]"
+        )
+    lines.extend(
+        [
+            "",
+            "| Seed | Baseline | With skill | Change | Wins | Losses | Ties |",
+            "|---:|---:|---:|---:|---:|---:|---:|",
+        ]
+    )
+    for row in summary["seed_results"]:
+        lines.append(
+            f"| {row['seed']} | {row['baseline_pass_rate']:.1%} | "
+            f"{row['with_skill_pass_rate']:.1%} | {row['pass_rate_delta']:+.1%} | "
+            f"{row['wins']} | {row['losses']} | {row['ties']} |"
+        )
+    lines.extend(["", "## Interpretation", "", summary["interpretation"], ""])
+    return "\n".join(lines)
+
+
+def run_skill_ablation(
+    model: str,
+    ids: set[str] | None = None,
+    base_url: str = local_ollama.DEFAULT_BASE_URL,
+    timeout: float = 120.0,
+    golden: Path | None = None,
+    skill_path: str | Path = DEFAULT_SKILL,
+    out_dir: Path | None = None,
+    client=None,
+    on_progress: Callable[[int, int, str, str], None] | None = None,
+    *,
+    repetitions: int = 1,
+    temperature: float = 0.0,
+    seed: int = 42,
+) -> tuple[dict[str, Any], Path]:
+    """Run one paired comparison or repeat it across distinct local-model seeds."""
+    if type(repetitions) is not int or not 1 <= repetitions <= 50:
+        raise local_ollama.LocalModelError("Repetitions must be an integer from 1 to 50.")
+    if (
+        isinstance(temperature, bool)
+        or not isinstance(temperature, int | float)
+        or not math.isfinite(temperature)
+        or not 0 <= temperature <= 2
+    ):
+        raise local_ollama.LocalModelError("Temperature must be a finite number from 0 to 2.")
+    if type(seed) is not int or seed < 0 or seed + repetitions - 1 > 2**31 - 1:
+        raise local_ollama.LocalModelError("Seed range must fit non-negative 32-bit integers.")
+    if repetitions > 1 and temperature == 0:
+        raise local_ollama.LocalModelError(
+            "Repeated runs need a temperature above 0 to measure seed variation."
+        )
+    if repetitions == 1:
+        return _run_single_skill_ablation(
+            model,
+            ids,
+            base_url,
+            timeout,
+            golden,
+            skill_path,
+            out_dir,
+            client,
+            on_progress,
+            temperature,
+            seed,
+        )
+
+    parent = Path(out_dir) if out_dir else output_dir() / "eval" / "skill-ablation"
+    run_summaries = []
+    for replicate, run_seed in enumerate(range(seed, seed + repetitions)):
+
+        def replicate_progress(
+            done: int,
+            total: int,
+            case_id: str,
+            variant: str,
+            *,
+            run_index: int = replicate,
+            current_seed: int = run_seed,
+        ) -> None:
+            if on_progress is not None:
+                label = f"seed {current_seed} {variant}"
+                on_progress(run_index * total + done, repetitions * total, case_id, label)
+
+        current, current_dir = _run_single_skill_ablation(
+            model,
+            ids,
+            base_url,
+            timeout,
+            golden,
+            skill_path,
+            parent,
+            client,
+            replicate_progress if on_progress is not None else None,
+            temperature,
+            run_seed,
+        )
+        current["run_id"] = current_dir.name
+        run_summaries.append(current)
+
+    summary = aggregate_replicates(run_summaries)
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+    run_dir = parent / f"repeated-{stamp}"
+    run_dir.mkdir(parents=True, exist_ok=False)
+    (run_dir / "comparison.json").write_text(
+        json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    (run_dir / "comparison.md").write_text(_render_repeated_markdown(summary), encoding="utf-8")
+    return summary, run_dir
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", required=True, help="exact installed Ollama model name")
@@ -304,6 +553,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--golden", type=Path, help="golden YAML path")
     parser.add_argument("--skill", type=Path, default=DEFAULT_SKILL, help="skill file to ablate")
     parser.add_argument("--out", type=Path, help="parent output directory")
+    parser.add_argument("--repetitions", type=int, default=1, help="paired seed runs (1–50)")
+    parser.add_argument(
+        "--temperature",
+        type=float,
+        default=0.0,
+        help="Ollama sampling temperature from 0 to 2; repeated runs need a value above 0",
+    )
+    parser.add_argument("--seed", type=int, default=42, help="first non-negative Ollama seed")
     args = parser.parse_args(argv)
     ids = {item.strip() for item in args.ids.split(",") if item.strip()} if args.ids else None
 
@@ -324,14 +581,31 @@ def main(argv: list[str] | None = None) -> int:
             args.skill,
             args.out,
             on_progress=report_progress,
+            repetitions=args.repetitions,
+            temperature=args.temperature,
+            seed=args.seed,
         )
     except (local_ollama.LocalModelError, OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    print(
-        f"Baseline {summary['baseline_passed']}/{summary['cases']}; "
-        f"with skill {summary['with_skill_passed']}/{summary['cases']}"
-    )
+    if summary.get("replicates", 1) > 1:
+        interval = summary["pass_rate_delta_ci_95"]
+        interval_text = (
+            "unavailable"
+            if interval is None
+            else f"[{interval['lower_95']:+.1%}, {interval['upper_95']:+.1%}]"
+        )
+        print(
+            f"Mean baseline {summary['baseline_pass_rate_mean']:.1%}; "
+            f"with skill {summary['with_skill_pass_rate_mean']:.1%}; "
+            f"mean change {summary['pass_rate_delta_mean']:+.1%}; "
+            f"seed-level 95% interval {interval_text}"
+        )
+    else:
+        print(
+            f"Baseline {summary['baseline_passed']}/{summary['cases']}; "
+            f"with skill {summary['with_skill_passed']}/{summary['cases']}"
+        )
     print(f"Comparison: {run_dir / 'comparison.md'}")
     return 0
 

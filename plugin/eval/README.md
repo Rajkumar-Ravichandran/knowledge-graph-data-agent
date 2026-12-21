@@ -90,6 +90,7 @@ GitHub Actions.
 ```bash
 python -m spa.evals.skill_ablation --model qwen3.5:4b
 python -m spa.evals.skill_ablation --model qwen3.5:4b --ids fcr_2025,volume_2025_test_filter
+python -m spa.evals.skill_ablation --model qwen3.5:4b --repetitions 5 --temperature 0.2 --seed 42
 ```
 
 The command requires the exact model to be installed and the synthetic warehouse to exist. It
@@ -101,12 +102,22 @@ each condition's `answers.jsonl` file. If a later model call fails, these partia
 the run directory for diagnosis. A comparison summary is written only after both conditions
 finish.
 
-The comparison reports paired wins, losses, ties, pass rates, and category results for this fixed
-prompt set. Treat these as descriptive results. They do not show that the skill improves other
-models, skill hosts, or user workloads. The experiment tests the effect of adding the SQL skill
-text to the direct Ollama prompt. It does not test skill discovery, host routing, or the complete
-agent tool workflow. See the [recorded qwen3.5:4b run](results/skill-ablation-qwen3.5-4b-2026-12-17.md)
-for the measured outcome and case-level results.
+The default single run uses temperature 0 and seed 42. It reports paired wins, losses, ties, pass
+rates, and category results for the fixed prompt set. To measure sensitivity to model sampling,
+use at least two repetitions and a temperature above 0. Each repetition uses a different seed;
+the baseline and skill condition use the same seed within that repetition. The repeated report
+shows each seed result and the mean paired pass-rate change. It withholds a 95% percentile
+bootstrap interval until there are at least 10 seeds. The interval resamples seed-level paired
+changes. It does not treat repeated prompts as independent. Repeated runs can use many local model
+calls; five repetitions of the full SQL prompt set can require hundreds of model generations.
+Each comparison records the installed Ollama model digest, quantization, and size when the local
+Ollama version provides them.
+
+Treat both single and repeated results as descriptive for this fixed prompt set and model. They do
+not show that the skill improves other models, skill hosts, or user workloads. The experiment tests
+the effect of adding SQL skill text to the direct Ollama prompt. It does not test skill discovery,
+host routing, or the complete agent tool workflow. See the [recorded qwen3.5:4b run](results/skill-ablation-qwen3.5-4b-2026-12-17.md)
+for the earlier measured outcome and case-level results.
 Cases in category `rca` are still direct SQL-generation checks. They do not invoke the
 deterministic RCA workflow. Run `spa eval-agent --suites rca` to test that separate tool path.
 
