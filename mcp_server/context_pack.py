@@ -80,6 +80,14 @@ def budget_metric_context(
             return {"error": f"{section} must be a list"}
         if any(not isinstance(item, (Mapping, str)) for item in items):
             return {"error": f"{section} items must be objects or strings"}
+        references: set[str] = set()
+        for index, item in enumerate(items, start=1):
+            reference = item.get("id") if isinstance(item, Mapping) else item
+            if not isinstance(reference, str) or not reference.strip():
+                return {"error": f"{section} item {index} needs a non-empty string id"}
+            if reference in references:
+                return {"error": f"{section} contains duplicate id {reference!r}"}
+            references.add(reference)
     result = {key: value for key, value in context.items() if key not in OPTIONAL_SECTIONS}
     deferred: dict[str, list[dict[str, str] | str]] = {}
     for section in OPTIONAL_SECTIONS:
