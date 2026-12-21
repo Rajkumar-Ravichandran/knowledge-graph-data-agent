@@ -91,6 +91,13 @@ Year-over-year questions such as `FCR 2025 vs 2024` also resolve to separate ful
    writes, every number, direction and driver checked against what the queries returned.
 5. **Propose** what it learned as a staged draft that a person reviews (`spa kg review`).
 
+### Optional analyst coaching
+
+Users can ask the agent to teach an analytics topic, practice a workflow, or quiz them. The
+`analyst-coach` skill uses one question at a time, short checks, and exercises on the synthetic
+Acme warehouse. It keeps progress in the active conversation. Normal resolver, SQL, evidence,
+and causal-analysis gates remain in force.
+
 ```mermaid
 flowchart LR
     Q[Question] --> R[KG resolver<br/>spa kg resolve]
