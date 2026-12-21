@@ -23,6 +23,12 @@ on:
       - "skills/slack/**"
       - "skills/voc/**"
       - "skills/account-health/**"
+      - "skills/analyst-coach/**"
+      - "skills/business-review/**"
+      - "skills/external-kb/**"
+      - "skills/github-crawler/**"
+      - "skills/new-domain/**"
+      - "skills/pr-review-invoke/**"
       - ".github/workflows/skillevaluator-sql.yml"
   pull_request:
     paths:
@@ -45,6 +51,12 @@ on:
       - "skills/slack/**"
       - "skills/voc/**"
       - "skills/account-health/**"
+      - "skills/analyst-coach/**"
+      - "skills/business-review/**"
+      - "skills/external-kb/**"
+      - "skills/github-crawler/**"
+      - "skills/new-domain/**"
+      - "skills/pr-review-invoke/**"
       - ".github/workflows/skillevaluator-sql.yml"
 
 jobs:
@@ -73,6 +85,12 @@ jobs:
           - slack
           - voc
           - account-health
+          - analyst-coach
+          - business-review
+          - external-kb
+          - github-crawler
+          - new-domain
+          - pr-review-invoke
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

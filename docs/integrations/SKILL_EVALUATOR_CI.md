@@ -1,6 +1,6 @@
 # SkillEvaluator CI (NVIDIA trend)
 
-Pilot workflow: [`.github/workflows/skillevaluator-sql.yml`](../../.github/workflows/skillevaluator-sql.yml) runs **tier-1** static checks on nineteen skills in the matrix (including `causal`, `contribute`, `daily-brief`, `model-routing`, `pr-review`, `slack`, `voc`, `account-health`). Add more only after local `skillevaluator validate skills/<name> --tiers 1` passes.
+Pilot workflow: [`.github/workflows/skillevaluator-sql.yml`](../../.github/workflows/skillevaluator-sql.yml) runs **tier-1** static checks on every packaged `skills/` folder in the matrix (25 skills after the full-catalog expansion). Add more only after local `skillevaluator validate skills/<name> --tiers 1` passes.
 
 ## Why a pilot
 
