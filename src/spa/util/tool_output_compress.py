@@ -81,3 +81,40 @@ def compress_tool_output(
     if not parts:
         return normalized[:2000]
     return "\n\n".join(parts)
+
+
+def compress_tool_output_calls(
+    full_text: str,
+    required_evidence: list[str],
+    *,
+    max_calls: int = 3,
+    max_other_lines: int = 8,
+) -> list[str]:
+    """Split compressed tool output into TraceBench-style context `calls` arrays."""
+    if max_calls < 1:
+        raise ValueError("max_calls must be at least 1")
+    normalized = normalize_tool_output(full_text)
+    if not normalized.strip():
+        return [full_text]
+
+    evidence_lines: list[str] = []
+    other_lines: list[str] = []
+    for line in normalized.splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if any(token in stripped for token in required_evidence):
+            evidence_lines.append(stripped)
+        else:
+            other_lines.append(stripped)
+
+    calls: list[str] = []
+    if evidence_lines:
+        calls.append("\n".join(evidence_lines))
+    if other_lines:
+        tail = "\n".join(other_lines[:max_other_lines])
+        if tail and (not calls or tail not in calls[0]):
+            calls.append(tail)
+    if not calls:
+        calls = [normalized[:2000]]
+    return calls[:max_calls]
