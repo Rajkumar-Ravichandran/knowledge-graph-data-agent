@@ -103,7 +103,9 @@ def test_run_skill_ablation_writes_paired_case_results(tmp_path, monkeypatch):
     assert summary["by_category"]["single_metric"]["wins"] == 1
     assert (run_dir / "baseline" / "answers.jsonl").is_file()
     assert (run_dir / "with-skill" / "answers.jsonl").is_file()
-    assert json.loads((run_dir / "comparison.json").read_text())["pass_rate_delta"] == 0.5
+    comparison = json.loads((run_dir / "comparison.json").read_text())
+    assert comparison["pass_rate_delta"] == 0.5
+    assert comparison["run_id"] == run_dir.name
     assert "1 wins, 0 losses, 1 ties" in (run_dir / "comparison.md").read_text()
     assert [event[:2] for event in progress] == [(1, 4), (2, 4), (3, 4), (4, 4)]
     assert summary["model_settings"] == {"temperature": 0.0, "thinking": False, "seed": 42}
@@ -212,8 +214,23 @@ def test_seed_level_interval_requires_ten_replicates_and_resamples_runs():
                 "skill_sha256": "skill-digest",
                 "golden_sha256": "golden-digest",
                 "cases": 2,
-                "case_results": [{"id": "case-one"}, {"id": "case-two"}],
+                "case_results": [
+                    {
+                        "id": "case-one",
+                        "baseline_passed": delta < 0,
+                        "with_skill_passed": delta > 0,
+                        "outcome": "loss" if delta < 0 else "win",
+                    },
+                    {
+                        "id": "case-two",
+                        "baseline_passed": delta > 0,
+                        "with_skill_passed": delta > 0,
+                        "outcome": "tie",
+                    },
+                ],
                 "model_settings": {"temperature": 0.2, "thinking": False, "seed": seed},
+                "baseline_passed": 1,
+                "with_skill_passed": 0 if delta < 0 else 2,
                 "baseline_pass_rate": 0.5,
                 "with_skill_pass_rate": 0.5 + delta,
                 "pass_rate_delta": delta,
@@ -269,6 +286,107 @@ def test_replicate_aggregation_rejects_changed_non_seed_model_settings():
     }
 
     with pytest.raises(ValueError, match="same non-seed model settings"):
+        skill_ablation.aggregate_replicates([base, second])
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("with_skill_pass_rate", 1.5, "pass rates must be finite values from 0 to 1"),
+        ("pass_rate_delta", float("nan"), "pass-rate changes must be finite"),
+        ("pass_rate_delta", 0.25, "must match the pass-rate difference"),
+        ("wins", 2, "paired outcomes must sum to the case count"),
+    ],
+)
+def test_replicate_aggregation_rejects_invalid_score_data(field, value, message):
+    base = {
+        "model": "local-model",
+        "model_metadata": None,
+        "skill": "sql/SKILL.md",
+        "skill_sha256": "skill-digest",
+        "golden_sha256": "golden-digest",
+        "cases": 2,
+        "case_results": [
+            {
+                "id": "case-one",
+                "baseline_passed": False,
+                "with_skill_passed": True,
+                "outcome": "win",
+            },
+            {
+                "id": "case-two",
+                "baseline_passed": True,
+                "with_skill_passed": True,
+                "outcome": "tie",
+            },
+        ],
+        "model_settings": {"temperature": 0.2, "thinking": False, "seed": 1},
+        "baseline_passed": 1,
+        "with_skill_passed": 2,
+        "baseline_pass_rate": 0.5,
+        "with_skill_pass_rate": 1.0,
+        "pass_rate_delta": 0.5,
+        "wins": 1,
+        "losses": 0,
+        "ties": 1,
+        "run_id": "run-one",
+    }
+    second = {
+        **base,
+        "model_settings": {"temperature": 0.2, "thinking": False, "seed": 2},
+        "run_id": "run-two",
+    }
+    second[field] = value
+
+    with pytest.raises(ValueError, match=message):
+        skill_ablation.aggregate_replicates([base, second])
+
+
+def test_replicate_aggregation_rejects_duplicate_run_ids():
+    base = {
+        "model": "local-model",
+        "skill": "sql/SKILL.md",
+        "skill_sha256": "skill-digest",
+        "golden_sha256": "golden-digest",
+        "cases": 1,
+        "case_results": [
+            {
+                "id": "case-one",
+                "baseline_passed": False,
+                "with_skill_passed": False,
+                "outcome": "tie",
+            }
+        ],
+        "model_settings": {"seed": 1},
+        "baseline_passed": 0,
+        "with_skill_passed": 0,
+        "baseline_pass_rate": 0.0,
+        "with_skill_pass_rate": 0.0,
+        "pass_rate_delta": 0.0,
+        "wins": 0,
+        "losses": 0,
+        "ties": 1,
+        "run_id": "same-run",
+    }
+    second = {**base, "model_settings": {"seed": 2}}
+
+    with pytest.raises(ValueError, match="run IDs must be unique"):
+        skill_ablation.aggregate_replicates([base, second])
+
+
+def test_replicate_aggregation_rejects_non_object_model_settings():
+    base = {
+        "model": "local-model",
+        "skill": "sql/SKILL.md",
+        "skill_sha256": "skill-digest",
+        "golden_sha256": "golden-digest",
+        "cases": 1,
+        "case_results": [{"id": "case-one"}],
+        "model_settings": {"seed": 1},
+    }
+    second = {**base, "model_settings": None}
+
+    with pytest.raises(ValueError, match="model_settings must be an object"):
         skill_ablation.aggregate_replicates([base, second])
 
 
