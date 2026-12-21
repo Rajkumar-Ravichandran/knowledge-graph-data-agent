@@ -10,6 +10,7 @@ KGA pins **tool-output retention** via `export_tracebench_context.py` and SkillE
    - τ-bench tool–user sims → [`TAU2_BENCH.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/TAU2_BENCH.md) / `tau2-discover-import`
    - Harbor / Terminal-Bench → [`HARBOR_RUN_DISCOVER.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/HARBOR_RUN_DISCOVER.md) / `harbor-run-discover-import`
    - RSI Eval trial exports → [`RSI_EVAL.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/RSI_EVAL.md) / `rsi-eval-discover-import`
+   - DataAgentBench validate.py rollup → [`DAB_DISCOVER.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/DAB_DISCOVER.md) / `dab-discover-import`
    - Skill harness pass rates → [`SKILLGRADE.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/SKILLGRADE.md) / `skillgrade-discover-import`
    - claw-eval Pass^3 misses → [`CLAW_EVAL.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/CLAW_EVAL.md) / `claw-eval-discover-import`
    - FrontierHarness CLI configs → [`FRONTIER_HARNESS.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/FRONTIER_HARNESS.md) / `frontier-harness-discover-import`
