@@ -59,5 +59,5 @@ def test_build_acg_portfolio_summary_with_acg_repo(tmp_path: Path) -> None:
     )
     assert proc.returncode == 0, proc.stderr
     payload = json.loads(out.read_text(encoding="utf-8"))
-    assert payload["summary"]["total_tasks"] >= 12
+    assert payload["summary"]["total_tasks"] >= 15
     assert payload["summary"]["failed_tasks"] == 0
