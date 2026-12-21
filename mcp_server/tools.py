@@ -117,7 +117,20 @@ CYPHER_SPEC: dict[str, Any] = {
 
 
 def available_tools(store: BaseStore) -> list[dict[str, Any]]:
-    tools = list(TOOL_SPECS)
+    tools = [
+        spec
+        for spec in TOOL_SPECS
+        if spec["name"] != "kg_stage_draft" or not getattr(store, "read_only", False)
+    ]
+    bundle_info = getattr(store, "bundle_info", None)
+    if bundle_info is not None:
+        tools.append(
+            {
+                "name": "kg_bundle_info",
+                "description": "Return the verified digest and counts for the immutable knowledge bundle served by this MCP session.",
+                "inputSchema": _schema({}),
+            }
+        )
     if hasattr(store, "cypher"):
         tools.append(CYPHER_SPEC)
     return tools
@@ -176,6 +189,8 @@ def call_tool(store: BaseStore, name: str, args: Any, kg_root: Path) -> Any:
     args = {} if args is None else args
     spec = next((t for t in available_tools(store) if t["name"] == name), None)
     if spec is None:
+        if name == "kg_stage_draft" and getattr(store, "read_only", False):
+            return {"error": "this knowledge graph is a read-only bundle snapshot"}
         return {"error": f"unknown tool {name!r}"}
     error = _schema_error(spec, args)
     if error:
@@ -183,6 +198,8 @@ def call_tool(store: BaseStore, name: str, args: Any, kg_root: Path) -> Any:
     if hasattr(store, "refresh"):
         store.refresh()
     try:
+        if name == "kg_bundle_info":
+            return store.bundle_info
         if name == "kg_search":
             return store.search(args["query"], args.get("type"), args.get("limit", 10))
         if name == "kg_get_node":

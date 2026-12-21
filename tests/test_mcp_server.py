@@ -450,6 +450,51 @@ def test_list_tools_cli_needs_no_sdk(capsys):
     assert "kg_get_metric_context" in capsys.readouterr().out
 
 
+def test_verified_bundle_store_is_read_only_and_exposes_digest(kg, tmp_path):
+    from mcp_server.server import BundleStore
+    from spa.kg.bundle import pack_knowledge_graph
+    from spa.kg.index import write_index
+
+    write_index(kg)
+    bundle = tmp_path / "snapshot.spakg"
+    packed = pack_knowledge_graph(kg, bundle)
+    store = BundleStore(bundle)
+    try:
+        names = {spec["name"] for spec in tools.available_tools(store)}
+        assert "kg_stage_draft" not in names
+        assert "kg_bundle_info" in names
+        assert store.bundle_info["content_root_sha256"] == packed["content_root_sha256"]
+        assert tools.call_tool(store, "kg_bundle_info", {}, store.root)["status"] == "verified"
+        assert tools.call_tool(
+            store,
+            "kg_stage_draft",
+            {"type": "finding", "id": "new_finding", "body": "draft", "evidence": "test"},
+            store.root,
+        ) == {"error": "this knowledge graph is a read-only bundle snapshot"}
+        assert store.search("resolution rate")[0]["id"] == "resolution_rate"
+    finally:
+        store.close()
+
+
+def test_verified_bundle_store_rejects_tampering_and_symlinks(kg, tmp_path):
+    from mcp_server.server import BundleStore
+    from spa.errors import SpaError
+    from spa.kg.bundle import pack_knowledge_graph
+    from spa.kg.index import write_index
+
+    write_index(kg)
+    bundle = tmp_path / "snapshot.spakg"
+    pack_knowledge_graph(kg, bundle)
+    link = tmp_path / "link.spakg"
+    link.symlink_to(bundle)
+    with pytest.raises(SpaError, match="symlink"):
+        BundleStore(link)
+    tampered = tmp_path / "tampered.spakg"
+    tampered.write_bytes(bundle.read_bytes()[:-10])
+    with pytest.raises(SpaError, match="invalid knowledge bundle"):
+        BundleStore(tampered)
+
+
 # ---------------------------------------------------------------- Neo4j (fake driver)
 
 
