@@ -1,0 +1,21 @@
+{
+  "agent_label": "kga-portfolio-sketch/agent",
+  "retriever_label": "bm25/tevatron-sketch",
+  "judge_mode": "offline_aggregate",
+  "query_results": [
+    {
+      "query_id": "12",
+      "success": true,
+      "status": "completed",
+      "retrieved_doc_count": 14,
+      "tool_call_total": 6
+    },
+    {
+      "query_id": "47",
+      "success": false,
+      "status": "completed",
+      "retrieved_doc_count": 9,
+      "failure_reason": "judge_correct=no"
+    }
+  ]
+}
