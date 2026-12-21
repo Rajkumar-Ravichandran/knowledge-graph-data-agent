@@ -11,9 +11,7 @@ import re
 _REPEAT_PHRASE = re.compile(r"(.+?)(?:\s*;\s*\1)+")
 
 
-def _validate_compression_options(
-    required_evidence: list[str], *, max_other_lines: int
-) -> None:
+def _validate_compression_options(required_evidence: list[str], *, max_other_lines: int) -> None:
     if not isinstance(required_evidence, list) or any(
         not isinstance(token, str) or not token.strip() for token in required_evidence
     ):

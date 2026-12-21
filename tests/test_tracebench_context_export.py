@@ -36,7 +36,9 @@ def test_build_context_case_requires_evidence_markers() -> None:
 
 def test_build_context_case_requires_distinct_strategy_names() -> None:
     with pytest.raises(ValueError, match="must differ"):
-        build_context_case("same-strategy", "A", ["A"], baseline="same", dedupe_strategy_name="same")
+        build_context_case(
+            "same-strategy", "A", ["A"], baseline="same", dedupe_strategy_name="same"
+        )
 
 
 def test_wrap_benchmark_schema() -> None:
@@ -77,10 +79,20 @@ def test_need_graph_rejects_unknown_parent() -> None:
     "nodes, message",
     [
         ([{"id": "a", "requires": ["a"], "markers": ["A"]}], "cannot require itself"),
-        ([{"id": "a", "requires": ["b"], "markers": ["A"]},
-          {"id": "b", "requires": ["a"], "markers": ["B"]}], "dependency cycle"),
-        ([{"id": "a", "requires": ["b", "b"], "markers": ["A"]},
-          {"id": "b", "requires": [], "markers": ["B"]}], "duplicate requirements"),
+        (
+            [
+                {"id": "a", "requires": ["b"], "markers": ["A"]},
+                {"id": "b", "requires": ["a"], "markers": ["B"]},
+            ],
+            "dependency cycle",
+        ),
+        (
+            [
+                {"id": "a", "requires": ["b", "b"], "markers": ["A"]},
+                {"id": "b", "requires": [], "markers": ["B"]},
+            ],
+            "duplicate requirements",
+        ),
     ],
 )
 def test_need_graph_rejects_cycles_self_edges_and_duplicate_edges(nodes, message) -> None:

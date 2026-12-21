@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 from pathlib import Path
 
 from spa.util.tracebench_context import (
@@ -47,7 +46,9 @@ def main(argv: list[str] | None = None) -> int:
     benchmark = wrap_benchmark(args.benchmark_id, [case])
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(benchmark, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({"status": "ok", "out": str(args.out), "case_id": args.case_id}, sort_keys=True))
+    print(
+        json.dumps({"status": "ok", "out": str(args.out), "case_id": args.case_id}, sort_keys=True)
+    )
     return 0
 
 
