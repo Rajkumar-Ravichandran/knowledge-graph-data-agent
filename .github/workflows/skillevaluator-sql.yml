@@ -7,12 +7,14 @@ on:
       - "skills/sql/**"
       - "skills/kg-resolver/**"
       - "skills/metrics/**"
+      - "skills/warehouse/**"
       - ".github/workflows/skillevaluator-sql.yml"
   pull_request:
     paths:
       - "skills/sql/**"
       - "skills/kg-resolver/**"
       - "skills/metrics/**"
+      - "skills/warehouse/**"
       - ".github/workflows/skillevaluator-sql.yml"
 
 jobs:
@@ -21,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        skill: [sql, kg-resolver, metrics]
+        skill: [sql, kg-resolver, metrics, warehouse]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
