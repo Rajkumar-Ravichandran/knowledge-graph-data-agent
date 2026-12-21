@@ -13,21 +13,26 @@ from pathlib import Path
 from typing import Any
 
 
-def _summary_via_import(db: Path) -> dict[str, Any]:
-    from acg.discover_export import summary_from_sketch_db
+def _summary_via_import(db: Path, *, portfolio: bool) -> dict[str, Any]:
+    from acg.discover_export import summary_from_portfolio_db, summary_from_sketch_db
 
+    if portfolio:
+        return summary_from_portfolio_db(db)
     return summary_from_sketch_db(db)
 
 
-def _summary_via_acg_repo(db: Path, acg_repo: Path) -> dict[str, Any]:
+def _summary_via_acg_repo(db: Path, acg_repo: Path, *, portfolio: bool) -> dict[str, Any]:
     script = acg_repo / "eval" / "build_portfolio_discover_summary.py"
     if not script.is_file():
         raise FileNotFoundError(f"missing {script}")
     env = os.environ.copy()
     src = acg_repo / "src"
     env["PYTHONPATH"] = str(src) + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+    cmd = [sys.executable, str(script), "--db", str(db)]
+    if portfolio:
+        cmd.append("--portfolio")
     proc = subprocess.run(
-        [sys.executable, str(script), "--db", str(db)],
+        cmd,
         cwd=acg_repo,
         capture_output=True,
         text=True,
@@ -38,16 +43,16 @@ def _summary_via_acg_repo(db: Path, acg_repo: Path) -> dict[str, Any]:
     return json.loads(proc.stdout)
 
 
-def build_summary(*, db: Path) -> dict[str, Any]:
+def build_summary(*, db: Path, portfolio: bool = False) -> dict[str, Any]:
     try:
-        return _summary_via_import(db)
+        return _summary_via_import(db, portfolio=portfolio)
     except ImportError:
         acg_repo = os.environ.get("ACG_REPO")
         if not acg_repo:
             raise SystemExit(
                 "Install agent-context-graph (pip install -e …) or set ACG_REPO to a checkout."
             )
-        return _summary_via_acg_repo(db, Path(acg_repo))
+        return _summary_via_acg_repo(db, Path(acg_repo), portfolio=portfolio)
 
 
 def main() -> int:
@@ -55,6 +60,11 @@ def main() -> int:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--db", type=Path, default=None, help="optional sqlite path (sketch ingested)")
     parser.add_argument("--run-id", default="kga-acg-sketch-v1")
+    parser.add_argument(
+        "--portfolio",
+        action="store_true",
+        help="multi-fixture discover summary (requires newer ACG)",
+    )
     args = parser.parse_args()
     if args.out.exists() and args.db and args.out.resolve() == args.db.resolve():
         raise SystemExit("--out must not overwrite --db")
