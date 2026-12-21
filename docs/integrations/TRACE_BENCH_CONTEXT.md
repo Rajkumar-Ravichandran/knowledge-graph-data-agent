@@ -14,6 +14,8 @@ assert evidence_recall(compressed, required) == 1.0
 
 Implementation mirrors the TraceBench `log-dedupe` strategy ([TraceBench PR #79](https://github.com/Rajkumar-Ravichandran/TraceBench/pull/79), `integrations/HEADROOM.md`).
 
+Evidence markers are literal, non-empty substrings. Do not repeat a marker in the required list. The helper rejects empty or duplicate markers and invalid line limits. A marker that is absent from the raw output causes export to fail; this is a retention check, not proof that the value is correct. Need graphs reject unknown parents, duplicate edges, self-edges, and cycles before export. When you set `max_calls`, the compressor keeps evidence calls first and can drop other context.
+
 ## Regression eval (offline)
 
 ```bash

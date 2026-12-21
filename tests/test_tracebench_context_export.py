@@ -25,6 +25,20 @@ def test_build_context_case_preserves_evidence() -> None:
     assert "fcr_rate" in joined and "channel: chat" in joined
 
 
+def test_build_context_case_requires_evidence_markers() -> None:
+    with pytest.raises(ValueError, match="required_evidence"):
+        build_context_case("missing-evidence", "raw output", [])
+    with pytest.raises(ValueError, match="required_evidence"):
+        build_context_case("empty-marker", "raw output", [""])
+    with pytest.raises(ValueError, match="dropped required evidence"):
+        build_context_case("missing-marker", "raw output", ["absent marker"])
+
+
+def test_build_context_case_requires_distinct_strategy_names() -> None:
+    with pytest.raises(ValueError, match="must differ"):
+        build_context_case("same-strategy", "A", ["A"], baseline="same", dedupe_strategy_name="same")
+
+
 def test_wrap_benchmark_schema() -> None:
     case = build_context_case("a", "full line", ["full"])
     bench = wrap_benchmark("kga-export-v1", [case])
@@ -56,4 +70,24 @@ def test_need_graph_rejects_unknown_parent() -> None:
                 "schema_version": 1,
                 "nodes": [{"id": "child", "requires": ["missing"], "markers": ["a"]}],
             },
+        )
+
+
+@pytest.mark.parametrize(
+    "nodes, message",
+    [
+        ([{"id": "a", "requires": ["a"], "markers": ["A"]}], "cannot require itself"),
+        ([{"id": "a", "requires": ["b"], "markers": ["A"]},
+          {"id": "b", "requires": ["a"], "markers": ["B"]}], "dependency cycle"),
+        ([{"id": "a", "requires": ["b", "b"], "markers": ["A"]},
+          {"id": "b", "requires": [], "markers": ["B"]}], "duplicate requirements"),
+    ],
+)
+def test_need_graph_rejects_cycles_self_edges_and_duplicate_edges(nodes, message) -> None:
+    with pytest.raises(ValueError, match=message):
+        build_context_case(
+            "x",
+            "A B",
+            ["A"],
+            evidence_need_graph={"schema_version": 1, "nodes": nodes},
         )
