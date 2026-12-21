@@ -1,0 +1,11 @@
+-- synthetic warehouse tool output (not live data)
+run_id: batch-001
+PartnerB | vendor_context | active
+metric_definitions:
+  fcr_rate: First contact resolution rate for scoped tickets
+filters:
+  channel: chat
+  mandatory_filter: exclude_qa
+results:
+  fcr_rate: 0.42
+  n_tickets: 1280
