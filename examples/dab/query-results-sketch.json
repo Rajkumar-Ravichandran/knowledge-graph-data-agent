@@ -1,0 +1,19 @@
+{
+  "agent_label": "knowledge-graph-data-agent/sketch",
+  "hints_used": false,
+  "query_results": [
+    {
+      "dataset": "bookreview",
+      "query_id": "1",
+      "success": true,
+      "pass_rate_runs": 1.0
+    },
+    {
+      "dataset": "crmarenapro",
+      "query_id": "7",
+      "success": false,
+      "pass_rate_runs": 0.0,
+      "failure_reason": "validate.py: join mismatch on sales_pipeline vs crm_support"
+    }
+  ]
+}
