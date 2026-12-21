@@ -1,0 +1,25 @@
+name: skillevaluator-sql
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "skills/sql/**"
+      - ".github/workflows/skillevaluator-sql.yml"
+  pull_request:
+    paths:
+      - "skills/sql/**"
+      - ".github/workflows/skillevaluator-sql.yml"
+
+jobs:
+  tier1:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install SkillEvaluator
+        run: python -m pip install skillevaluator
+      - name: Tier-1 static gate (sql skill pilot)
+        run: skillevaluator validate skills/sql --tiers 1

@@ -41,4 +41,4 @@ tracebench context-benchmark /tmp/kga-context.json --json-out /tmp/report.json
 
 ## SkillEvaluator
 
-NVIDIA [SkillEvaluator](https://github.com/NVIDIA/SkillEvaluator) targets skill **folders**; KGA skills should pass tier-1 static checks before release. Trajectory and tool-output gates stay in TraceBench. See TraceBench `integrations/SKILL_EVALUATOR.md`.
+NVIDIA [SkillEvaluator](https://github.com/NVIDIA/SkillEvaluator) targets skill **folders**; KGA skills should pass tier-1 static checks before release. Trajectory and tool-output gates stay in TraceBench. See TraceBench `integrations/SKILL_EVALUATOR.md` and [`SKILL_EVALUATOR_CI.md`](SKILL_EVALUATOR_CI.md) for the `skills/sql` pilot workflow.
