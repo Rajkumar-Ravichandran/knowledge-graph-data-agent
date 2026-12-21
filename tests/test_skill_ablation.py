@@ -58,7 +58,20 @@ def test_run_skill_ablation_writes_paired_case_results(tmp_path, monkeypatch):
         ),
     )
 
-    def fake_generate_record(prompt, _graph, _client, model, run_output, skill_context=None):
+    generation_settings = []
+
+    def fake_generate_record(
+        prompt,
+        _graph,
+        _client,
+        model,
+        run_output,
+        skill_context=None,
+        *,
+        temperature,
+        seed,
+    ):
+        generation_settings.append((temperature, seed))
         is_first = prompt["id"] == "case_one"
         sql = (
             "SELECT 1 AS value"
@@ -93,6 +106,174 @@ def test_run_skill_ablation_writes_paired_case_results(tmp_path, monkeypatch):
     assert json.loads((run_dir / "comparison.json").read_text())["pass_rate_delta"] == 0.5
     assert "1 wins, 0 losses, 1 ties" in (run_dir / "comparison.md").read_text()
     assert [event[:2] for event in progress] == [(1, 4), (2, 4), (3, 4), (4, 4)]
+    assert summary["model_settings"] == {"temperature": 0.0, "thinking": False, "seed": 42}
+    assert generation_settings == [(0.0, 42)] * 4
+
+
+def test_repeated_skill_ablation_pairs_each_seed_and_aggregates_seed_effects(tmp_path, monkeypatch):
+    prompts = [
+        {
+            "id": "case_one",
+            "question": "Question one",
+            "tier": 2,
+            "category": "single_metric",
+            "gold_sql": "SELECT 1 AS value",
+            "checks": {},
+        },
+        {
+            "id": "case_two",
+            "question": "Question two",
+            "tier": 3,
+            "category": "segmented",
+            "gold_sql": "SELECT 1 AS value",
+            "checks": {},
+        },
+    ]
+    monkeypatch.setattr(skill_ablation.run_eval, "load_golden", lambda _path: prompts)
+    monkeypatch.setattr(skill_ablation.local_ollama, "load_graph", lambda: object())
+    monkeypatch.setattr(
+        skill_ablation.run_eval,
+        "get_executor",
+        lambda _name: (
+            lambda sql: pd.DataFrame({"value": [0 if "SELECT 0" in sql else 1]}),
+            "test executor",
+        ),
+    )
+    calls = []
+
+    def fake_generate_record(
+        prompt,
+        _graph,
+        _client,
+        model,
+        _output,
+        skill_context=None,
+        *,
+        temperature,
+        seed,
+    ):
+        with_skill = skill_context is not None
+        calls.append((seed, prompt["id"], with_skill, temperature))
+        if seed == 10:
+            passed = not (with_skill and prompt["id"] == "case_one")
+        else:
+            passed = with_skill or prompt["id"] == "case_two"
+        return {
+            "id": prompt["id"],
+            "sql": "SELECT 1 AS value" if passed else "SELECT 0 AS value",
+            "answer": "result",
+            "model": model,
+        }
+
+    monkeypatch.setattr(skill_ablation.local_ollama, "generate_record", fake_generate_record)
+    golden = tmp_path / "golden.yaml"
+    golden.write_text("prompts: []\n", encoding="utf-8")
+    progress = []
+
+    summary, run_dir = skill_ablation.run_skill_ablation(
+        "local-test-model",
+        golden=golden,
+        out_dir=tmp_path / "results",
+        client=FakeClient(),
+        on_progress=lambda *event: progress.append(event),
+        repetitions=2,
+        temperature=0.2,
+        seed=10,
+    )
+
+    assert summary["replicates"] == 2
+    assert summary["pass_rate_delta_mean"] == pytest.approx(0.0)
+    assert [row["pass_rate_delta"] for row in summary["seed_results"]] == [-0.5, 0.5]
+    assert summary["pass_rate_delta_ci_95"] is None
+    assert {row["seed"] for row in summary["seed_results"]} == {10, 11}
+    assert {call[0] for call in calls} == {10, 11}
+    assert all(call[3] == 0.2 for call in calls)
+    assert len(calls) == 8
+    assert [event[:2] for event in progress] == [(i, 8) for i in range(1, 9)]
+    assert {event[3] for event in progress} == {
+        "seed 10 baseline",
+        "seed 10 with-skill",
+        "seed 11 baseline",
+        "seed 11 with-skill",
+    }
+    assert (run_dir / "comparison.json").is_file()
+    assert "at least 10 seeds are required" in (run_dir / "comparison.md").read_text()
+
+
+def test_seed_level_interval_requires_ten_replicates_and_resamples_runs():
+    summaries = []
+    for seed in range(10, 20):
+        delta = -0.5 if seed % 2 == 0 else 0.5
+        summaries.append(
+            {
+                "model": "local-model",
+                "model_metadata": {"digest": "model-digest"},
+                "skill": "sql/SKILL.md",
+                "skill_sha256": "skill-digest",
+                "golden_sha256": "golden-digest",
+                "cases": 2,
+                "case_results": [{"id": "case-one"}, {"id": "case-two"}],
+                "model_settings": {"seed": seed},
+                "baseline_pass_rate": 0.5,
+                "with_skill_pass_rate": 0.5 + delta,
+                "pass_rate_delta": delta,
+                "wins": 1 if delta > 0 else 0,
+                "losses": 1 if delta < 0 else 0,
+                "ties": 1,
+                "run_id": f"run-{seed}",
+            }
+        )
+
+    report = skill_ablation.aggregate_replicates(summaries, bootstrap_draws=200)
+
+    assert report["model_metadata"] == {"digest": "model-digest"}
+    assert report["pass_rate_delta_mean"] == pytest.approx(0.0)
+    assert report["pass_rate_delta_ci_95"]["lower_95"] == pytest.approx(-0.3)
+    assert report["pass_rate_delta_ci_95"]["upper_95"] == pytest.approx(0.3)
+    assert report["runs"] == [f"run-{seed}" for seed in range(10, 20)]
+
+
+def test_replicate_aggregation_rejects_changed_prompt_ids():
+    base = {
+        "model": "local-model",
+        "skill": "sql/SKILL.md",
+        "skill_sha256": "skill-digest",
+        "golden_sha256": "golden-digest",
+        "cases": 1,
+        "case_results": [{"id": "case-one"}],
+        "model_settings": {"seed": 1},
+    }
+    second = {
+        **base,
+        "case_results": [{"id": "case-two"}],
+        "model_settings": {"seed": 2},
+    }
+
+    with pytest.raises(ValueError, match="same ordered prompt IDs"):
+        skill_ablation.aggregate_replicates([base, second])
+
+
+def test_repeated_skill_ablation_requires_sampling_temperature(tmp_path):
+    with pytest.raises(local_ollama.LocalModelError, match="temperature above 0"):
+        skill_ablation.run_skill_ablation(
+            "local-test-model", out_dir=tmp_path, repetitions=2, temperature=0
+        )
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"repetitions": 0},
+        {"repetitions": 51},
+        {"repetitions": True},
+        {"seed": -1},
+        {"seed": 2**31 - 1, "repetitions": 2},
+        {"temperature": float("nan")},
+    ],
+)
+def test_skill_ablation_rejects_invalid_sampling_designs(tmp_path, options):
+    with pytest.raises(local_ollama.LocalModelError):
+        skill_ablation.run_skill_ablation("local-test-model", out_dir=tmp_path, **options)
 
 
 def test_run_skill_ablation_checkpoints_completed_records_on_model_error(tmp_path, monkeypatch):
@@ -107,7 +288,17 @@ def test_run_skill_ablation_checkpoints_completed_records_on_model_error(tmp_pat
     monkeypatch.setattr(skill_ablation.run_eval, "load_golden", lambda _path: [prompt])
     monkeypatch.setattr(skill_ablation.local_ollama, "load_graph", lambda: object())
 
-    def fail_with_skill(_prompt, _graph, _client, _model, _output, skill_context=None):
+    def fail_with_skill(
+        _prompt,
+        _graph,
+        _client,
+        _model,
+        _output,
+        skill_context=None,
+        *,
+        temperature,
+        seed,
+    ):
         if skill_context is not None:
             raise RuntimeError("simulated local model failure")
         return {"id": "case_one", "sql": "SELECT 1 AS value"}

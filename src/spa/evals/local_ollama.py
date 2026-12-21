@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import BaseHandler, Request, build_opener
@@ -105,20 +107,53 @@ class OllamaClient:
             raise LocalModelError("Ollama returned an invalid response object.")
         return decoded
 
-    def require_installed_model(self, model: str) -> None:
+    def require_installed_model(self, model: str) -> dict[str, Any] | None:
         if not model.strip() or len(model) > 200:
             raise LocalModelError("Model name must contain 1 to 200 characters.")
         result = self._request("/api/tags")
         models = result.get("models")
         if not isinstance(models, list):
             raise LocalModelError("Ollama returned an invalid installed-model list.")
-        names = {entry.get("name") for entry in models if isinstance(entry, dict)}
-        if model not in names:
-            raise LocalModelError(
-                "The selected model is not installed. This command does not download models."
-            )
+        for entry in models:
+            if not isinstance(entry, dict) or entry.get("name") != model:
+                continue
+            details = entry.get("details")
+            details = details if isinstance(details, dict) else {}
+            metadata = {
+                "name": model,
+                "digest": entry.get("digest"),
+                "modified_at": entry.get("modified_at"),
+                "size_bytes": entry.get("size"),
+                "format": details.get("format"),
+                "family": details.get("family"),
+                "parameter_size": details.get("parameter_size"),
+                "quantization_level": details.get("quantization_level"),
+            }
+            return {key: value for key, value in metadata.items() if value is not None}
+        raise LocalModelError(
+            "The selected model is not installed. This command does not download models."
+        )
 
-    def chat_json(self, model: str, messages: list[dict[str, str]]) -> dict:
+    def chat_json(
+        self,
+        model: str,
+        messages: list[dict[str, str]],
+        *,
+        temperature: float = 0,
+        seed: int | None = None,
+    ) -> dict:
+        if (
+            isinstance(temperature, bool)
+            or not isinstance(temperature, int | float)
+            or not math.isfinite(temperature)
+            or not 0 <= temperature <= 2
+        ):
+            raise LocalModelError("Temperature must be a finite number from 0 to 2.")
+        if seed is not None and (type(seed) is not int or seed < 0):
+            raise LocalModelError("Seed must be a non-negative integer.")
+        options: dict[str, int | float] = {"temperature": temperature}
+        if seed is not None:
+            options["seed"] = seed
         result = self._request(
             "/api/chat",
             {
@@ -127,7 +162,7 @@ class OllamaClient:
                 "stream": False,
                 "format": "json",
                 "think": False,
-                "options": {"temperature": 0},
+                "options": options,
             },
         )
         message = result.get("message")
@@ -491,6 +526,7 @@ def _sql_for_prompt(
     client: OllamaClient,
     model: str,
     skill_context: str | None = None,
+    generation_options: dict[str, Any] | None = None,
 ) -> str | None:
     system = (
         "You produce one read-only DuckDB SELECT query for a local data agent. The included "
@@ -518,9 +554,11 @@ def _sql_for_prompt(
     }
     if skill_context is not None:
         payload["skill_guidance"] = skill_context
-    value = client.chat_json(
-        model,
-        _messages(system, payload),
+    messages = _messages(system, payload)
+    value = (
+        client.chat_json(model, messages)
+        if generation_options is None
+        else client.chat_json(model, messages, **generation_options)
     )
     sql = value.get("sql")
     if sql is None:
@@ -541,6 +579,7 @@ def _answer_for_prompt(
     client: OllamaClient,
     model: str,
     skill_context: str | None = None,
+    generation_options: dict[str, Any] | None = None,
 ) -> str:
     system = (
         "Answer the question using only the supplied knowledge-graph context and, when present, "
@@ -562,9 +601,11 @@ def _answer_for_prompt(
     }
     if skill_context is not None:
         payload["skill_guidance"] = skill_context
-    value = client.chat_json(
-        model,
-        _messages(system, payload),
+    messages = _messages(system, payload)
+    value = (
+        client.chat_json(model, messages)
+        if generation_options is None
+        else client.chat_json(model, messages, **generation_options)
     )
     answer = value.get("answer")
     if not isinstance(answer, str) or len(answer) > 20_000:
@@ -579,9 +620,18 @@ def generate_record(
     model: str,
     run_output: Path,
     skill_context: str | None = None,
+    *,
+    temperature: float = 0,
+    seed: int | None = None,
 ) -> dict:
     """Resolve first, draft SQL, execute only through the contract, then draft the answer."""
     resolution = resolve(prompt["question"], graph)
+    generation_options: dict[str, Any] | None = (
+        {"temperature": temperature} if temperature != 0 or seed is not None else None
+    )
+    if seed is not None:
+        assert generation_options is not None
+        generation_options["seed"] = seed
     resolution_path = _write_resolution_artifact(resolution, run_output, prompt["id"])
     context = _resolution_context(resolution, graph)
     sql: str | None = None
@@ -591,7 +641,7 @@ def generate_record(
 
     if prompt.get("gold_sql"):
         if not resolution.needs_clarification and not resolution.unavailable:
-            sql = _sql_for_prompt(prompt, context, client, model, skill_context)
+            sql = _sql_for_prompt(prompt, context, client, model, skill_context, generation_options)
         if sql:
             try:
                 plan_error = _resolved_plan_error(sql, resolution, graph)
@@ -608,15 +658,39 @@ def generate_record(
                 frame = frame.iloc[:MAX_RESULT_ROWS, :MAX_RESULT_COLUMNS]
                 rows = json.loads(frame.to_json(orient="records", date_format="iso"))
                 answer = _answer_for_prompt(
-                    prompt, context, sql, rows, truncated, client, model, skill_context
+                    prompt,
+                    context,
+                    sql,
+                    rows,
+                    truncated,
+                    client,
+                    model,
+                    skill_context,
+                    generation_options,
                 )
         else:
             answer = _answer_for_prompt(
-                prompt, context, None, None, False, client, model, skill_context
+                prompt,
+                context,
+                None,
+                None,
+                False,
+                client,
+                model,
+                skill_context,
+                generation_options,
             )
     else:
         answer = _answer_for_prompt(
-            prompt, context, None, None, False, client, model, skill_context
+            prompt,
+            context,
+            None,
+            None,
+            False,
+            client,
+            model,
+            skill_context,
+            generation_options,
         )
 
     return {
