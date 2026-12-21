@@ -48,6 +48,18 @@ The RELAI bundle feeds [agent-eval-loop](https://github.com/relai-ai/agent-eval-
 
 For multi-hop tool traces, pass `--need-graph` (see `examples/tracebench/fcr-need-graph.json`) so child evidence only counts after parent markers appear (judge-free horizontal/vertical proactivity). See TraceBench [`PROACTIVE_INQUIRER.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/PROACTIVE_INQUIRER.md).
 
+Bundled export smoke: [`examples/tracebench/COMPOSE.md`](../../examples/tracebench/COMPOSE.md) and `fcr-query-result.txt`.
+
+## Evidence abstain stack (warehouse + GUI)
+
+| Failure mode | KGA | TraceBench gate |
+|--------------|-----|-----------------|
+| Compression drops metric phrases | `compress_tool_output` + export | `required_evidence` on `context-benchmark` |
+| Child metric cited before vendor context | `--need-graph` export | `minimum_need_graph_recall` |
+| Agent claims success without GUI state | N/A (pixels/tools elsewhere) | [`EVIDENCE_LEDGERS.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/EVIDENCE_LEDGERS.md) `evidence-ledger-score` |
+
+Warehouse agents should pass KGA export gates before you trust GUI-side abstain scores on a mixed trace.
+
 ## SkillEvaluator
 
 NVIDIA [SkillEvaluator](https://github.com/NVIDIA/SkillEvaluator) targets skill **folders**; KGA skills should pass tier-1 static checks before release. Trajectory and tool-output gates stay in TraceBench. See TraceBench `integrations/SKILL_EVALUATOR.md` and [`SKILL_EVALUATOR_CI.md`](SKILL_EVALUATOR_CI.md) for the `skills/sql` pilot workflow.

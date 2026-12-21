@@ -4,7 +4,7 @@ This repo is the **warehouse analytics agent** slice: KG-grounded SQL, metric de
 
 | Repo | Complementary role |
 |------|---------------------|
-| [TraceBench](https://github.com/Rajkumar-Ravichandran/TraceBench) | Deterministic `context-benchmark` on exported tool text; RELAI / AutoFA / agent-crop discover imports; harness stats via Harbor/Roller paired bridges. |
+| [TraceBench](https://github.com/Rajkumar-Ravichandran/TraceBench) | Hub [`integrations/PORTFOLIO_EVALS.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/PORTFOLIO_EVALS.md); export via [`examples/tracebench/COMPOSE.md`](../examples/tracebench/COMPOSE.md). |
 | [ds-decision-agents](https://github.com/Rajkumar-Ravichandran/ds-decision-agents) | Ship/hold simulators and causal designs when agent answers drive decisions. |
 | [gemma-chart-reliability-benchmark](https://github.com/Rajkumar-Ravichandran/gemma-chart-reliability-benchmark) | Multimodal chart QA gold separate from SQL tool-output gates. |
 
