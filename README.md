@@ -329,6 +329,7 @@ tools that do not read `pyproject.toml`.
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Error messages and their fixes |
 | [docs/SECURITY.md](docs/SECURITY.md) | Read-only controls, credentials, publishing safely |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | What is planned and what is out of scope |
+| [docs/integrations/TRACE_BENCH_CONTEXT.md](docs/integrations/TRACE_BENCH_CONTEXT.md) | Evidence-gated tool-output compression (TraceBench / Headroom trend) |
 | [STYLE_GUIDE.md](STYLE_GUIDE.md) | Writing, code and KG conventions |
 | [docs/onboarding.html](docs/onboarding.html), [docs/cheatsheet.html](docs/cheatsheet.html) | Offline HTML versions of the guide and a one-page command reference |
 
