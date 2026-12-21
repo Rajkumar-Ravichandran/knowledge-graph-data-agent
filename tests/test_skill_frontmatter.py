@@ -120,6 +120,37 @@ def test_analyst_coach_is_opt_in_and_preserves_analysis_gates():
     assert "after at least two other" in normalized
 
 
+def test_analyst_coach_keeps_a_bounded_socratic_learning_loop():
+    text = (REPO / "skills" / "analyst-coach" / "SKILL.md").read_text("utf-8")
+    normalized = " ".join(text.split())
+
+    required_stages = (
+        "Set the learning goal",
+        "Check current understanding",
+        "Show a tentative skill map",
+        "Teach one step at a time",
+        "Practice with evidence",
+        "Review and assess",
+        "End cleanly",
+    )
+    positions = [text.index(stage) for stage in required_stages]
+    assert positions == sorted(positions)
+
+    assert "Split it into 3–6 practical subskills." in text
+    assert "Ask up to three diagnostic questions, one per turn." in text
+    assert (
+        "The user can skip the diagnostic or request a direct explanation at any time."
+        in normalized
+    )
+    assert "After two unsuccessful attempts, explain the point briefly" in normalized
+    assert "Raise a level only after two independent checks" in normalized
+    assert "Level 5 also requires a new edge case." in normalized
+    assert (
+        "Do not write learner answers, skill maps, or customer facts to files or the knowledge graph."
+        in normalized
+    )
+
+
 @pytest.mark.parametrize(
     "name,domain", [("agent-hub", "agent-hub"), ("account-health", "account-health")]
 )

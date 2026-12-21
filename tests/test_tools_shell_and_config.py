@@ -98,8 +98,8 @@ def test_pre_commit_hook_blocks_output_and_installs(tmp_path):
 
 
 def test_pre_commit_config_parses():
-    rel = ".pre-commit-config.yaml"
-    assert isinstance(yaml.safe_load((REPO_ROOT / rel).read_text()), dict), rel
+    path = REPO_ROOT / ".pre-commit-config.yaml"
+    assert isinstance(yaml.safe_load(path.read_text()), dict), path
 
 
 def test_json_configs_parse_and_hold_placeholders_only():

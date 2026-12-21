@@ -51,14 +51,16 @@ def build_summary(*, db: Path, portfolio: bool = False) -> dict[str, Any]:
         if not acg_repo:
             raise SystemExit(
                 "Install agent-context-graph (pip install -e …) or set ACG_REPO to a checkout."
-            )
+            ) from None
         return _summary_via_acg_repo(db, Path(acg_repo), portfolio=portfolio)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--db", type=Path, default=None, help="optional sqlite path (sketch ingested)")
+    parser.add_argument(
+        "--db", type=Path, default=None, help="optional sqlite path (sketch ingested)"
+    )
     parser.add_argument("--run-id", default="kga-acg-sketch-v1")
     parser.add_argument(
         "--portfolio",
