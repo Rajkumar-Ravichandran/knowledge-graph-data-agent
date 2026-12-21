@@ -12,6 +12,6 @@ KGA does **not** run SkillsBench or Modal in CI. Ship skills that pass **NVIDIA 
 | 2+ skill composition tasks | Composable skills documented per package |
 | Hugging Face trajectory datasets | Out of scope for pinned regression |
 
-TraceBench maps skill static checks in [`SKILL_EVALUATOR.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/SKILL_EVALUATOR.md). External SkillsBench scores are exploratory only.
+TraceBench maps skill static checks in [`SKILL_EVALUATOR.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/SKILL_EVALUATOR.md). After local [`agent-skills-eval`](https://github.com/darkrishabh/agent-skills-eval) runs, export portable grading JSON into [`AGENT_SKILLS_EVAL.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/AGENT_SKILLS_EVAL.md) discover imports. External SkillsBench scores are exploratory only.
 
 Ledger: `github-portfolio/TREND_LEDGER.jsonl`.
