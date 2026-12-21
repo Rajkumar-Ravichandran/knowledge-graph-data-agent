@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from numbers import Integral, Real
@@ -265,6 +265,109 @@ def duplicate_keys(df: pd.DataFrame, keys: Sequence[str], sample: int = 10) -> C
     )
 
 
+def numeric_profile(
+    df: pd.DataFrame,
+    column: str,
+    *,
+    minimum: float | None = None,
+    maximum: float | None = None,
+    outlier_z: float | None = 6.0,
+) -> CheckResult:
+    """Check numeric bounds and robust outliers without changing the input.
+
+    Bounds are hard failures. Outliers use the median absolute deviation, with an interquartile
+    range fallback when MAD is zero. If both scales are zero for a non-constant column, the
+    outlier check warns that it cannot assess the data. Non-numeric, infinite, and missing values
+    are reported separately. A constant column has no outliers. Set ``outlier_z=None`` to disable
+    the statistical check.
+    """
+    for value, name in ((minimum, "minimum"), (maximum, "maximum")):
+        if value is not None and (
+            isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value)
+        ):
+            raise ValueError(f"{name} must be a finite number or None")
+    if minimum is not None and maximum is not None and minimum > maximum:
+        raise ValueError("minimum must be less than or equal to maximum")
+    if outlier_z is not None and (
+        isinstance(outlier_z, bool)
+        or not isinstance(outlier_z, Real)
+        or not math.isfinite(outlier_z)
+        or outlier_z <= 0
+    ):
+        raise ValueError("outlier_z must be a finite positive number or None")
+    if column not in df.columns:
+        return CheckResult(f"numeric:{column}", "fail", "column missing", None)
+    converted = pd.to_numeric(df[column], errors="coerce")
+    finite = np.isfinite(converted.to_numpy(dtype=float, na_value=np.nan))
+    missing_or_invalid = ~finite
+    values = converted.to_numpy(dtype=float, na_value=np.nan)[finite]
+    if not len(values):
+        return CheckResult(f"numeric:{column}", "fail", "no finite numeric values", None)
+    invalid_count = int(missing_or_invalid.sum())
+    below = int(np.sum(values < minimum)) if minimum is not None else 0
+    above = int(np.sum(values > maximum)) if maximum is not None else 0
+    median = float(np.median(values))
+    mad = float(np.median(np.abs(values - median)))
+    q1, q3 = np.quantile(values, [0.25, 0.75])
+    iqr = float(q3 - q1)
+    outlier_mask = np.zeros(len(values), dtype=bool)
+    outlier_method = "disabled" if outlier_z is None else "median_absolute_deviation"
+    outlier_evaluable: bool | None = None if outlier_z is None else True
+    if outlier_z is not None:
+        if mad > 0:
+            outlier_mask = np.abs(values - median) / (1.4826 * mad) > outlier_z
+        elif np.all(values == median):
+            outlier_method = "constant"
+        elif iqr > 0:
+            outlier_method = "interquartile_range"
+            outlier_mask = np.abs(values - median) / (iqr / 1.349) > outlier_z
+        else:
+            outlier_method = "not_evaluable"
+            outlier_evaluable = False
+    outliers = values[outlier_mask]
+    status: Status = (
+        "fail"
+        if invalid_count or below or above
+        else ("warn" if len(outliers) or outlier_evaluable is False else "pass")
+    )
+    if outlier_evaluable is None:
+        outlier_detail = "outlier check disabled"
+    elif outlier_evaluable:
+        outlier_detail = f"{len(outliers)} robust outlier(s)"
+    else:
+        outlier_detail = "outlier check not evaluable because MAD and IQR are zero"
+    detail = (
+        f"{len(values)} finite value(s); {invalid_count} missing/invalid; "
+        f"{below} below minimum; {above} above maximum; {outlier_detail}"
+    )
+    records = []
+    for index, value in zip(df.index[finite], values, strict=True):
+        if (minimum is not None and value < minimum) or (maximum is not None and value > maximum):
+            records.append({"index": index, "value": value, "reason": "outside bounds"})
+    records.extend(
+        {"index": idx, "value": float(value), "reason": "robust outlier"}
+        for idx, value in zip(df.index[finite][outlier_mask], outliers, strict=True)
+    )
+    return CheckResult(
+        f"numeric:{column}",
+        status,
+        detail,
+        {
+            "count": len(values),
+            "missing_or_invalid": invalid_count,
+            "below_minimum": below,
+            "above_maximum": above,
+            "outliers": len(outliers),
+            "median": median,
+            "mad": mad,
+            "iqr": iqr,
+            "outlier_method": outlier_method,
+            "outlier_evaluable": outlier_evaluable,
+        },
+        pd.DataFrame(records) if records else None,
+    )
+
+
 # ---------------------------------------------------------------------------
 # Volume anomalies
 # ---------------------------------------------------------------------------
@@ -457,8 +560,13 @@ def run_checks(
     required_columns: Sequence[str] | None = None,
     flag_column: str | None = "is_test",
     volume: bool = True,
+    numeric_bounds: Mapping[str, tuple[float | None, float | None]] | None = None,
 ) -> DataQualityReport:
-    """Run the standard battery on one frame and return a :class:`DataQualityReport`."""
+    """Run the standard battery on one frame and return a :class:`DataQualityReport`.
+
+    ``numeric_bounds`` maps column names to inclusive ``(minimum, maximum)`` bounds. Either
+    bound can be ``None``. Numeric checks report robust outliers as warnings.
+    """
     if df.empty:
         return DataQualityReport(
             [CheckResult("row_count", "fail", "no rows available for data-quality checks", 0)]
@@ -473,6 +581,10 @@ def run_checks(
         results.append(duplicate_keys(df, keys))
     if flag_column is not None:
         results.append(test_record_leakage(df, flag_column, text_columns=[]))
+    for column, bounds in (numeric_bounds or {}).items():
+        if len(bounds) != 2:
+            raise ValueError(f"numeric bounds for {column!r} must contain minimum and maximum")
+        results.append(numeric_profile(df, column, minimum=bounds[0], maximum=bounds[1]))
     if volume and date_column and len(df):
         results.append(volume_anomalies(df, date_column))
     return DataQualityReport(results)
@@ -487,13 +599,15 @@ def run_table_checks(
     keys: Sequence[str] | None = None,
     required_columns: Sequence[str] | None = None,
     flag_column: str | None = None,
+    numeric_bounds: Mapping[str, tuple[float | None, float | None]] | None = None,
     limit: int | None = None,
     graph: Any | None = None,
 ) -> DataQualityReport:
     """Pull ``table`` through ``run_sql`` (optionally limited) and run :func:`run_checks`.
     ``limit=None`` reads all rows; a positive integer bounds the rows read. A zero-row
-    result cannot support meaningful data-quality checks, so a zero limit is rejected. ``graph``
-    defaults to the live knowledge graph."""
+    result cannot support meaningful data-quality checks, so a zero limit is rejected. Numeric
+    bounds use the same inclusive rules as :func:`run_checks`. ``graph`` defaults to the live
+    knowledge graph."""
     if limit is not None and (
         isinstance(limit, bool) or not isinstance(limit, Integral) or limit <= 0
     ):
@@ -509,6 +623,7 @@ def run_table_checks(
         keys=keys,
         required_columns=required_columns,
         flag_column=flag_column,
+        numeric_bounds=numeric_bounds,
     )
 
 
@@ -519,6 +634,7 @@ __all__ = [
     "duplicate_keys",
     "freshness_from_sql",
     "null_rates",
+    "numeric_profile",
     "run_checks",
     "run_table_checks",
     "test_record_leakage",

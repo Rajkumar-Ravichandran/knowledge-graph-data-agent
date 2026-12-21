@@ -149,7 +149,9 @@ def cmd_kg(a: argparse.Namespace) -> int:
 
         validation = validate()
         if not validation.ok(strict=True):
-            raise SpaError("cannot export an invalid knowledge graph; run `spa kg validate --strict`")
+            raise SpaError(
+                "cannot export an invalid knowledge graph; run `spa kg validate --strict`"
+            )
         print(json.dumps(export_ossie(load_graph(), a.out), indent=2, sort_keys=True))
         return 0
     if a.kg_cmd == "pack":
@@ -569,7 +571,11 @@ def cmd_quality_profile(a: argparse.Namespace) -> int:
         "value": result.value,
         "findings": result.data.to_dict(orient="records") if result.data is not None else [],
     }
-    print(json.dumps(payload, indent=2, default=str) if a.json else f"{result.status.upper()}: {result.detail}")
+    print(
+        json.dumps(payload, indent=2, default=str)
+        if a.json
+        else f"{result.status.upper()}: {result.detail}"
+    )
     return 1 if result.status == "fail" else 0
 
 
@@ -837,14 +843,22 @@ def build_parser() -> argparse.ArgumentParser:
     drift.add_argument("--min-effect", type=float, default=0.1, help="minimum practical effect")
     drift.add_argument("--json", action="store_true", help="machine-readable report")
     drift.set_defaults(fn=cmd_quality_drift)
-    profile = quality_sub.add_parser("profile", help="check numeric bounds and robust outliers in a CSV")
+    profile = quality_sub.add_parser(
+        "profile", help="check numeric bounds and robust outliers in a CSV"
+    )
     profile.add_argument("--csv", required=True, help="local CSV file")
     profile.add_argument("--column", required=True, help="numeric column to check")
     profile.add_argument("--minimum", type=float, help="inclusive minimum value")
     profile.add_argument("--maximum", type=float, help="inclusive maximum value")
-    profile.add_argument("--outlier-z", type=float, default=6.0, help="robust MAD outlier threshold")
-    profile.add_argument("--no-outliers", action="store_true", help="disable statistical outlier warnings")
-    profile.add_argument("--json", action="store_true", help="machine-readable report with findings")
+    profile.add_argument(
+        "--outlier-z", type=float, default=6.0, help="robust MAD outlier threshold"
+    )
+    profile.add_argument(
+        "--no-outliers", action="store_true", help="disable statistical outlier warnings"
+    )
+    profile.add_argument(
+        "--json", action="store_true", help="machine-readable report with findings"
+    )
     profile.set_defaults(fn=cmd_quality_profile)
 
     e = sub.add_parser(

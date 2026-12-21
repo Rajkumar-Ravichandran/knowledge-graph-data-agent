@@ -113,9 +113,7 @@ def test_sql_spreadsheet_safe_csv_applies_to_stdout(spa_env, capsys):
 
 
 def test_sql_spreadsheet_safe_requires_csv_before_query_execution(spa_env, capsys):
-    status = main(
-        ["sql", "--sql", "SELECT 1 AS value", "--spreadsheet-safe", "--format", "json"]
-    )
+    status = main(["sql", "--sql", "SELECT 1 AS value", "--spreadsheet-safe", "--format", "json"])
 
     captured = capsys.readouterr()
     assert status == 1
