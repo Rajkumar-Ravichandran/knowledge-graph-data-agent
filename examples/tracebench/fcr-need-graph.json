@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "nodes": [
+    {
+      "id": "vendor-context",
+      "requires": [],
+      "markers": ["PartnerB"]
+    },
+    {
+      "id": "fcr-metric",
+      "requires": ["vendor-context"],
+      "markers": ["fcr_rate"]
+    },
+    {
+      "id": "channel-slice",
+      "requires": ["vendor-context"],
+      "markers": ["channel: chat"]
+    }
+  ]
+}

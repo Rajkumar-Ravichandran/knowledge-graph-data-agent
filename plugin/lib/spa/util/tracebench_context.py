@@ -2,9 +2,60 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from spa.util.tool_output_compress import compress_tool_output_calls, evidence_recall
+
+
+def normalize_evidence_need_graph(value: dict[str, Any]) -> dict[str, Any]:
+    """Validate TraceBench evidence_need_graph shape before export."""
+    if type(value.get("schema_version")) is not int or value["schema_version"] != 1:
+        raise ValueError("evidence_need_graph schema_version must be 1")
+    nodes_in = value.get("nodes")
+    if not isinstance(nodes_in, list) or not nodes_in:
+        raise ValueError("evidence_need_graph nodes must be a non-empty array")
+    nodes: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for index, node in enumerate(nodes_in, start=1):
+        if not isinstance(node, dict):
+            raise ValueError(f"evidence_need_graph node {index} must be an object")
+        node_id = node.get("id")
+        if not isinstance(node_id, str) or not node_id.strip():
+            raise ValueError(f"evidence_need_graph node {index} id required")
+        if node_id in seen:
+            raise ValueError(f"duplicate need graph node id {node_id!r}")
+        seen.add(node_id)
+        requires = node.get("requires", [])
+        if not isinstance(requires, list) or any(not isinstance(item, str) for item in requires):
+            raise ValueError(f"evidence_need_graph node {node_id!r} requires must be string array")
+        markers = node.get("markers")
+        if (
+            not isinstance(markers, list)
+            or not markers
+            or any(not isinstance(item, str) or not item.strip() for item in markers)
+        ):
+            raise ValueError(f"evidence_need_graph node {node_id!r} markers must be non-empty strings")
+        nodes.append({"id": node_id, "requires": requires, "markers": markers})
+    ids = {node["id"] for node in nodes}
+    for node in nodes:
+        for parent in node["requires"]:
+            if parent not in ids:
+                raise ValueError(
+                    f"need graph node {node['id']!r} requires unknown parent {parent!r}"
+                )
+    return {"schema_version": 1, "nodes": nodes}
+
+
+def load_evidence_need_graph_file(path: Path) -> dict[str, Any]:
+    import json
+
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    if isinstance(raw, list):
+        return normalize_evidence_need_graph({"schema_version": 1, "nodes": raw})
+    if isinstance(raw, dict):
+        return normalize_evidence_need_graph(raw)
+    raise ValueError("need graph file must be a JSON object or nodes array")
 
 
 def build_context_case(
@@ -14,6 +65,7 @@ def build_context_case(
     *,
     baseline: str = "full-output",
     dedupe_strategy_name: str = "log-dedupe",
+    evidence_need_graph: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     if not case_id.strip():
         raise ValueError("case_id is required")
@@ -23,7 +75,7 @@ def build_context_case(
     joined = "\n".join(dedupe_calls)
     if evidence_recall(joined, required_evidence) < 1.0:
         raise ValueError("log-dedupe strategy dropped required evidence; widen phrases or fix input")
-    return {
+    case: dict[str, Any] = {
         "id": case_id,
         "baseline": baseline,
         "required_evidence": list(required_evidence),
@@ -33,6 +85,10 @@ def build_context_case(
             dedupe_strategy_name: {"calls": dedupe_calls},
         },
     }
+    if evidence_need_graph is not None:
+        case["evidence_need_graph"] = normalize_evidence_need_graph(evidence_need_graph)
+        case["minimum_need_graph_recall"] = {dedupe_strategy_name: 1.0}
+    return case
 
 
 def wrap_benchmark(benchmark_id: str, cases: list[dict[str, Any]]) -> dict[str, Any]:
