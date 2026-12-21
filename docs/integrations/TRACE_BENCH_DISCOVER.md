@@ -10,6 +10,7 @@ KGA pins **tool-output retention** via `export_tracebench_context.py` and SkillE
    - τ-bench tool–user sims → [`TAU2_BENCH.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/TAU2_BENCH.md) / `tau2-discover-import`
    - Harbor / Terminal-Bench → [`HARBOR_RUN_DISCOVER.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/HARBOR_RUN_DISCOVER.md) / `harbor-run-discover-import`
    - Skill harness pass rates → [`SKILLGRADE.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/SKILLGRADE.md) / `skillgrade-discover-import`
+   - claw-eval Pass^3 misses → [`CLAW_EVAL.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/CLAW_EVAL.md) / `claw-eval-discover-import`
 4. **Decisions** — when answers drive ship/hold, stack [`ds-decision-agents` `TRACE_DISCOVER_COMPOSE`](https://github.com/Rajkumar-Ravichandran/ds-decision-agents/blob/main/docs/integrations/TRACE_DISCOVER_COMPOSE.md) abstain gates.
 
 Hub: TraceBench [`PORTFOLIO_RELAI_STACK.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/PORTFOLIO_RELAI_STACK.md). Ledger: `github-portfolio/TREND_LEDGER.jsonl`.
