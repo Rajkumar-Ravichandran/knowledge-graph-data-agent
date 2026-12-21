@@ -202,7 +202,7 @@ The demo domain is an example, not a dependency. To point the template at your o
 |---|---|
 | `spa data generate [--seed N] [--path FILE]` | Build the synthetic Acme warehouse (DuckDB) and its private ground truth |
 | `spa kg validate [--strict] [--fail-stale] [--files ...]` | Validate nodes against `knowledge_graph/SCHEMA.md` (staleness fails only with `--fail-stale`) |
-| `spa kg pack --out FILE` / `spa kg verify FILE` | Build and verify a deterministic local snapshot of approved graph nodes; staged drafts are excluded |
+| `spa kg pack --out FILE` / `spa kg verify FILE` / `spa kg compare OLD NEW` | Build, verify, and review changes between deterministic local snapshots of approved graph nodes; staged drafts are excluded |
 | `spa kg export-ossie --out FILE` | Export tables, metrics and supported joins as a local Apache Ossie YAML model |
 | `spa kg resolve "<question>" [--json] [--out FILE]` | The mandatory gate: map a question to nodes, tier, window, caveats |
 | `spa kg provenance [--details] [--fail-missing]` / `spa kg source-impact <source-id> [--json]` | Audit citation coverage / list live nodes that cite a source before it changes |
@@ -228,12 +228,15 @@ The demo domain is an example, not a dependency. To point the template at your o
 ```bash
 spa kg pack --out ./acme-support.spakg
 spa kg verify ./acme-support.spakg
+spa kg compare ./acme-support-previous.spakg ./acme-support.spakg
 mkdir -p ./imported
 unzip ./acme-support.spakg -d ./imported
 SPA_KG_ROOT=./imported/knowledge_graph spa kg validate --strict
 ```
 
 Verification checks archive paths, size limits, per-file SHA-256 values, the content-root digest, and the graph schema. The printed digest can pin a snapshot in a review or deployment record. SHA-256 detects content changes. It does not prove who created the archive. Verify a trusted digest through a separate channel when publisher identity matters. This local snapshot does not provide encryption, a signature, or a vector-search service.
+
+`spa kg compare OLD NEW` verifies both snapshots before it reports added, removed, and modified files. Its JSON output includes file paths, sizes, hashes, node counts, and both content-root digests. It does not print node contents or claim that a change is correct. Review the source nodes before you use the new snapshot.
 
 ### Apache Ossie export
 

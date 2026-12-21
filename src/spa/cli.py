@@ -165,6 +165,15 @@ def cmd_kg(a: argparse.Namespace) -> int:
 
         print(json.dumps(verify_knowledge_bundle(a.bundle), indent=2, sort_keys=True))
         return 0
+    if a.kg_cmd == "compare":
+        from spa.kg.bundle import compare_knowledge_bundles
+
+        print(
+            json.dumps(
+                compare_knowledge_bundles(a.previous, a.current), indent=2, sort_keys=True
+            )
+        )
+        return 0
     if a.kg_cmd == "validate":
         from spa.kg.index import index_is_current
         from spa.kg.validate import validate
@@ -705,6 +714,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     verify = ksub.add_parser("verify", help="verify bundle digests and the KG schema")
     verify.add_argument("bundle", help="local .spakg file")
+    compare = ksub.add_parser(
+        "compare", help="verify and compare two knowledge graph bundle snapshots"
+    )
+    compare.add_argument("previous", help="earlier .spakg bundle")
+    compare.add_argument("current", help="newer .spakg bundle")
     provenance = ksub.add_parser(
         "provenance", help="audit node citations against the SOURCES.md registry"
     )
