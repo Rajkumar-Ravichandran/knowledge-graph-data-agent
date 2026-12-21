@@ -69,15 +69,15 @@
       "source": "eval/build_browsecomp_discover_summary.py"
     },
     "eval/build_dab_discover_summary.py": {
-      "sha256": "4238ee8868a67e48a8f153a6961f3bdaeffea2e69981bd56509362d59c5f1a90",
+      "sha256": "4e75fd74482638265810548ab65aa4dffb0b340b3d47d803f866b0f1c7272e2b",
       "source": "eval/build_dab_discover_summary.py"
     },
     "eval/build_mcpmark_discover_summary.py": {
-      "sha256": "94fa39a8c074b8b828b965633f09ad2661c920a109ce13c6b4b98427226d11b5",
+      "sha256": "7f3fe7b9a04c58d05c4ba8e77fdbd9f49837990134b82d86f60bb29c7e8fec20",
       "source": "eval/build_mcpmark_discover_summary.py"
     },
     "eval/build_skillevaluator_discover_summary.py": {
-      "sha256": "13d36ac587393898a3046369d0835849454a4e39e7a880921e240c3bebb194ba",
+      "sha256": "d19ea15dde1d2ec2bdef4f84738519747fb8a084da7323b155ed3ec8e5d9dd1c",
       "source": "eval/build_skillevaluator_discover_summary.py"
     },
     "eval/context_budget_golden.json": {
@@ -85,7 +85,7 @@
       "source": "eval/context_budget_golden.json"
     },
     "eval/export_tracebench_context.py": {
-      "sha256": "cd504eec37d3c770d639d397a2f2ab70477962253335b3018d96ae0cc4cfec6b",
+      "sha256": "d6371270fc1b95108797c6992da63c8c1bb48a3f33046a15d61fd879ff6bd125",
       "source": "eval/export_tracebench_context.py"
     },
     "eval/golden.yaml": {
@@ -1113,15 +1113,15 @@
       "source": "src/spa/tracing.py"
     },
     "lib/spa/util/__init__.py": {
-      "sha256": "e9d5f8c092a6893673ff55176901ee0749366b586142a2c9ce95f5a6deb7f96b",
+      "sha256": "61305b393d64de60041826c8ed698636a4babd1b37b074d4f8780a2111ca665d",
       "source": "src/spa/util/__init__.py"
     },
     "lib/spa/util/tool_output_compress.py": {
-      "sha256": "40296fcc09e4b15872665f1294b72c77e2fc06d89daee7445d673700daa69f87",
+      "sha256": "db0773a96b41ececbd6628af5c55212b953c713444a0d795cc11ff8e4a04eb82",
       "source": "src/spa/util/tool_output_compress.py"
     },
     "lib/spa/util/tracebench_context.py": {
-      "sha256": "6e089d4ff983668a7cd923a7c40a9544c5b44f8144d9edd60da189888e673702",
+      "sha256": "9307a6a4b49d1d65cc2fb1bf28613ca3e2a1112fc1ac93bbf0aefbbcb298d8a5",
       "source": "src/spa/util/tracebench_context.py"
     },
     "lib/spa/voc/__init__.py": {

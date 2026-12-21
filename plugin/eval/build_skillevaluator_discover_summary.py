@@ -85,7 +85,9 @@ def build_portable_summary(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--run-id", required=True, help="portable summary run_id (e.g. ci matrix id)")
+    parser.add_argument(
+        "--run-id", required=True, help="portable summary run_id (e.g. ci matrix id)"
+    )
     parser.add_argument(
         "--rows",
         type=Path,
@@ -106,11 +108,16 @@ def main(argv: list[str] | None = None) -> int:
     )
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    print(json.dumps({
-        "status": "ok",
-        "out": str(args.out),
-        "failed_skills": payload["summary"]["failed_skills"],
-    }, sort_keys=True))
+    print(
+        json.dumps(
+            {
+                "status": "ok",
+                "out": str(args.out),
+                "failed_skills": payload["summary"]["failed_skills"],
+            },
+            sort_keys=True,
+        )
+    )
     return 0
 
 
