@@ -213,7 +213,7 @@ def test_seed_level_interval_requires_ten_replicates_and_resamples_runs():
                 "golden_sha256": "golden-digest",
                 "cases": 2,
                 "case_results": [{"id": "case-one"}, {"id": "case-two"}],
-                "model_settings": {"seed": seed},
+                "model_settings": {"temperature": 0.2, "thinking": False, "seed": seed},
                 "baseline_pass_rate": 0.5,
                 "with_skill_pass_rate": 0.5 + delta,
                 "pass_rate_delta": delta,
@@ -250,6 +250,25 @@ def test_replicate_aggregation_rejects_changed_prompt_ids():
     }
 
     with pytest.raises(ValueError, match="same ordered prompt IDs"):
+        skill_ablation.aggregate_replicates([base, second])
+
+
+def test_replicate_aggregation_rejects_changed_non_seed_model_settings():
+    base = {
+        "model": "local-model",
+        "skill": "sql/SKILL.md",
+        "skill_sha256": "skill-digest",
+        "golden_sha256": "golden-digest",
+        "cases": 1,
+        "case_results": [{"id": "case-one"}],
+        "model_settings": {"temperature": 0.2, "thinking": False, "seed": 1},
+    }
+    second = {
+        **base,
+        "model_settings": {"temperature": 0.8, "thinking": False, "seed": 2},
+    }
+
+    with pytest.raises(ValueError, match="same non-seed model settings"):
         skill_ablation.aggregate_replicates([base, second])
 
 

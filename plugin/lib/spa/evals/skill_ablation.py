@@ -326,6 +326,9 @@ def aggregate_replicates(
         raise ValueError("bootstrap_draws must be an integer of at least 100")
     reference = summaries[0]
     reference_cases = [case["id"] for case in reference["case_results"]]
+    reference_settings = {
+        key: value for key, value in reference.get("model_settings", {}).items() if key != "seed"
+    }
     seeds: list[int] = []
     for summary in summaries:
         if any(
@@ -342,7 +345,10 @@ def aggregate_replicates(
             raise ValueError("replicate summaries must use the same model, skill, and prompts")
         if [case["id"] for case in summary["case_results"]] != reference_cases:
             raise ValueError("replicate summaries must contain the same ordered prompt IDs")
-        seed = summary.get("model_settings", {}).get("seed")
+        settings = summary.get("model_settings", {})
+        if {key: value for key, value in settings.items() if key != "seed"} != reference_settings:
+            raise ValueError("replicate summaries must use the same non-seed model settings")
+        seed = settings.get("seed")
         if type(seed) is not int:
             raise ValueError("replicate summaries need an integer seed")
         if seed in seeds:
