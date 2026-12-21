@@ -21,7 +21,23 @@ make setup
 .venv/bin/python -m pytest tests/test_tool_output_compress.py -q
 ```
 
-For full context-strategy gates, export representative tool dumps into a TraceBench `context-benchmark.json` and run `tracebench context-augment-log-dedupe`.
+Export a one-case benchmark (after saving raw SQL/tool text to a file):
+
+```bash
+.venv/bin/python eval/export_tracebench_context.py \
+  --benchmark-id kga-sql-context-v1 \
+  --case-id fcr-vendor-sample \
+  --input /tmp/query_result.txt \
+  --evidence fcr_rate \
+  --evidence "channel: chat" \
+  --out /tmp/kga-context.json
+```
+
+Then on a machine with [TraceBench](https://github.com/Rajkumar-Ravichandran/TraceBench) installed:
+
+```bash
+tracebench context-benchmark /tmp/kga-context.json --json-out /tmp/report.json
+```
 
 ## SkillEvaluator
 
