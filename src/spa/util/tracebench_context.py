@@ -39,11 +39,25 @@ def normalize_evidence_need_graph(value: dict[str, Any]) -> dict[str, Any]:
         nodes.append({"id": node_id, "requires": requires, "markers": markers})
     ids = {node["id"] for node in nodes}
     for node in nodes:
+        if len(set(node["requires"])) != len(node["requires"]):
+            raise ValueError(f"need graph node {node['id']!r} has duplicate requirements")
         for parent in node["requires"]:
             if parent not in ids:
                 raise ValueError(
                     f"need graph node {node['id']!r} requires unknown parent {parent!r}"
                 )
+            if parent == node["id"]:
+                raise ValueError(f"need graph node {node['id']!r} cannot require itself")
+
+    dependencies = {node["id"]: set(node["requires"]) for node in nodes}
+    resolved: set[str] = set()
+    while dependencies:
+        ready = {node_id for node_id, parents in dependencies.items() if parents <= resolved}
+        if not ready:
+            raise ValueError("need graph contains a dependency cycle")
+        resolved.update(ready)
+        for node_id in ready:
+            del dependencies[node_id]
     return {"schema_version": 1, "nodes": nodes}
 
 
@@ -67,10 +81,16 @@ def build_context_case(
     dedupe_strategy_name: str = "log-dedupe",
     evidence_need_graph: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    if not case_id.strip():
+    if not isinstance(case_id, str) or not case_id.strip():
         raise ValueError("case_id is required")
-    if not required_evidence:
-        raise ValueError("required_evidence must be non-empty")
+    if not isinstance(required_evidence, list) or not required_evidence:
+        raise ValueError("required_evidence must be a non-empty list")
+    if not isinstance(baseline, str) or not baseline.strip():
+        raise ValueError("baseline strategy name is required")
+    if not isinstance(dedupe_strategy_name, str) or not dedupe_strategy_name.strip():
+        raise ValueError("dedupe strategy name is required")
+    if baseline == dedupe_strategy_name:
+        raise ValueError("baseline and dedupe strategy names must differ")
     dedupe_calls = compress_tool_output_calls(full_text, required_evidence)
     joined = "\n".join(dedupe_calls)
     if evidence_recall(joined, required_evidence) < 1.0:

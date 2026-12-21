@@ -11,6 +11,23 @@ import re
 _REPEAT_PHRASE = re.compile(r"(.+?)(?:\s*;\s*\1)+")
 
 
+def _validate_compression_options(
+    required_evidence: list[str], *, max_other_lines: int
+) -> None:
+    if not isinstance(required_evidence, list) or any(
+        not isinstance(token, str) or not token.strip() for token in required_evidence
+    ):
+        raise ValueError("required_evidence must be a list of non-empty strings")
+    if len(set(required_evidence)) != len(required_evidence):
+        raise ValueError("required_evidence must not contain duplicate strings")
+    if (
+        isinstance(max_other_lines, bool)
+        or not isinstance(max_other_lines, int)
+        or max_other_lines < 0
+    ):
+        raise ValueError("max_other_lines must be a non-negative integer")
+
+
 def collapse_repeated_phrases(text: str) -> str:
     out_lines: list[str] = []
     for line in text.splitlines():
@@ -43,6 +60,7 @@ def normalize_tool_output(text: str) -> str:
 
 def evidence_recall(text: str, required: list[str]) -> float:
     """Fraction of required substrings still present in text."""
+    _validate_compression_options(required, max_other_lines=0)
     if not required:
         return 1.0
     hits = sum(1 for token in required if token in text)
@@ -56,6 +74,7 @@ def compress_tool_output(
     max_other_lines: int = 8,
 ) -> str:
     """Return one string suitable for agent context; evidence lines first."""
+    _validate_compression_options(required_evidence, max_other_lines=max_other_lines)
     normalized = normalize_tool_output(full_text)
     if not normalized.strip():
         return full_text
@@ -90,9 +109,10 @@ def compress_tool_output_calls(
     max_calls: int = 3,
     max_other_lines: int = 8,
 ) -> list[str]:
-    """Split compressed tool output into TraceBench-style context `calls` arrays."""
-    if max_calls < 1:
-        raise ValueError("max_calls must be at least 1")
+    """Return context calls with evidence first; the call limit may drop other context."""
+    _validate_compression_options(required_evidence, max_other_lines=max_other_lines)
+    if isinstance(max_calls, bool) or not isinstance(max_calls, int) or max_calls < 1:
+        raise ValueError("max_calls must be a positive integer")
     normalized = normalize_tool_output(full_text)
     if not normalized.strip():
         return [full_text]

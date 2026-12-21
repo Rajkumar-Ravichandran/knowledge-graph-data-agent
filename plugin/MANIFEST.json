@@ -64,12 +64,28 @@
       "sha256": "683ca2a92749441388e3e4f005038daa83ac4b5167827532651795555128f2be",
       "source": "eval/__init__.py"
     },
+    "eval/build_browsecomp_discover_summary.py": {
+      "sha256": "4b420b4586fdd3ac3b390c8e326e2d9f6ec44e343278a97e4bbce76537222f08",
+      "source": "eval/build_browsecomp_discover_summary.py"
+    },
+    "eval/build_dab_discover_summary.py": {
+      "sha256": "4238ee8868a67e48a8f153a6961f3bdaeffea2e69981bd56509362d59c5f1a90",
+      "source": "eval/build_dab_discover_summary.py"
+    },
+    "eval/build_mcpmark_discover_summary.py": {
+      "sha256": "94fa39a8c074b8b828b965633f09ad2661c920a109ce13c6b4b98427226d11b5",
+      "source": "eval/build_mcpmark_discover_summary.py"
+    },
+    "eval/build_skillevaluator_discover_summary.py": {
+      "sha256": "13d36ac587393898a3046369d0835849454a4e39e7a880921e240c3bebb194ba",
+      "source": "eval/build_skillevaluator_discover_summary.py"
+    },
     "eval/context_budget_golden.json": {
       "sha256": "21603e996f18532df59d2e439f96be0b951899446ce0aeb66ed9a77da1cea9a6",
       "source": "eval/context_budget_golden.json"
     },
     "eval/export_tracebench_context.py": {
-      "sha256": "c897985394fd15f407b90e105640a19ea8f198a672ebfb51e4bc6fd52915f8ee",
+      "sha256": "cd504eec37d3c770d639d397a2f2ab70477962253335b3018d96ae0cc4cfec6b",
       "source": "eval/export_tracebench_context.py"
     },
     "eval/golden.yaml": {
@@ -1101,11 +1117,11 @@
       "source": "src/spa/util/__init__.py"
     },
     "lib/spa/util/tool_output_compress.py": {
-      "sha256": "d0588020a1ded1b51002e8e4806e02d70632e5eb71224adb0fee9bde410569e1",
+      "sha256": "40296fcc09e4b15872665f1294b72c77e2fc06d89daee7445d673700daa69f87",
       "source": "src/spa/util/tool_output_compress.py"
     },
     "lib/spa/util/tracebench_context.py": {
-      "sha256": "480213f462d2cd68c58527f47c9f61bbbc3064cb0d88f38e3889a196a316f070",
+      "sha256": "6e089d4ff983668a7cd923a7c40a9544c5b44f8144d9edd60da189888e673702",
       "source": "src/spa/util/tracebench_context.py"
     },
     "lib/spa/voc/__init__.py": {
@@ -1189,7 +1205,7 @@
       "source": "skills/business-review/SKILL.md"
     },
     "skills/causal/SKILL.md": {
-      "sha256": "6d7b8d93742fc21b761d7bcb4617f34d2b706a74a5af9aba17eda96d63f63b95",
+      "sha256": "f046a1e8c5fcfaa546938f4b0ffcc9ab06ceb38a158ee231a8a64eacea2597d1",
       "source": "skills/causal/SKILL.md"
     },
     "skills/contribute/SKILL.md": {
