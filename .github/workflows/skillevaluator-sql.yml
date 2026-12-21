@@ -13,6 +13,8 @@ on:
       - "skills/rca/**"
       - "skills/judge/**"
       - "skills/insights/**"
+      - "skills/orchestration/**"
+      - "skills/agent-hub/**"
       - ".github/workflows/skillevaluator-sql.yml"
   pull_request:
     paths:
@@ -25,6 +27,8 @@ on:
       - "skills/rca/**"
       - "skills/judge/**"
       - "skills/insights/**"
+      - "skills/orchestration/**"
+      - "skills/agent-hub/**"
       - ".github/workflows/skillevaluator-sql.yml"
 
 jobs:
@@ -33,7 +37,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        skill: [sql, kg-resolver, metrics, warehouse, stats, viz, rca, judge, insights]
+        skill:
+          - sql
+          - kg-resolver
+          - metrics
+          - warehouse
+          - stats
+          - viz
+          - rca
+          - judge
+          - insights
+          - orchestration
+          - agent-hub
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
