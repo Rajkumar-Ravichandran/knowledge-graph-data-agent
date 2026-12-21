@@ -28,6 +28,8 @@ def _load_rows(path: Path) -> dict[str, Any]:
     if not isinstance(query_results, list) or not query_results:
         raise ValueError("query_results must be a non-empty array")
     normalized: list[dict[str, Any]] = []
+    seen_query_ids: set[str] = set()
+    seen_task_ids: set[str] = set()
     for index, row in enumerate(query_results, start=1):
         where = f"query_results[{index}]"
         if not isinstance(row, dict):
@@ -38,6 +40,9 @@ def _load_rows(path: Path) -> dict[str, Any]:
         retrieved_doc_count = row.get("retrieved_doc_count")
         if not isinstance(query_id, str) or not query_id.strip():
             raise ValueError(f"{where} query_id must be a non-empty string")
+        if query_id in seen_query_ids:
+            raise ValueError(f"duplicate query_id {query_id!r}")
+        seen_query_ids.add(query_id)
         if type(success) is not bool:
             raise ValueError(f"{where} success must be a boolean")
         if not isinstance(status, str) or status not in _STATUSES:
@@ -49,6 +54,9 @@ def _load_rows(path: Path) -> dict[str, Any]:
             task_id = f"bc/query-{query_id}"
         elif not isinstance(task_id, str) or not task_id.strip():
             raise ValueError(f"{where} task_id must be a non-empty string when provided")
+        if task_id in seen_task_ids:
+            raise ValueError(f"duplicate task_id {task_id!r}")
+        seen_task_ids.add(task_id)
         out_row: dict[str, Any] = {
             "task_id": task_id,
             "query_id": query_id,
@@ -62,7 +70,9 @@ def _load_rows(path: Path) -> dict[str, Any]:
                 continue
             if key == "tool_call_total":
                 if type(val) is not int or val < 0:
-                    raise ValueError(f"{where} tool_call_total must be a non-negative int when provided")
+                    raise ValueError(
+                        f"{where} tool_call_total must be a non-negative int when provided"
+                    )
             elif not isinstance(val, str) or not val.strip():
                 raise ValueError(f"{where} failure_reason must be a non-empty string when provided")
             out_row[key] = val
@@ -108,30 +118,64 @@ def build_portable_summary(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-id", required=True)
-    parser.add_argument("--rows", type=Path, required=True, help="JSON with agent_label, retriever_label, query_results[]")
+    parser.add_argument(
+        "--rows",
+        type=Path,
+        required=True,
+        help="JSON with agent_label, retriever_label, query_results[]",
+    )
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--benchmark-name", default="BrowseComp-Plus")
     args = parser.parse_args(argv)
+    run_id = args.run_id.strip()
+    benchmark_name = args.benchmark_name.strip()
+    if not run_id:
+        print(
+            json.dumps({"status": "error", "error": "run_id must be a non-empty string"}),
+            file=sys.stderr,
+        )
+        return 1
+    if not benchmark_name:
+        print(
+            json.dumps({"status": "error", "error": "benchmark_name must be a non-empty string"}),
+            file=sys.stderr,
+        )
+        return 1
+    try:
+        if args.rows.resolve() == args.out.resolve():
+            raise ValueError("output path must not overwrite the input rows file")
+    except OSError as exc:
+        print(json.dumps({"status": "error", "error": str(exc)}, sort_keys=True), file=sys.stderr)
+        return 1
     try:
         loaded = _load_rows(args.rows)
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
         print(json.dumps({"status": "error", "error": str(exc)}, sort_keys=True), file=sys.stderr)
         return 1
     payload = build_portable_summary(
-        run_id=args.run_id,
+        run_id=run_id,
         agent_label=loaded["agent_label"],
         retriever_label=loaded["retriever_label"],
         task_results=loaded["task_results"],
         judge_mode=loaded["judge_mode"],
-        benchmark_name=args.benchmark_name,
+        benchmark_name=benchmark_name,
     )
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    print(json.dumps({
-        "status": "ok",
-        "out": str(args.out),
-        "failed_tasks": payload["summary"]["failed_tasks"],
-    }, sort_keys=True))
+    try:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    except OSError as exc:
+        print(json.dumps({"status": "error", "error": str(exc)}, sort_keys=True), file=sys.stderr)
+        return 1
+    print(
+        json.dumps(
+            {
+                "status": "ok",
+                "out": str(args.out),
+                "failed_tasks": payload["summary"]["failed_tasks"],
+            },
+            sort_keys=True,
+        )
+    )
     return 0
 
 
