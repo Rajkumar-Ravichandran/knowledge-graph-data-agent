@@ -40,7 +40,7 @@ tracebench context-benchmark /tmp/kga-context.json --json-out /tmp/report.json
 tracebench context-relai-export /tmp/kga-context.json --json-out /tmp/relai-audit.json
 ```
 
-The RELAI bundle feeds [agent-eval-loop](https://github.com/relai-ai/agent-eval-loop) discover workflows; context gates stay deterministic. See TraceBench `integrations/AGENT_EVAL_LOOP.md`.
+The RELAI bundle feeds [agent-eval-loop](https://github.com/relai-ai/agent-eval-loop) discover workflows; context gates stay deterministic. See TraceBench [`AGENT_EVAL_LOOP.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/AGENT_EVAL_LOOP.md) and [`PORTFOLIO_RELAI_STACK.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/PORTFOLIO_RELAI_STACK.md) (pending merge on TraceBench main).
 
 ## SkillEvaluator
 
