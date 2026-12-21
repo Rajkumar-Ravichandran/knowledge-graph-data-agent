@@ -13,7 +13,19 @@ pip install skillevaluator
 skillevaluator validate skills/sql --tiers 1
 ```
 
-Trajectory and tool-output retention stay in [TraceBench](https://github.com/Rajkumar-Ravichandran/TraceBench) (`context-benchmark`, `context-pr-evidence`). Failed tier-1 rollups → portable JSON → TraceBench `skillevaluator-discover-import` ([`SKILLEVALUATOR_DISCOVER.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/SKILLEVALUATOR_DISCOVER.md)). See [`integrations/SKILL_EVALUATOR.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/SKILL_EVALUATOR.md).
+Trajectory and tool-output retention stay in [TraceBench](https://github.com/Rajkumar-Ravichandran/TraceBench) (`context-benchmark`, `context-pr-evidence`). Failed tier-1 rollups → portable JSON → TraceBench `skillevaluator-discover-import` ([`SKILLEVALUATOR_DISCOVER.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/SKILLEVALUATOR_DISCOVER.md)).
+
+After CI matrix runs, merge per-skill outcomes into [`examples/skillevaluator/discover-rows-sketch.json`](../examples/skillevaluator/discover-rows-sketch.json) shape, then:
+
+```bash
+.venv/bin/python eval/build_skillevaluator_discover_summary.py \
+  --run-id kga-skills-tier1-ci \
+  --rows /tmp/skillevaluator-discover-rows.json \
+  --out /tmp/skillevaluator-portable.json
+tracebench skillevaluator-discover-import /tmp/skillevaluator-portable.json --json-out /tmp/discover.json
+```
+
+See TraceBench [`integrations/SKILL_EVALUATOR.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/SKILL_EVALUATOR.md).
 
 ## Expand
 

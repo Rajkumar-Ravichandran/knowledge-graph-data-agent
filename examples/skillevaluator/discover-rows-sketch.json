@@ -1,0 +1,18 @@
+{
+  "evaluator_version": "1.5.0",
+  "skill_results": [
+    {
+      "skill_id": "sql",
+      "success": true,
+      "tier": 1
+    },
+    {
+      "skill_id": "kg-resolver",
+      "success": false,
+      "tier": 1,
+      "severity": "high",
+      "finding_id": "harness.description_budget",
+      "failure_reason": "description exceeds harness byte budget"
+    }
+  ]
+}
