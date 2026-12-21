@@ -1,6 +1,6 @@
 ---
 name: causal
-description: Estimate the causal effect of a change, program or intervention on a support metric, as opposed to correlation or rate/mix decomposition. Use for "did the routing change cause the FCR drop", "what was the effect of the new vendor on AHT", "estimate the impact of X", "difference in differences", "event study", "treatment effect". Tier 4; requires a confirmed Modeling Brief and a sensitivity analysis before any conclusion.
+description: Estimate treatment effects on support metrics (DiD, event study, IV) with a user-confirmed modeling brief and mandatory sensitivity checks. Tier 4 causal work; not for simple RCA or one-off significance tests.
 ---
 
 # causal
@@ -13,13 +13,13 @@ need "is this difference real", use `stats`.
 
 ## Gates
 
-1. **Resolver.** `$SPA_SCRATCH/kg_resolution.md` exists and covers the outcome metric, the
-   treatment definition and the comparison group.
-2. **Modeling Brief, confirmed by the user.** Write `$SPA_SCRATCH/modeling_brief.md` before
-   any estimation. For causal work it must also state: the treatment and its start date per
-   unit, the control group and why it is comparable, the identifying assumption (parallel
-   trends, no anticipation, valid instrument, unconfoundedness), the estimator, and the
-   sensitivity check. Wait for an explicit confirmation. No confirmation, no model.
+1. **Resolver.** Run `kg-resolver` first. The scratch kg resolution output must cover the
+   outcome metric, the treatment definition and the comparison group.
+2. **Modeling Brief (human confirmation required).** Draft the modeling brief in SPA scratch
+   before any estimation and show it to the user. The brief must state: treatment and start
+   date per unit, control group and comparability, identifying assumption (parallel trends,
+   no anticipation, valid instrument, unconfoundedness), estimator, and sensitivity check.
+   Pause for explicit user approval in chat before fitting or confirming any brief.
 3. **Design check before estimation.** Plot or tabulate pre-period trends for treated and
    control units. If they diverge, say so and propose a different design rather than
    proceeding.
@@ -30,50 +30,31 @@ need "is this difference real", use `stats`.
 
 ## Choosing a method
 
-| Situation | Method |
-|---|---|
-| One treatment date, treated and untreated groups, panel data | Difference in differences with unit and time fixed effects |
-| Effect over time around the treatment | Event study (leads test for pre-trends, lags show dynamics) |
-| Units treated at different dates | Staggered DiD estimator robust to heterogeneous timing; never plain two-way fixed effects |
-| Treatment assigned by observable characteristics | Propensity score matching or weighting, with balance checks |
-| A variable shifts treatment but not the outcome directly | Instrumental variables (2SLS), with first-stage strength reported |
-| Many confounders, heterogeneous effects of interest | Double machine learning (optional dependency) |
+- Panel with one treatment date: difference in differences with unit and time fixed effects.
+- Dynamics around treatment: event study (leads for pre-trends, lags for post effects).
+- Staggered adoption: staggered DiD robust to heterogeneous timing (not plain two-way FE).
+- Selection on observables: propensity score matching or weighting with balance checks.
+- Instrument satisfies exclusion: IV / 2SLS with first-stage strength reported.
+- Many confounders: double machine learning when the optional stats dependency is available.
 
-Sensitivity: for DiD and event studies, show how large a violation of parallel trends would
-overturn the result; for selection-on-observables designs, report how strong an unobserved
-confounder would have to be to explain the effect away.
-
-See `knowledge_graph/methodology/analysis-patterns/causal-analysis-workflow.md` for the full
-step table (model → pull → design check → estimate → sensitivity → judge → evidence log).
+Sensitivity: for DiD and event studies, report how large a parallel-trends violation would
+overturn the result; for selection-on-observables designs, report E-values or robustness
+values as appropriate.
 
 ## Steps
 
 1. Build the panel (unit by period, with treatment flag and volume) through the executor
    (`spa sql`), using the resolution's tables and mandatory filters. Save the SQL.
 2. Run the design check (gate 3).
-3. Fit the estimator from the confirmed brief. The library enforces the gate in code: every
-   estimator takes a `ModelingBrief` and refuses to run until it is confirmed and names the
-   same method.
-
-   ```python
-   from spa.analytics.causal import ModelingBrief, did_twfe, event_study, staggered_did
-
-   brief = ModelingBrief(question="...", estimand="ATT", method="did",
-                         treatment="treated", outcome="fcr_rate", unit="agent_id", time="week",
-                         assumptions=["parallel trends", "no anticipation"])
-   print(brief.to_markdown())        # show this to the user
-   brief.confirm(by="<the user who confirmed>")   # only after an explicit yes
-   ```
-
-   Methods: `did_twfe`, `event_study`, `staggered_did`, `psm_att`, `iv_2sls`, and `dml`
-   (needs the optional `stats` dependency group). Run Python through the repository
-   environment, or `"${CLAUDE_PLUGIN_ROOT}/scripts/spa-python"` in a plugin install. If a
+3. Fit the estimator from the user-approved brief using the spa analytics causal helpers
+   (ModelingBrief, did_twfe, event_study, staggered_did as named in the brief).
+   Show the brief markdown to the user and obtain explicit chat approval before fitting. If a
    method or dependency is missing, stop and say which.
 4. Run the sensitivity check (`robustness_value` for regression-style estimates, `e_value` or
    `e_value_from_smd` for selection-on-observables designs, the event-study leads for
    pre-trends). Report where the conclusion flips.
 5. Write the section and run `spa judge` on the deliverable.
-6. **Evidence log:** append a row under `causal-dag` → Evidence Log with effect, diagnostics
+6. **Evidence log:** append a row under `causal-dag` / Evidence Log with effect, diagnostics
    (RV / E-value / pre-trend), and confidence update. Structural DAG changes go through
    `contribute`, not direct edits.
 
@@ -83,4 +64,5 @@ step table (model → pull → design check → estimate → sensitivity → jud
 3.7, for partner_b agents after the change"); `## Method` with design, estimator, treated and
 control counts, periods and assumptions; `## Evidence` with the estimate table and the
 pre-trend check; `## Caveats` with the sensitivity result and anything the design cannot rule
-out. Never write "caused" when the sensitivity check shows the result is fragile.
+out. When the sensitivity check shows a fragile result, describe uncertainty instead of
+   claiming certainty.

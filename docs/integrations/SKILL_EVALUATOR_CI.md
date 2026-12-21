@@ -1,6 +1,6 @@
 # SkillEvaluator CI (NVIDIA trend)
 
-Pilot workflow: [`.github/workflows/skillevaluator-sql.yml`](../../.github/workflows/skillevaluator-sql.yml) runs **tier-1** static checks on eleven skills: `sql`, `kg-resolver`, `metrics`, `warehouse`, `stats`, `viz`, `rca`, `judge`, `insights`, `orchestration`, and `agent-hub` (matrix). Skills such as `causal` are added only after local `skillevaluator validate skills/<name> --tiers 1` passes.
+Pilot workflow: [`.github/workflows/skillevaluator-sql.yml`](../../.github/workflows/skillevaluator-sql.yml) runs **tier-1** static checks on twelve skills, including `causal` (matrix). Add more only after local `skillevaluator validate skills/<name> --tiers 1` passes.
 
 ## Why a pilot
 
