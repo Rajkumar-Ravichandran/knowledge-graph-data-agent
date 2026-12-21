@@ -38,7 +38,9 @@ def _load_rows(path: Path) -> dict[str, Any]:
             if not isinstance(dataset, str) or not dataset.strip():
                 raise ValueError(f"{where} dataset must be a non-empty string when task_id omitted")
             if not isinstance(query_id, str) or not query_id.strip():
-                raise ValueError(f"{where} query_id must be a non-empty string when task_id omitted")
+                raise ValueError(
+                    f"{where} query_id must be a non-empty string when task_id omitted"
+                )
             task_id = f"{dataset}/query{query_id}"
         elif not isinstance(task_id, str) or not task_id.strip():
             raise ValueError(f"{where} task_id must be a non-empty string when provided")
@@ -109,7 +111,9 @@ def build_portable_summary(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-id", required=True)
-    parser.add_argument("--rows", type=Path, required=True, help="JSON with agent_label and query_results[]")
+    parser.add_argument(
+        "--rows", type=Path, required=True, help="JSON with agent_label and query_results[]"
+    )
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--benchmark-name", default="DataAgentBench")
     args = parser.parse_args(argv)
@@ -127,11 +131,16 @@ def main(argv: list[str] | None = None) -> int:
     )
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    print(json.dumps({
-        "status": "ok",
-        "out": str(args.out),
-        "failed_tasks": payload["summary"]["failed_tasks"],
-    }, sort_keys=True))
+    print(
+        json.dumps(
+            {
+                "status": "ok",
+                "out": str(args.out),
+                "failed_tasks": payload["summary"]["failed_tasks"],
+            },
+            sort_keys=True,
+        )
+    )
     return 0
 
 

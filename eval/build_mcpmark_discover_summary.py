@@ -47,7 +47,9 @@ def _load_rows(path: Path) -> dict[str, Any]:
         verification_error = row.get("verification_error")
         if verification_error is not None:
             if not isinstance(verification_error, str) or not verification_error.strip():
-                raise ValueError(f"{where} verification_error must be a non-empty string when provided")
+                raise ValueError(
+                    f"{where} verification_error must be a non-empty string when provided"
+                )
             out_row["verification_error"] = verification_error
         normalized.append(out_row)
     return {
@@ -103,12 +105,17 @@ def main(argv: list[str] | None = None) -> int:
     )
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    print(json.dumps({
-        "status": "ok",
-        "out": str(args.out),
-        "failed_tasks": payload["summary"]["failed_tasks"],
-        "mcpmark_verified": payload["mcpmark_verified"],
-    }, sort_keys=True))
+    print(
+        json.dumps(
+            {
+                "status": "ok",
+                "out": str(args.out),
+                "failed_tasks": payload["summary"]["failed_tasks"],
+                "mcpmark_verified": payload["mcpmark_verified"],
+            },
+            sort_keys=True,
+        )
+    )
     return 0
 
 
