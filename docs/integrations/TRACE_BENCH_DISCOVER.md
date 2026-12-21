@@ -1,6 +1,6 @@
 # TraceBench discover compose (warehouse agents)
 
-KGA pins **tool-output retention** via `export_tracebench_context.py` and SkillEvaluator tier-1. TraceBench adds **offline discover imports** when external harness runs fail tasks (no live τ-bench / Harbor / sandboxes in KGA CI).
+KGA pins **tool-output retention** via `export_tracebench_context.py` and SkillEvaluator tier-1. TraceBench adds **offline discover imports** when external harness runs fail tasks (no live τ-bench / Harbor / sandboxes in KGA CI). Terminal-Bench / Harbor import path picker: TraceBench [`TERMINAL_BENCH_COMPOSE.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/TERMINAL_BENCH_COMPOSE.md).
 
 ## Compose order
 
