@@ -49,4 +49,3 @@ def test_quality_profile_cli_rejects_duplicate_csv_headers(tmp_path):
     path.write_text("amount,amount\n1,2\n", encoding="utf-8")
 
     assert main(["quality", "profile", "--csv", str(path), "--column", "amount"]) == 1
-
