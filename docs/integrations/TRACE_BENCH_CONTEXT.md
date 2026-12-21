@@ -1,0 +1,28 @@
+# TraceBench context integration
+
+[KGA](https://github.com/Rajkumar-Ravichandran/knowledge-graph-data-agent) agents can emit **large SQL or tool payloads**. Trending repos compress that text before it hits the model; our twist keeps **metric- or KG-defined evidence** and measures retention, not token marketing.
+
+## Local helper
+
+```python
+from spa.util.tool_output_compress import compress_tool_output, evidence_recall
+
+required = ["fcr_rate", "mandatory_filter: exclude_qa"]
+compressed = compress_tool_output(raw_tool_text, required)
+assert evidence_recall(compressed, required) == 1.0
+```
+
+Implementation mirrors the TraceBench `log-dedupe` strategy ([TraceBench PR #79](https://github.com/Rajkumar-Ravichandran/TraceBench/pull/79), `integrations/HEADROOM.md`).
+
+## Regression eval (offline)
+
+```bash
+make setup
+.venv/bin/python -m pytest tests/test_tool_output_compress.py -q
+```
+
+For full context-strategy gates, export representative tool dumps into a TraceBench `context-benchmark.json` and run `tracebench context-augment-log-dedupe`.
+
+## SkillEvaluator
+
+NVIDIA [SkillEvaluator](https://github.com/NVIDIA/SkillEvaluator) targets skill **folders**; KGA skills should pass tier-1 static checks before release. Trajectory and tool-output gates stay in TraceBench. See TraceBench `integrations/SKILL_EVALUATOR.md`.
