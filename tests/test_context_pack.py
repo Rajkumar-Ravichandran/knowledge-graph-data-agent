@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from mcp_server.context_pack import _tokens, budget_metric_context
 
 
@@ -100,6 +102,24 @@ def test_budget_returns_error_for_malformed_optional_sections():
     assert budget_metric_context(context, max_chars=2400)["error"] == (
         "segments items must be objects or strings"
     )
+
+
+@pytest.mark.parametrize(
+    ("items", "message"),
+    [
+        ([{"title": "missing id"}], "segments item 1 needs a non-empty string id"),
+        ([{"id": "  "}], "segments item 1 needs a non-empty string id"),
+        ([{"id": 7}], "segments item 1 needs a non-empty string id"),
+        ([{"id": "same"}, {"id": "same"}], "segments contains duplicate id 'same'"),
+        (["same", "same"], "segments contains duplicate id 'same'"),
+        ([{"id": "same"}, "same"], "segments contains duplicate id 'same'"),
+    ],
+)
+def test_budget_rejects_optional_items_without_unique_retrievable_ids(items, message):
+    context = _context()
+    context["segments"] = items
+
+    assert budget_metric_context(context, max_chars=2400)["error"] == message
 
 
 def test_budget_output_is_deterministic():
