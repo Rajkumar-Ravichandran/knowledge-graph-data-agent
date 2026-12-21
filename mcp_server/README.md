@@ -37,6 +37,22 @@ Register it with your MCP client. `.mcp.json.example` at the repo root has a rea
 }
 ```
 
+### Serve a portable graph snapshot
+
+Pack and verify a graph before you share it:
+
+```bash
+spa kg pack --out ./knowledge.spakg
+spa kg verify ./knowledge.spakg
+python -m mcp_server --bundle ./knowledge.spakg
+```
+
+Bundle mode checks the complete archive and graph before it starts. It serves a private
+temporary copy as a fixed read-only snapshot. It does not watch the source file or allow
+`kg_stage_draft`. The `kg_bundle_info` tool returns the content digest and node counts for
+the snapshot used by this session. The digest checks integrity. It does not prove who made
+the bundle. Stop and restart the MCP process to serve a different bundle.
+
 The server validates every tool call against its advertised input schema before dispatch. It
 checks required fields, types, enum values, numeric bounds and unexpected top-level fields.
 Invalid calls return an error and do not reach the graph store or draft writer.
@@ -52,6 +68,7 @@ Invalid calls return an error and do not reach the graph store or draft writer.
 | `kg_list_by_type` | All nodes of a type |
 | `kg_stats` | Node counts by type, edge counts by relationship |
 | `kg_stage_draft` | Writes a proposal to `knowledge_graph/_staged/`; never edits live nodes |
+| `kg_bundle_info` | Verified digest and counts for a bundle-backed read-only session |
 | `kg_cypher` | Neo4j backend only. Read-only Cypher; write clauses are rejected |
 
 Names and aliases both work as ids: `kg_get_metric_context {"metric": "fcr"}` resolves the

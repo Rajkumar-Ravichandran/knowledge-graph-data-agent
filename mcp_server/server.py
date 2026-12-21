@@ -13,15 +13,73 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
+import stat
 import sys
+import tempfile
+import zipfile
 from pathlib import Path
 from typing import Any
 
 from mcp_server.kgstore import BaseStore, MarkdownStore, default_kg_root
 from mcp_server.tools import TOOL_SPECS, available_tools, call_tool
+from spa.errors import SpaError
+from spa.kg.bundle import MAX_ARCHIVE_BYTES, verify_knowledge_bundle
 
 SERVER_NAME = "spa-kg"
 log = logging.getLogger(SERVER_NAME)
+
+
+class BundleStore(MarkdownStore):
+    """Read-only MCP view of one verified, immutable knowledge bundle."""
+
+    read_only = True
+
+    def __init__(self, bundle_path: Path):
+        self._temporary = tempfile.TemporaryDirectory(prefix="spa-kg-mcp-bundle-")
+        try:
+            self._load_bundle(bundle_path)
+        except Exception:
+            self._temporary.cleanup()
+            raise
+
+    def _load_bundle(self, bundle_path: Path) -> None:
+        root = Path(self._temporary.name)
+        copied_bundle = root / "source.spakg"
+        source = Path(bundle_path).expanduser()
+        try:
+            fd = os.open(source, os.O_RDONLY | os.O_NOFOLLOW)
+        except OSError as exc:
+            raise SpaError("bundle path must be a regular file, not a symlink") from exc
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode):
+                raise SpaError("bundle path must be a regular file")
+            if not info.st_size or info.st_size > MAX_ARCHIVE_BYTES:
+                raise SpaError("bundle file is empty or above the compressed size limit")
+            with os.fdopen(os.dup(fd), "rb") as stream:
+                payload = stream.read(MAX_ARCHIVE_BYTES + 1)
+            if len(payload) > MAX_ARCHIVE_BYTES:
+                raise SpaError("bundle file is above the compressed size limit")
+            copied_bundle.write_bytes(payload)
+        finally:
+            os.close(fd)
+        self.bundle_info = verify_knowledge_bundle(copied_bundle)
+        graph_root = root / "knowledge_graph"
+        graph_root.mkdir()
+        with zipfile.ZipFile(copied_bundle) as archive:
+            manifest = json.loads(archive.read("manifest.json"))
+            for entry in manifest["files"]:
+                relative = entry["path"]
+                destination = graph_root / relative
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                destination.write_bytes(archive.read(f"knowledge_graph/{relative}"))
+        copied_bundle.unlink()
+        self.root = graph_root
+        super().__init__(graph_root)
+
+    def close(self) -> None:
+        self._temporary.cleanup()
 
 
 def _sdk_server_class():
@@ -85,6 +143,12 @@ def build_server(store: BaseStore, kg_root: Path):
     def kg_stats() -> str:
         return run("kg_stats")
 
+    if "kg_bundle_info" in descriptions:
+
+        @register
+        def kg_bundle_info() -> str:
+            return run("kg_bundle_info")
+
     @register
     def kg_stage_draft(
         type: str,
@@ -119,19 +183,36 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m mcp_server", description=__doc__.split("\n")[0])
     ap.add_argument("--backend", choices=["markdown", "neo4j"], default="markdown")
     ap.add_argument(
+        "--bundle", type=Path, default=None, help="serve one verified bundle as read-only"
+    )
+    ap.add_argument(
         "--kg-root", type=Path, default=None, help="default: $SPA_KG_ROOT or ./knowledge_graph"
     )
     ap.add_argument("--list-tools", action="store_true", help="print tool specs as JSON and exit")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, stream=sys.stderr, format="%(name)s %(message)s")
 
+    if args.bundle and args.backend != "markdown":
+        ap.error("--bundle cannot be combined with --backend neo4j")
     if args.list_tools:
         print(json.dumps(TOOL_SPECS, indent=1))
         return 0
-    kg_root = Path(args.kg_root or default_kg_root())
-    store = make_store(args.backend, kg_root)
-    log.info("serving %s backend over %s", store.backend, kg_root)
-    build_server(store, kg_root).run("stdio")
+    if args.bundle:
+        store = BundleStore(args.bundle)
+        kg_root = store.root
+        log.info(
+            "serving verified bundle %s over read-only MCP",
+            store.bundle_info["content_root_sha256"],
+        )
+    else:
+        kg_root = Path(args.kg_root or default_kg_root())
+        store = make_store(args.backend, kg_root)
+        log.info("serving %s backend over %s", store.backend, kg_root)
+    try:
+        build_server(store, kg_root).run("stdio")
+    finally:
+        if isinstance(store, BundleStore):
+            store.close()
     return 0
 
 
