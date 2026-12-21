@@ -143,6 +143,17 @@ def cmd_data(a: argparse.Namespace) -> int:
 def cmd_kg(a: argparse.Namespace) -> int:
     from spa.kg import load_graph
 
+    if a.kg_cmd == "export-ossie":
+        from spa.kg.ossie import export_ossie
+        from spa.kg.validate import validate
+
+        validation = validate()
+        if not validation.ok(strict=True):
+            raise SpaError(
+                "cannot export an invalid knowledge graph; run `spa kg validate --strict`"
+            )
+        print(json.dumps(export_ossie(load_graph(), a.out), indent=2, sort_keys=True))
+        return 0
     if a.kg_cmd == "pack":
         from spa.kg.bundle import pack_knowledge_graph
         from spa.paths import KG_ROOT
@@ -537,6 +548,37 @@ def cmd_quality_drift(a: argparse.Namespace) -> int:
     return 1 if report.status == "fail" else 0
 
 
+def cmd_quality_profile(a: argparse.Namespace) -> int:
+    import pandas as pd
+
+    from spa.analytics.data_quality import numeric_profile
+
+    try:
+        frame = _read_drift_cohort(a.csv, pd)
+        result = numeric_profile(
+            frame,
+            a.column,
+            minimum=a.minimum,
+            maximum=a.maximum,
+            outlier_z=None if a.no_outliers else a.outlier_z,
+        )
+    except (OSError, ValueError) as exc:
+        raise SpaError(f"could not profile CSV column: {exc}") from exc
+    payload = {
+        "check": result.check,
+        "status": result.status,
+        "detail": result.detail,
+        "value": result.value,
+        "findings": result.data.to_dict(orient="records") if result.data is not None else [],
+    }
+    print(
+        json.dumps(payload, indent=2, default=str)
+        if a.json
+        else f"{result.status.upper()}: {result.detail}"
+    )
+    return 1 if result.status == "fail" else 0
+
+
 def _read_drift_cohort(path: str, pandas_module):
     """Reject duplicate raw CSV headers before pandas silently renames them."""
     header_frame = pandas_module.read_csv(
@@ -643,6 +685,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     k = sub.add_parser("kg", help="knowledge graph")
     ksub = k.add_subparsers(dest="kg_cmd", required=True)
+    ossie = ksub.add_parser(
+        "export-ossie", help="export supported tables and metrics as Apache Ossie YAML"
+    )
+    ossie.add_argument(
+        "--out", required=True, help="new .ossie.yaml path; existing files are preserved"
+    )
     v = ksub.add_parser("validate", help="validate nodes against SCHEMA.md")
     v.add_argument("--strict", action="store_true", help="warnings fail too (except staleness)")
     v.add_argument(
@@ -795,6 +843,23 @@ def build_parser() -> argparse.ArgumentParser:
     drift.add_argument("--min-effect", type=float, default=0.1, help="minimum practical effect")
     drift.add_argument("--json", action="store_true", help="machine-readable report")
     drift.set_defaults(fn=cmd_quality_drift)
+    profile = quality_sub.add_parser(
+        "profile", help="check numeric bounds and robust outliers in a CSV"
+    )
+    profile.add_argument("--csv", required=True, help="local CSV file")
+    profile.add_argument("--column", required=True, help="numeric column to check")
+    profile.add_argument("--minimum", type=float, help="inclusive minimum value")
+    profile.add_argument("--maximum", type=float, help="inclusive maximum value")
+    profile.add_argument(
+        "--outlier-z", type=float, default=6.0, help="robust MAD outlier threshold"
+    )
+    profile.add_argument(
+        "--no-outliers", action="store_true", help="disable statistical outlier warnings"
+    )
+    profile.add_argument(
+        "--json", action="store_true", help="machine-readable report with findings"
+    )
+    profile.set_defaults(fn=cmd_quality_profile)
 
     e = sub.add_parser(
         "eval",

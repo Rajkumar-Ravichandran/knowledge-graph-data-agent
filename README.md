@@ -261,7 +261,10 @@ automated production gate.
 For explicit numeric bounds and robust outlier screening in Python, use
 `spa.analytics.data_quality.numeric_profile(frame, "amount", minimum=0, maximum=100)`.
 Bounds fail when values are outside the inclusive range. Missing, non-numeric and infinite
-values fail. Median-absolute-deviation outliers warn and include sample rows. Add checks to
+values fail. Outlier screening uses median absolute deviation, with an interquartile-range
+fallback when MAD is zero. If both scales are zero for a non-constant column, the check warns
+that outlier detection is not evaluable instead of reporting a pass. Detected outliers warn and
+include sample rows. Add checks to
 `run_checks(..., numeric_bounds={"amount": (0, 100)})` when you want them in a composite report.
 Outlier screening is a review signal, not a claim that a value is wrong.
 For a knowledge-graph table, pass `numeric_bounds={"amount": (0, 100)}` to

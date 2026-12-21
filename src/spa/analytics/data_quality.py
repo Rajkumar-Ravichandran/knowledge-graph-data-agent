@@ -275,9 +275,11 @@ def numeric_profile(
 ) -> CheckResult:
     """Check numeric bounds and robust outliers without changing the input.
 
-    Bounds are hard failures. Outliers use the median absolute deviation and produce a warning.
-    Non-numeric, infinite, and missing values are reported separately. A constant column has no
-    outliers. Set ``outlier_z=None`` to disable the statistical check.
+    Bounds are hard failures. Outliers use the median absolute deviation, with an interquartile
+    range fallback when MAD is zero. If both scales are zero for a non-constant column, the
+    outlier check warns that it cannot assess the data. Non-numeric, infinite, and missing values
+    are reported separately. A constant column has no outliers. Set ``outlier_z=None`` to disable
+    the statistical check.
     """
     for value, name in ((minimum, "minimum"), (maximum, "maximum")):
         if value is not None and (
@@ -306,14 +308,37 @@ def numeric_profile(
     above = int(np.sum(values > maximum)) if maximum is not None else 0
     median = float(np.median(values))
     mad = float(np.median(np.abs(values - median)))
+    q1, q3 = np.quantile(values, [0.25, 0.75])
+    iqr = float(q3 - q1)
     outlier_mask = np.zeros(len(values), dtype=bool)
-    if outlier_z is not None and mad > 0:
-        outlier_mask = np.abs(values - median) / (1.4826 * mad) > outlier_z
+    outlier_method = "disabled" if outlier_z is None else "median_absolute_deviation"
+    outlier_evaluable: bool | None = None if outlier_z is None else True
+    if outlier_z is not None:
+        if mad > 0:
+            outlier_mask = np.abs(values - median) / (1.4826 * mad) > outlier_z
+        elif np.all(values == median):
+            outlier_method = "constant"
+        elif iqr > 0:
+            outlier_method = "interquartile_range"
+            outlier_mask = np.abs(values - median) / (iqr / 1.349) > outlier_z
+        else:
+            outlier_method = "not_evaluable"
+            outlier_evaluable = False
     outliers = values[outlier_mask]
-    status: Status = "fail" if invalid_count or below or above else ("warn" if len(outliers) else "pass")
+    status: Status = (
+        "fail"
+        if invalid_count or below or above
+        else ("warn" if len(outliers) or outlier_evaluable is False else "pass")
+    )
+    if outlier_evaluable is None:
+        outlier_detail = "outlier check disabled"
+    elif outlier_evaluable:
+        outlier_detail = f"{len(outliers)} robust outlier(s)"
+    else:
+        outlier_detail = "outlier check not evaluable because MAD and IQR are zero"
     detail = (
         f"{len(values)} finite value(s); {invalid_count} missing/invalid; "
-        f"{below} below minimum; {above} above maximum; {len(outliers)} robust outlier(s)"
+        f"{below} below minimum; {above} above maximum; {outlier_detail}"
     )
     records = []
     for index, value in zip(df.index[finite], values, strict=True):
@@ -324,11 +349,25 @@ def numeric_profile(
         for idx, value in zip(df.index[finite][outlier_mask], outliers, strict=True)
     )
     return CheckResult(
-        f"numeric:{column}", status, detail,
-        {"count": len(values), "missing_or_invalid": invalid_count, "below_minimum": below,
-         "above_maximum": above, "outliers": len(outliers), "median": median, "mad": mad},
+        f"numeric:{column}",
+        status,
+        detail,
+        {
+            "count": len(values),
+            "missing_or_invalid": invalid_count,
+            "below_minimum": below,
+            "above_maximum": above,
+            "outliers": len(outliers),
+            "median": median,
+            "mad": mad,
+            "iqr": iqr,
+            "outlier_method": outlier_method,
+            "outlier_evaluable": outlier_evaluable,
+        },
         pd.DataFrame(records) if records else None,
     )
+
+
 # ---------------------------------------------------------------------------
 # Volume anomalies
 # ---------------------------------------------------------------------------

@@ -115,6 +115,39 @@ def test_numeric_profile_reports_invalid_and_constant_values():
     assert invalid.value["missing_or_invalid"] == 3
     assert constant.status == "pass"
     assert constant.value["outliers"] == 0
+    assert constant.value["outlier_method"] == "constant"
+
+
+def test_numeric_profile_uses_iqr_when_mad_is_zero():
+    frame = pd.DataFrame({"x": [0, 0, 0, 0, 0, 1, 2, 3, 1000]})
+
+    result = dq.numeric_profile(frame, "x")
+
+    assert result.status == "warn"
+    assert result.value["mad"] == 0
+    assert result.value["outlier_method"] == "interquartile_range"
+    assert result.value["outliers"] == 1
+
+
+def test_numeric_profile_warns_when_no_robust_scale_is_available():
+    frame = pd.DataFrame({"x": [0] * 99 + [1000]})
+
+    result = dq.numeric_profile(frame, "x")
+
+    assert result.status == "warn"
+    assert result.value["outliers"] == 0
+    assert result.value["outlier_method"] == "not_evaluable"
+    assert result.value["outlier_evaluable"] is False
+    assert "not evaluable" in result.detail
+
+
+def test_numeric_profile_reports_when_outlier_check_is_disabled():
+    result = dq.numeric_profile(pd.DataFrame({"x": [0] * 99 + [1000]}), "x", outlier_z=None)
+
+    assert result.status == "pass"
+    assert result.value["outlier_method"] == "disabled"
+    assert result.value["outlier_evaluable"] is None
+    assert "outlier check disabled" in result.detail
 
 
 @pytest.mark.parametrize(
@@ -132,7 +165,9 @@ def test_numeric_profile_rejects_invalid_rules(kwargs, message):
 
 def test_run_checks_accepts_explicit_numeric_bounds():
     report = dq.run_checks(
-        pd.DataFrame({"amount": [1, 2, 200]}), flag_column=None, volume=False,
+        pd.DataFrame({"amount": [1, 2, 200]}),
+        flag_column=None,
+        volume=False,
         numeric_bounds={"amount": (0, 100)},
     )
 
