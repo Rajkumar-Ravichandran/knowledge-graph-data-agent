@@ -1,5 +1,6 @@
 import json
 import re
+from pathlib import Path
 
 import duckdb
 import pandas as pd
@@ -11,7 +12,7 @@ from spa.data.generate import GROUND_TRUTH, Config, build_tables, write_warehous
 from spa.errors import SpaError
 from spa.evals.baseline import answer
 from spa.evals.runner import compare_results, run_all
-from spa.scaffold import draft_table_node, new_domain
+from spa.scaffold import draft_table_node, draft_unity_catalog_table, new_domain
 
 
 @pytest.mark.parametrize("fmt", ["table", "json", "csv"])
@@ -358,6 +359,146 @@ def test_new_domain_and_table_draft(tmp_path, spa_env):
     assert "csat_score" in text and "TODO" in text
     with pytest.raises(ValueError):
         draft_table_node("surveys; drop table x", root=root)
+
+
+def test_unity_catalog_table_metadata_is_staged_for_human_review(tmp_path, monkeypatch):
+    import json
+
+    from spa import scaffold
+
+    payload = {
+        "full_name": "unity.support.events",
+        "comment": "One row per recorded support event.",
+        "columns": [
+            {"name": "event_id", "type_text": "BIGINT", "comment": "Stable event key."},
+            {"name": "event_time", "type_text": "TIMESTAMP", "comment": "Event time."},
+            {"name": "payload", "type_name": "STRING"},
+        ],
+    }
+    seen = {}
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def read(self, size):
+            assert size == scaffold._UC_RESPONSE_LIMIT + 1
+            return json.dumps(payload).encode()
+
+    def fake_urlopen(request, timeout):
+        seen["request"] = request
+        seen["timeout"] = timeout
+        return Response()
+
+    monkeypatch.setattr(scaffold, "urlopen", fake_urlopen)
+    path = draft_unity_catalog_table(
+        "unity.support.events",
+        domain="billing",
+        root=tmp_path / "kg",
+    )
+
+    draft = path.read_text(encoding="utf-8")
+    assert seen["request"].method == "GET"
+    assert seen["request"].full_url == (
+        "http://127.0.0.1:8080/api/2.1/unity-catalog/tables/unity.support.events"
+    )
+    assert seen["request"].get_header("Authorization") is None
+    assert seen["timeout"] == 5
+    assert "target_node: domains/billing/tables/events.md" in draft
+    assert "full_name: unity.support.events" in draft
+    assert "Stable event key." in draft and "Unity Catalog type: BIGINT" in draft
+    assert "TODO (Unity Catalog type: STRING)" in draft
+    assert "One row per recorded support event." in draft
+    assert "change_type: new" in draft
+
+
+@pytest.mark.parametrize(
+    "table,base_url,message",
+    [
+        ("unity.support", "http://127.0.0.1:8080", "catalog.schema.table"),
+        (
+            "unity.support.events",
+            "http://user:secret@127.0.0.1:8080",
+            "without credentials",
+        ),
+    ],
+)
+def test_unity_catalog_metadata_rejects_unsafe_names_and_urls(table, base_url, message):
+    with pytest.raises(ValueError, match=message):
+        draft_unity_catalog_table(table, base_url=base_url)
+
+
+def test_unity_catalog_metadata_rejects_duplicate_json_keys(tmp_path, monkeypatch):
+    from spa import scaffold
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def read(self, _size):
+            return b'{"full_name":"unity.support.events","full_name":"other", "columns": []}'
+
+    monkeypatch.setattr(scaffold, "urlopen", lambda *_args, **_kwargs: Response())
+    with pytest.raises(ValueError, match="invalid or duplicate-key JSON"):
+        draft_unity_catalog_table("unity.support.events", root=tmp_path / "kg")
+
+
+def test_unity_catalog_metadata_rejects_duplicate_columns_before_staging(tmp_path, monkeypatch):
+    from spa import scaffold
+
+    payload = {
+        "full_name": "unity.support.events",
+        "columns": [
+            {"name": "event_id", "type_text": "BIGINT"},
+            {"name": "event_id", "type_text": "STRING"},
+        ],
+    }
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def read(self, _size):
+            return json.dumps(payload).encode()
+
+    monkeypatch.setattr(scaffold, "urlopen", lambda *_args, **_kwargs: Response())
+    root = tmp_path / "kg"
+    with pytest.raises(ValueError, match="duplicate column"):
+        draft_unity_catalog_table("unity.support.events", root=root)
+    assert not (root / "_staged").exists()
+
+
+def test_unity_catalog_cli_uses_review_staging_and_reports_human_steps(monkeypatch, capsys):
+    from spa import scaffold
+
+    monkeypatch.setattr(
+        scaffold,
+        "draft_unity_catalog_table",
+        lambda table, **kwargs: Path("knowledge_graph/_staged/events.md"),
+    )
+    status = main([
+        "kg",
+        "draft-unity-catalog-table",
+        "unity.support.events",
+        "--base-url",
+        "http://localhost:8080",
+        "--domain",
+        "billing",
+    ])
+
+    output = capsys.readouterr().out
+    assert status == 0
+    assert "knowledge_graph/_staged/events.md" in output
+    assert "spa kg review approve events" in output
 
 
 def test_baseline_agent_and_result_comparison(graph):

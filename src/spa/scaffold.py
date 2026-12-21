@@ -9,8 +9,12 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 import re
 from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.parse import quote, urlsplit
+from urllib.request import Request, urlopen
 
 from spa.kg import review
 from spa.paths import KG_ROOT
@@ -19,6 +23,9 @@ from spa.sql.guard import check_read_only
 
 DOMAIN_DIRS = ("metrics", "tables", "segments", "dimensions", "sql-patterns", "lexicon")
 _NAME = re.compile(r"^[a-z][a-z0-9\-]*$")
+_UC_TABLE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*){2}$")
+_UC_BASE_URL = "http://127.0.0.1:8080/api/2.1/unity-catalog"
+_UC_RESPONSE_LIMIT = 1_048_576
 
 README = """# Domain: {name}
 
@@ -79,3 +86,108 @@ def draft_table_node(
     return review.stage(
         meta, body, f"{prefix}tables/{node_id}.md", "new", f"introspected from {backend.name}", root
     )
+
+
+def draft_unity_catalog_table(
+    full_name: str,
+    *,
+    base_url: str = _UC_BASE_URL,
+    domain: str | None = None,
+    root: Path | None = None,
+) -> Path:
+    """Stage a Unity Catalog table definition from its read-only REST metadata."""
+    if not isinstance(full_name, str) or not _UC_TABLE.fullmatch(full_name):
+        raise ValueError("Unity Catalog table name must use catalog.schema.table identifiers")
+    if not isinstance(base_url, str):
+        raise ValueError("Unity Catalog base URL must be an HTTP or HTTPS URL")
+    parsed = urlsplit(base_url)
+    if (
+        parsed.scheme not in {"http", "https"}
+        or not parsed.netloc
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ValueError("Unity Catalog base URL must be an HTTP or HTTPS URL without credentials")
+    endpoint = base_url.rstrip("/")
+    if not endpoint.endswith("/api/2.1/unity-catalog"):
+        endpoint += "/api/2.1/unity-catalog"
+    url = f"{endpoint}/tables/{quote(full_name, safe='')}"
+    request = Request(url, headers={"Accept": "application/json"}, method="GET")
+    try:
+        with urlopen(request, timeout=5) as response:
+            raw = response.read(_UC_RESPONSE_LIMIT + 1)
+    except HTTPError as error:
+        raise ValueError(f"Unity Catalog returned HTTP {error.code}") from None
+    except (URLError, TimeoutError, OSError):
+        raise ValueError("Could not read table metadata from Unity Catalog") from None
+    if len(raw) > _UC_RESPONSE_LIMIT:
+        raise ValueError("Unity Catalog table metadata exceeds the 1 MiB response limit")
+    try:
+        payload = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_json_object)
+    except (UnicodeError, json.JSONDecodeError, ValueError):
+        raise ValueError("Unity Catalog returned invalid or duplicate-key JSON") from None
+    if not isinstance(payload, dict):
+        raise ValueError("Unity Catalog table response must be a JSON object")
+    returned_name = payload.get("full_name")
+    if returned_name is not None and returned_name != full_name:
+        raise ValueError("Unity Catalog returned metadata for a different table")
+    raw_columns = payload.get("columns")
+    if not isinstance(raw_columns, list) or not raw_columns:
+        raise ValueError("Unity Catalog table response must contain a non-empty columns array")
+
+    columns: dict[str, str] = {}
+    for column in raw_columns:
+        if not isinstance(column, dict):
+            raise ValueError("Unity Catalog table columns must be JSON objects")
+        name = column.get("name")
+        type_text = column.get("type_text") or column.get("type_name")
+        if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
+            raise ValueError("Unity Catalog returned an unsupported column name")
+        if name in columns:
+            raise ValueError(f"Unity Catalog returned duplicate column {name!r}")
+        if not isinstance(type_text, str) or not type_text.strip():
+            raise ValueError(f"Unity Catalog did not provide a type for column {name!r}")
+        comment = column.get("comment")
+        description = comment.strip() if isinstance(comment, str) and comment.strip() else "TODO"
+        columns[name] = f"{description} (Unity Catalog type: {type_text.strip()})"
+
+    node_id = full_name.rsplit(".", 1)[-1].lower()
+    alias = "".join(word[0] for word in node_id.split("_"))[:3] or "t"
+    meta = {
+        "id": node_id,
+        "title": f"{node_id} (one row per ...)",
+        "type": "table",
+        "last_verified": dt.date.today().isoformat(),
+        "related": [],
+        "full_name": full_name,
+        "alias": alias,
+        "grain": "TODO: one row per <key>",
+        "date_column": "TODO",
+        "columns": columns,
+        "mandatory_filters": [],
+        "known_literals": {},
+        "joins": [],
+    }
+    comment = payload.get("comment")
+    purpose = comment.strip() if isinstance(comment, str) and comment.strip() else "TODO"
+    body = f"## Purpose\n\n{purpose}\n\n## Caveats\n\n- TODO\n"
+    prefix = f"domains/{domain}/" if domain else "core/"
+    return review.stage(
+        meta,
+        body,
+        f"{prefix}tables/{node_id}.md",
+        "new",
+        "read-only Unity Catalog table metadata",
+        root,
+    )
+
+
+def _unique_json_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON object key")
+        result[key] = value
+    return result
