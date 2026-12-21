@@ -13,7 +13,7 @@ pip install skillevaluator
 skillevaluator validate skills/sql --tiers 1
 ```
 
-Trajectory and tool-output retention stay in [TraceBench](https://github.com/Rajkumar-Ravichandran/TraceBench) (`context-benchmark`, `context-pr-evidence`). See TraceBench [`integrations/SKILL_EVALUATOR.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/SKILL_EVALUATOR.md).
+Trajectory and tool-output retention stay in [TraceBench](https://github.com/Rajkumar-Ravichandran/TraceBench) (`context-benchmark`, `context-pr-evidence`). Failed tier-1 rollups → portable JSON → TraceBench `skillevaluator-discover-import` ([`SKILLEVALUATOR_DISCOVER.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/SKILLEVALUATOR_DISCOVER.md)). See [`integrations/SKILL_EVALUATOR.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/SKILL_EVALUATOR.md).
 
 ## Expand
 
