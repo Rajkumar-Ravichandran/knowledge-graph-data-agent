@@ -16,6 +16,13 @@ on:
       - "skills/orchestration/**"
       - "skills/agent-hub/**"
       - "skills/causal/**"
+      - "skills/contribute/**"
+      - "skills/daily-brief/**"
+      - "skills/model-routing/**"
+      - "skills/pr-review/**"
+      - "skills/slack/**"
+      - "skills/voc/**"
+      - "skills/account-health/**"
       - ".github/workflows/skillevaluator-sql.yml"
   pull_request:
     paths:
@@ -31,6 +38,13 @@ on:
       - "skills/orchestration/**"
       - "skills/agent-hub/**"
       - "skills/causal/**"
+      - "skills/contribute/**"
+      - "skills/daily-brief/**"
+      - "skills/model-routing/**"
+      - "skills/pr-review/**"
+      - "skills/slack/**"
+      - "skills/voc/**"
+      - "skills/account-health/**"
       - ".github/workflows/skillevaluator-sql.yml"
 
 jobs:
@@ -52,6 +66,13 @@ jobs:
           - orchestration
           - agent-hub
           - causal
+          - contribute
+          - daily-brief
+          - model-routing
+          - pr-review
+          - slack
+          - voc
+          - account-health
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
