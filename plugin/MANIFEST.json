@@ -64,6 +64,10 @@
       "sha256": "683ca2a92749441388e3e4f005038daa83ac4b5167827532651795555128f2be",
       "source": "eval/__init__.py"
     },
+    "eval/build_acg_discover_summary.py": {
+      "sha256": "79d77c51ef5622c382876c2c7638b17fed52f47a34decc9a68f3cd1cd1b2bfd2",
+      "source": "eval/build_acg_discover_summary.py"
+    },
     "eval/build_browsecomp_discover_summary.py": {
       "sha256": "4b420b4586fdd3ac3b390c8e326e2d9f6ec44e343278a97e4bbce76537222f08",
       "source": "eval/build_browsecomp_discover_summary.py"
@@ -905,7 +909,7 @@
       "source": "src/spa/analytics/stats.py"
     },
     "lib/spa/cli.py": {
-      "sha256": "ca733db31949ea29112bbf31c6adfbfc1467f9777cb8e91642b9d1ba437b0a06",
+      "sha256": "7de00e832abef84e0ed6f26211459698165feb51ec841291315efddda4122fa5",
       "source": "src/spa/cli.py"
     },
     "lib/spa/crawler/__init__.py": {
@@ -973,7 +977,7 @@
       "source": "src/spa/evals/runner.py"
     },
     "lib/spa/evals/skill_ablation.py": {
-      "sha256": "bba6a7162782bd4f67c56486869943e199f4f28f202d626be3374ee5ac7e0bd0",
+      "sha256": "1af51b701faa02523df75e33ba447bb2ed511a027b98152fdaa5074c2945c64a",
       "source": "src/spa/evals/skill_ablation.py"
     },
     "lib/spa/integrations/__init__.py": {
@@ -1065,7 +1069,7 @@
       "source": "src/spa/retry.py"
     },
     "lib/spa/scaffold.py": {
-      "sha256": "4877a9afd7703a0488e5901bd043591b6dd879184188622d8e29dfe933f98061",
+      "sha256": "262f7b238bc12c0dbdc36b64f49a2265634323a6a505abc0be8b4a05054233cc",
       "source": "src/spa/scaffold.py"
     },
     "lib/spa/sql/__init__.py": {
