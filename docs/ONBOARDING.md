@@ -337,7 +337,9 @@ spa kg draft-unity-catalog-table <catalog.schema.table> [--domain NAME]
 
 The command sends one read-only `GET` request to `http://127.0.0.1:8080/api/2.1/unity-catalog`
 and reads table and column metadata only. It does not read table rows or run SQL. Use
-`--base-url` to set a different Unity Catalog API base URL. The command stages a draft under
+`--base-url` to set another loopback API base URL. The URL can be the server origin or the
+exact Unity Catalog API path. Redirects are always blocked. For a remote HTTPS endpoint, add
+`--allow-remote` so the network transfer is explicit. The command stages a draft under
 `knowledge_graph/_staged/`. Review and approve it with `spa kg review` before the draft can
 change the active graph. The imported metadata does not define metric meaning, business rules,
 or data quality checks. Add and verify those details during review.

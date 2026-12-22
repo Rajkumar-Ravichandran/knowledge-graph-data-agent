@@ -336,6 +336,20 @@ def cmd_kg(a: argparse.Namespace) -> int:
             f"`spa kg review approve {a.table.split('.')[-1].lower()}`."
         )
         return 0
+    if a.kg_cmd == "draft-unity-catalog-table":
+        from spa.scaffold import draft_unity_catalog_table
+
+        staged = draft_unity_catalog_table(
+            a.table,
+            base_url=a.base_url,
+            allow_remote=a.allow_remote,
+            domain=a.domain,
+        )
+        print(
+            f"Staged {staged}; review the metadata and complete grain, filters and caveats, "
+            f"then `spa kg review approve {a.table.rsplit('.', 1)[-1].lower()}`."
+        )
+        return 0
     return 2
 
 
@@ -765,6 +779,22 @@ def build_parser() -> argparse.ArgumentParser:
     dt_ = ksub.add_parser("draft-table", help="stage a table node from warehouse metadata")
     dt_.add_argument("table")
     dt_.add_argument("--domain")
+    uc = ksub.add_parser(
+        "draft-unity-catalog-table",
+        help="stage a table node from read-only Unity Catalog metadata",
+    )
+    uc.add_argument("table", help="fully qualified catalog.schema.table name")
+    uc.add_argument(
+        "--base-url",
+        default="http://127.0.0.1:8080/api/2.1/unity-catalog",
+        help="Unity Catalog REST base URL (default: local server on 127.0.0.1:8080)",
+    )
+    uc.add_argument(
+        "--allow-remote",
+        action="store_true",
+        help="allow an explicitly configured remote HTTPS Unity Catalog endpoint",
+    )
+    uc.add_argument("--domain")
     k.set_defaults(fn=cmd_kg)
 
     q = sub.add_parser("sql", help="run one read-only query through the contract")

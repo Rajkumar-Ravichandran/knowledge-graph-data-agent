@@ -342,6 +342,7 @@ def cmd_kg(a: argparse.Namespace) -> int:
         staged = draft_unity_catalog_table(
             a.table,
             base_url=a.base_url,
+            allow_remote=a.allow_remote,
             domain=a.domain,
         )
         print(
@@ -787,6 +788,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--base-url",
         default="http://127.0.0.1:8080/api/2.1/unity-catalog",
         help="Unity Catalog REST base URL (default: local server on 127.0.0.1:8080)",
+    )
+    uc.add_argument(
+        "--allow-remote",
+        action="store_true",
+        help="allow an explicitly configured remote HTTPS Unity Catalog endpoint",
     )
     uc.add_argument("--domain")
     k.set_defaults(fn=cmd_kg)

@@ -300,6 +300,7 @@ def _run_single_skill_ablation(
         "with_skill_scorecard": "with-skill/scorecard_answers.json",
         "with_skill_answers": "with-skill/answers.jsonl",
     }
+    summary["run_id"] = run_dir.name
     (run_dir / "comparison.json").write_text(
         json.dumps(summary, indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",
@@ -324,10 +325,27 @@ def aggregate_replicates(
         raise ValueError("at least two replicate summaries are required")
     if type(bootstrap_draws) is not int or bootstrap_draws < 100:
         raise ValueError("bootstrap_draws must be an integer of at least 100")
+    for summary in summaries:
+        if not isinstance(summary, dict):
+            raise ValueError("replicate summaries must be objects")
+        case_results = summary.get("case_results")
+        if not isinstance(case_results, list) or not case_results:
+            raise ValueError("replicate summaries need a non-empty case_results list")
+        case_ids = [case.get("id") if isinstance(case, dict) else None for case in case_results]
+        if any(not isinstance(case_id, str) or not case_id for case_id in case_ids):
+            raise ValueError("replicate case results need non-empty string IDs")
+        if len(set(case_ids)) != len(case_ids):
+            raise ValueError("replicate case result IDs must be unique")
+        if type(summary.get("cases")) is not int or summary["cases"] != len(case_results):
+            raise ValueError("replicate case count must match case_results")
+
     reference = summaries[0]
     reference_cases = [case["id"] for case in reference["case_results"]]
+    reference_model_settings = reference.get("model_settings", {})
+    if not isinstance(reference_model_settings, dict):
+        raise ValueError("replicate model_settings must be an object")
     reference_settings = {
-        key: value for key, value in reference.get("model_settings", {}).items() if key != "seed"
+        key: value for key, value in reference_model_settings.items() if key != "seed"
     }
     seeds: list[int] = []
     for summary in summaries:
@@ -346,6 +364,8 @@ def aggregate_replicates(
         if [case["id"] for case in summary["case_results"]] != reference_cases:
             raise ValueError("replicate summaries must contain the same ordered prompt IDs")
         settings = summary.get("model_settings", {})
+        if not isinstance(settings, dict):
+            raise ValueError("replicate model_settings must be an object")
         if {key: value for key, value in settings.items() if key != "seed"} != reference_settings:
             raise ValueError("replicate summaries must use the same non-seed model settings")
         seed = settings.get("seed")
@@ -354,6 +374,80 @@ def aggregate_replicates(
         if seed in seeds:
             raise ValueError("replicate seeds must be unique")
         seeds.append(seed)
+
+    run_ids: list[str] = []
+    for summary in summaries:
+        run_id = summary.get("run_id")
+        if not isinstance(run_id, str) or not run_id:
+            raise ValueError("replicate summaries need a non-empty run_id")
+        if run_id in run_ids:
+            raise ValueError("replicate run IDs must be unique")
+        run_ids.append(run_id)
+
+        rates = (summary.get("baseline_pass_rate"), summary.get("with_skill_pass_rate"))
+        delta = summary.get("pass_rate_delta")
+        if any(
+            isinstance(rate, bool)
+            or not isinstance(rate, int | float)
+            or not math.isfinite(rate)
+            or not 0 <= rate <= 1
+            for rate in rates
+        ):
+            raise ValueError("replicate pass rates must be finite values from 0 to 1")
+        if (
+            isinstance(delta, bool)
+            or not isinstance(delta, int | float)
+            or not math.isfinite(delta)
+            or not -1 <= delta <= 1
+        ):
+            raise ValueError("replicate pass-rate changes must be finite values from -1 to 1")
+        if not math.isclose(delta, rates[1] - rates[0], rel_tol=0, abs_tol=1e-12):
+            raise ValueError("replicate pass-rate change must match the pass-rate difference")
+
+        outcomes = (summary.get("wins"), summary.get("losses"), summary.get("ties"))
+        if any(type(count) is not int or count < 0 for count in outcomes):
+            raise ValueError("replicate paired outcomes must be non-negative integers")
+        if sum(outcomes) != summary["cases"]:
+            raise ValueError("replicate paired outcomes must sum to the case count")
+
+        observed_baseline_passed = 0
+        observed_skill_passed = 0
+        observed_outcomes = {"win": 0, "loss": 0, "tie": 0}
+        for case in summary["case_results"]:
+            baseline_passed = case.get("baseline_passed")
+            skill_passed = case.get("with_skill_passed")
+            if type(baseline_passed) is not bool or type(skill_passed) is not bool:
+                raise ValueError("replicate case results need boolean pass values")
+            observed_baseline_passed += int(baseline_passed)
+            observed_skill_passed += int(skill_passed)
+            outcome = (
+                "win"
+                if skill_passed and not baseline_passed
+                else "loss"
+                if baseline_passed and not skill_passed
+                else "tie"
+            )
+            if case.get("outcome") != outcome:
+                raise ValueError("replicate case outcome must match its pass values")
+            observed_outcomes[outcome] += 1
+
+        passed_counts = (summary.get("baseline_passed"), summary.get("with_skill_passed"))
+        if any(type(count) is not int or count < 0 for count in passed_counts):
+            raise ValueError("replicate passed counts must be non-negative integers")
+        if passed_counts != (observed_baseline_passed, observed_skill_passed):
+            raise ValueError("replicate passed counts must match case results")
+        expected_rates = tuple(count / summary["cases"] for count in passed_counts)
+        if any(
+            not math.isclose(rate, expected, rel_tol=0, abs_tol=1e-12)
+            for rate, expected in zip(rates, expected_rates, strict=True)
+        ):
+            raise ValueError("replicate pass rates must match passed counts")
+        outcome_counts = tuple(observed_outcomes[key] for key in ("win", "loss", "tie"))
+        if outcomes != outcome_counts:
+            raise ValueError("replicate paired outcomes must match case results")
+        outcome_delta = (outcomes[0] - outcomes[1]) / summary["cases"]
+        if not math.isclose(delta, outcome_delta, rel_tol=0, abs_tol=1e-12):
+            raise ValueError("replicate pass-rate change must match paired outcomes")
 
     deltas = [float(summary["pass_rate_delta"]) for summary in summaries]
     interval = None
