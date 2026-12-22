@@ -78,7 +78,10 @@ def render_html(g, seed: int = 42, title: str = "Knowledge graph") -> str:
         }
         for n, d in g.nodes(data=True)
     ]
-    edges = [{"s": s, "t": t, "rel": d.get("rel", "")} for s, t, d in g.edges(data=True)]
+    edges = [
+        {"s": s, "t": t, "rel": d.get("rel", ""), "props": dict(sorted(d.items()))}
+        for s, t, d in g.edges(data=True)
+    ]
     data = {"nodes": nodes, "edges": edges, "colors": colors, "summary": summarize(g)}
     payload = json.dumps(data, default=str).replace("</", "<\\/")
     return (
@@ -116,7 +119,9 @@ D.edges.forEach(e=>{adj[e.s].add(e.t);adj[e.t].add(e.s)});
 const el=(t,a)=>{const x=document.createElementNS(NS,t);for(const k in a)x.setAttribute(k,a[k]);return x};
 const E=document.getElementById('edges'),N=document.getElementById('nodes'),L=document.getElementById('labels');
 D.edges.forEach(e=>{const a=byId[e.s],b=byId[e.t];e.el=el('line',{x1:a.x,y1:a.y,x2:b.x,y2:b.y});
- const t=el('title',{});t.textContent=e.s+' '+e.rel+' '+e.t;e.el.appendChild(t);E.appendChild(e.el)});
+ const details=Object.entries(e.props||{}).filter(([k,v])=>k!=='rel'&&v!=='');
+ const t=el('title',{});t.textContent=e.s+' '+e.rel+' '+e.t+
+  (details.length?'\\n'+details.map(([k,v])=>k+': '+v).join('\\n'):'');e.el.appendChild(t);E.appendChild(e.el)});
 D.nodes.forEach(n=>{n.el=el('circle',{cx:n.x,cy:n.y,r:n.r,fill:D.colors[n.type]||'#999'});
  const t=el('title',{});t.textContent=n.id+' ('+n.type+')';n.el.appendChild(t);
  n.el.addEventListener('click',ev=>{ev.stopPropagation();focus(n.id)});N.appendChild(n.el);
@@ -134,8 +139,10 @@ function draw(){const q=document.getElementById('q').value.trim().toLowerCase();
   const dim=(q&&!match(n))||(near&&!near.has(n.id));n.el.classList.toggle('dim',dim);n.lb.classList.toggle('dim',dim)});
  D.edges.forEach(e=>{const vis=keep(byId[e.s])&&keep(byId[e.t]);e.el.style.display=vis?'':'none';
   const on=sel&&(e.s===sel||e.t===sel);e.el.classList.toggle('hi',!!on);e.el.classList.toggle('dim',!!sel&&!on)})}
-function focus(id){sel=id;const n=byId[id],out=D.edges.filter(e=>e.s===id).map(e=>'  '+e.rel+' -> '+e.t),
- inc=D.edges.filter(e=>e.t===id).map(e=>'  '+e.s+' -> '+e.rel);
+function edgeText(e){const details=Object.entries(e.props||{}).filter(([k,v])=>k!=='rel'&&v!=='')
+ .map(([k,v])=>k+': '+v);return '  '+e.rel+(details.length?' ('+details.join('; ')+')':'')}
+function focus(id){sel=id;const n=byId[id],out=D.edges.filter(e=>e.s===id).map(e=>edgeText(e)+' -> '+e.t),
+ inc=D.edges.filter(e=>e.t===id).map(e=>'  '+e.s+' -> '+edgeText(e).trim());
  document.getElementById('info').textContent=n.title+'\\n'+n.id+' | '+n.type+'\\n'+n.path+
  '\\n\\nOutgoing:\\n'+(out.join('\\n')||'  none')+'\\n\\nIncoming:\\n'+(inc.join('\\n')||'  none');draw()}
 document.getElementById('q').oninput=draw;
