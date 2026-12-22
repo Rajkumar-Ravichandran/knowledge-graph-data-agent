@@ -1,6 +1,6 @@
 ---
 name: pr-review
-description: Background reviewer for open pull requests on this repository - deterministic checks first (KG validation, tests, sensitive-content scan, conflict check), then one model review, posted back as a PR comment. Runs on a schedule; only touches PRs that carry the review label. Use for "how does the PR review sweep work", "schedule the PR reviewer", "set up the review bot". For an on-demand run in the current session use pr-review-invoke.
+description: Review labeled repository PRs with deterministic checks and one model review. Use "schedule the PR reviewer" or "how does the PR review sweep work". Posting needs approval.
 ---
 
 # pr-review

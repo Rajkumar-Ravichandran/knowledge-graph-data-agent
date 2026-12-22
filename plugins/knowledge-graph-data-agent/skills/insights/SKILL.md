@@ -1,6 +1,6 @@
 ---
 name: insights
-description: Synthesise customer and operational insight across sources - warehouse metrics, VOC themes, survey comments, findings already in the KG, and any documents the user supplies - into ranked opportunities with evidence strength. Use for "what are the biggest pain points", "where should we invest", "pull together insights on billing contacts", "what do we know about cancellations", "prepare evidence for a proposal".
+description: Rank customer and operations opportunities across metrics, VOC, surveys, KG findings, and supplied documents. Use "biggest pain points" or "evidence for a proposal".
 ---
 
 # insights

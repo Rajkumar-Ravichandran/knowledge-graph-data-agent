@@ -1,6 +1,6 @@
 ---
 name: rca
-description: Root cause analysis for a metric move using rate/mix decomposition, with significance checked before any narrative. Use for "why did X change", "what's driving the drop", "root cause", "decompose", "bridge", "explain the increase or decline", "is this a vendor problem or a mix shift".
+description: Explain a metric move with rate/mix decomposition and significance checks before the narrative. Use "why did FCR change" or "what drove the drop".
 ---
 
 # rca

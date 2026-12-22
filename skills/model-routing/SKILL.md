@@ -1,6 +1,6 @@
 ---
 name: model-routing
-description: Decide which model size handles each piece of work - delegate mechanical sub-tasks (file lookups, grep, schema checks, formatting) to a small fast model and keep reasoning, synthesis and stakeholder-facing writing on a strong model. Always active; consult before delegating to a subagent, when a task mixes mechanical and analytical steps, or on "use a cheaper model for this", "which model should run this", "split this across subagents".
+description: Choose model size by task. Use "which model should run this" or "use a cheaper model". Delegate mechanical work; retain analysis and stakeholder writing.
 ---
 
 # model-routing

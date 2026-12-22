@@ -1,6 +1,6 @@
 ---
 name: stats
-description: Statistical rigor beyond rate/mix decomposition - significance tests, confidence intervals, change detection, forecasting, correlation and regression. Use for "is this decline real?", "is the difference significant", "give me a confidence interval", "project FCR to month end", "forecast contact volume", "is this a spike", "are these two metrics correlated". Tier 4; a confirmed Modeling Brief is required before anything is fitted. For causal questions use the causal skill.
+description: Run statistical tests, intervals, change detection, forecasts, or regression with a confirmed Modeling Brief. Use "is this decline real" or "forecast contact volume". Causal work uses causal.
 ---
 
 # stats

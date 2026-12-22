@@ -1,6 +1,6 @@
 ---
 name: external-kb
-description: Consult or contribute to an external knowledge base (a shared organisation-wide metric catalogue, wiki or registry) through an adapter, strictly advisory. Use for "check the central catalogue", "what does the shared registry say about FCR", "contribute this definition upstream", "/spa-external-contribute". The local knowledge graph always wins on any conflict.
+description: Check or contribute to a shared metric catalogue through an advisory adapter. Use "check the central catalogue" or "contribute this definition upstream". Local KG wins.
 ---
 
 # external-kb

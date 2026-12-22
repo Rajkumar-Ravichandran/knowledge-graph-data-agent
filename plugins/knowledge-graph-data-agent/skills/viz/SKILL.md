@@ -1,6 +1,6 @@
 ---
 name: viz
-description: Chart standards for any plot of support data - trend lines, segment comparisons, bridges, distributions. Use before writing any plotting code - "plot the trend", "chart FCR by vendor", "make a graph", "visualise the bridge", "add a chart to the review". Applies the neutral colour-blind-safe palette in config/palette.yaml and the volume-axis rule for rates.
+description: Create support-data charts with the neutral accessible palette and rate-volume rules. Use "plot the trend" or "chart FCR by vendor".
 ---
 
 # viz

@@ -1,6 +1,6 @@
 ---
 name: causal
-description: Estimate treatment effects on support metrics (DiD, event study, IV) with a user-confirmed modeling brief and mandatory sensitivity checks. Tier 4 causal work; not for simple RCA or one-off significance tests. Triggers include "estimate launch impact on FCR" and "did the policy change cause the drop".
+description: Estimate causal effects on support metrics with a confirmed modeling brief and sensitivity checks. Use "estimate launch impact" or "did policy cause the drop". Not for RCA.
 ---
 
 # causal

@@ -1,6 +1,6 @@
 ---
 name: daily-brief
-description: A short daily operations digest - yesterday's headline metrics against the trailing baseline, spikes and drops flagged by significance, new data incidents, and staged KG drafts waiting for review. Use for "daily brief", "morning summary", "what happened yesterday", "anything unusual today", or when a scheduler asks for the daily digest.
+description: Summarize yesterday's metrics against baseline, significant changes, data incidents, and staged KG drafts. Use "daily brief" or "what happened yesterday".
 ---
 
 # daily-brief

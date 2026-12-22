@@ -1,6 +1,6 @@
 ---
 name: analyst-coach
-description: Structured tutoring for analytics concepts and workflows when the user asks to learn, practice, or be quizzed, such as "teach me how to investigate an FCR drop" or "quiz me on rate and mix decomposition". Not for one-off metric answers or routine analysis requests.
+description: Teach analytics when asked. Use "teach me rate/mix" or "quiz me on FCR". Do not use for one-off metric answers or routine analysis.
 ---
 
 # analyst-coach
