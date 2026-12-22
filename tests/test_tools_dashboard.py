@@ -27,6 +27,7 @@ def test_dashboard_without_crawls(tmp_path):
     assert "minmax(min(150px,100%),1fr)" in page
     assert "minmax(min(300px,100%),1fr)" in page
     assert "<td>table</td><td class='num'>2</td>" in page
+    assert "<caption>Knowledge graph coverage by node type</caption>" in page
     assert "<thead><tr><th scope='col'>type</th>" in page
     assert "<th scope='col'>canonical headings present</th></tr></thead><tbody>" in page
 
@@ -52,11 +53,15 @@ def test_dashboard_shows_gaps_and_crawls(tmp_path):
     )[0]
     assert "teams" not in quality_gaps
     assert "crawl-2026-01-10-001" in page
+    assert "<caption>Recent crawler runs</caption>" in page
     assert "<th scope='col'>artifacts</th>" in page
     assert (
         "<div class='table-scroll' role='region' aria-label='Crawl history' tabindex='0'>" in page
     )
-    assert "<table class='crawl-history'><thead><tr><th scope='col'>crawl</th>" in page
+    assert (
+        "<table class='crawl-history'><caption>Recent crawler runs</caption><thead><tr><th scope='col'>crawl</th>"
+        in page
+    )
     assert ".table-scroll{max-width:100%;overflow-x:auto}" in page
     assert ".crawl-history{min-width:760px}" in page
     assert "<th>drafts</th>" not in page
@@ -74,6 +79,7 @@ def test_dashboard_lists_staged_drafts_without_approving_them(tmp_path):
     )
     page = dash.build(kg, None, DAY, crawls_on=False)
     assert "new_term" in page and "New term" in page
+    assert "<caption>Staged changes awaiting human review</caption>" in page
     assert "core/lexicon/new_term.md" in page and "2026-01-09" in page
     assert "remain staged until a person reviews and approves them" in page
     assert draft.exists()
