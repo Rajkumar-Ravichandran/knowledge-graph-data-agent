@@ -14,7 +14,7 @@ import re
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import BaseHandler, Request, build_opener
 
 from spa.kg import review
 from spa.paths import KG_ROOT
@@ -26,6 +26,21 @@ _NAME = re.compile(r"^[a-z][a-z0-9\-]*$")
 _UC_TABLE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*){2}$")
 _UC_BASE_URL = "http://127.0.0.1:8080/api/2.1/unity-catalog"
 _UC_RESPONSE_LIMIT = 1_048_576
+_UC_API_PATH = "/api/2.1/unity-catalog"
+_UC_LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost"}
+
+
+class _NoRedirect(BaseHandler):
+    """Do not forward Unity Catalog requests to an unverified redirect target."""
+
+    @staticmethod
+    def redirect_request(*_args, **_kwargs):
+        return None
+
+
+def _open_unity_catalog(request: Request, timeout: float):
+    return build_opener(_NoRedirect()).open(request, timeout=timeout)
+
 
 README = """# Domain: {name}
 
@@ -92,6 +107,7 @@ def draft_unity_catalog_table(
     full_name: str,
     *,
     base_url: str = _UC_BASE_URL,
+    allow_remote: bool = False,
     domain: str | None = None,
     root: Path | None = None,
 ) -> Path:
@@ -101,6 +117,12 @@ def draft_unity_catalog_table(
     if not isinstance(base_url, str):
         raise ValueError("Unity Catalog base URL must be an HTTP or HTTPS URL")
     parsed = urlsplit(base_url)
+    try:
+        port = parsed.port
+    except ValueError:
+        raise ValueError("Unity Catalog base URL has an invalid port") from None
+    hostname = (parsed.hostname or "").lower()
+    path = parsed.path.rstrip("/")
     if (
         parsed.scheme not in {"http", "https"}
         or not parsed.netloc
@@ -108,17 +130,30 @@ def draft_unity_catalog_table(
         or parsed.password is not None
         or parsed.query
         or parsed.fragment
+        or path not in {"", _UC_API_PATH}
+        or (port is not None and not 1 <= port <= 65535)
     ):
-        raise ValueError("Unity Catalog base URL must be an HTTP or HTTPS URL without credentials")
+        raise ValueError(
+            "Unity Catalog base URL must be an HTTP or HTTPS origin or the Unity Catalog API path, without credentials"
+        )
+    is_loopback = hostname in _UC_LOOPBACK_HOSTS
+    if not is_loopback and not allow_remote:
+        raise ValueError("Remote Unity Catalog URLs require --allow-remote")
+    if not is_loopback and parsed.scheme != "https":
+        raise ValueError("Remote Unity Catalog URLs must use HTTPS")
     endpoint = base_url.rstrip("/")
-    if not endpoint.endswith("/api/2.1/unity-catalog"):
+    if path == "":
         endpoint += "/api/2.1/unity-catalog"
     url = f"{endpoint}/tables/{quote(full_name, safe='')}"
     request = Request(url, headers={"Accept": "application/json"}, method="GET")
     try:
-        with urlopen(request, timeout=5) as response:
+        with _open_unity_catalog(request, timeout=5) as response:
             raw = response.read(_UC_RESPONSE_LIMIT + 1)
     except HTTPError as error:
+        if error.code in {301, 302, 303, 307, 308}:
+            raise ValueError(
+                "Unity Catalog redirected the request; redirects are not allowed"
+            ) from None
         raise ValueError(f"Unity Catalog returned HTTP {error.code}") from None
     except (URLError, TimeoutError, OSError):
         raise ValueError("Could not read table metadata from Unity Catalog") from None

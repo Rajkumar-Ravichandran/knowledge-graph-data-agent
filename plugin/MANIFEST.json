@@ -909,7 +909,7 @@
       "source": "src/spa/analytics/stats.py"
     },
     "lib/spa/cli.py": {
-      "sha256": "7de00e832abef84e0ed6f26211459698165feb51ec841291315efddda4122fa5",
+      "sha256": "a4dc207240d602dea7b8b39bacb9e8a7bbb4f9a58dab3f0c30e4f336ebb83e7c",
       "source": "src/spa/cli.py"
     },
     "lib/spa/crawler/__init__.py": {
@@ -1069,7 +1069,7 @@
       "source": "src/spa/retry.py"
     },
     "lib/spa/scaffold.py": {
-      "sha256": "262f7b238bc12c0dbdc36b64f49a2265634323a6a505abc0be8b4a05054233cc",
+      "sha256": "1a11cb0afb4e03597dc9560b950a44a8ab0766b1afb75c4c494346c29e2207ec",
       "source": "src/spa/scaffold.py"
     },
     "lib/spa/sql/__init__.py": {

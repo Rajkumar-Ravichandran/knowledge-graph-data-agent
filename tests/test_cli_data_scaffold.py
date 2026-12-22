@@ -388,12 +388,12 @@ def test_unity_catalog_table_metadata_is_staged_for_human_review(tmp_path, monke
             assert size == scaffold._UC_RESPONSE_LIMIT + 1
             return json.dumps(payload).encode()
 
-    def fake_urlopen(request, timeout):
+    def fake_open(request, timeout):
         seen["request"] = request
         seen["timeout"] = timeout
         return Response()
 
-    monkeypatch.setattr(scaffold, "urlopen", fake_urlopen)
+    monkeypatch.setattr(scaffold, "_open_unity_catalog", fake_open)
     path = draft_unity_catalog_table(
         "unity.support.events",
         domain="billing",
@@ -424,6 +424,16 @@ def test_unity_catalog_table_metadata_is_staged_for_human_review(tmp_path, monke
             "http://user:secret@127.0.0.1:8080",
             "without credentials",
         ),
+        (
+            "unity.support.events",
+            "http://127.0.0.1:8080/proxy",
+            "origin or the Unity Catalog API path",
+        ),
+        (
+            "unity.support.events",
+            "https://catalog.example.com",
+            "--allow-remote",
+        ),
     ],
 )
 def test_unity_catalog_metadata_rejects_unsafe_names_and_urls(table, base_url, message):
@@ -444,7 +454,7 @@ def test_unity_catalog_metadata_rejects_duplicate_json_keys(tmp_path, monkeypatc
         def read(self, _size):
             return b'{"full_name":"unity.support.events","full_name":"other", "columns": []}'
 
-    monkeypatch.setattr(scaffold, "urlopen", lambda *_args, **_kwargs: Response())
+    monkeypatch.setattr(scaffold, "_open_unity_catalog", lambda *_args, **_kwargs: Response())
     with pytest.raises(ValueError, match="invalid or duplicate-key JSON"):
         draft_unity_catalog_table("unity.support.events", root=tmp_path / "kg")
 
@@ -470,11 +480,65 @@ def test_unity_catalog_metadata_rejects_duplicate_columns_before_staging(tmp_pat
         def read(self, _size):
             return json.dumps(payload).encode()
 
-    monkeypatch.setattr(scaffold, "urlopen", lambda *_args, **_kwargs: Response())
+    monkeypatch.setattr(scaffold, "_open_unity_catalog", lambda *_args, **_kwargs: Response())
     root = tmp_path / "kg"
     with pytest.raises(ValueError, match="duplicate column"):
         draft_unity_catalog_table("unity.support.events", root=root)
     assert not (root / "_staged").exists()
+
+
+def test_unity_catalog_remote_endpoint_requires_explicit_https_opt_in(tmp_path, monkeypatch):
+    from spa import scaffold
+
+    payload = {
+        "full_name": "unity.support.events",
+        "columns": [{"name": "event_id", "type_text": "BIGINT"}],
+    }
+    seen = {}
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def read(self, _size):
+            return json.dumps(payload).encode()
+
+    def fake_open(request, timeout):
+        seen["url"] = request.full_url
+        return Response()
+
+    monkeypatch.setattr(scaffold, "_open_unity_catalog", fake_open)
+    draft_unity_catalog_table(
+        "unity.support.events",
+        base_url="https://catalog.example.com",
+        allow_remote=True,
+        root=tmp_path / "kg",
+    )
+    assert seen["url"] == (
+        "https://catalog.example.com/api/2.1/unity-catalog/tables/unity.support.events"
+    )
+
+
+def test_unity_catalog_http_redirect_is_rejected(tmp_path, monkeypatch):
+    from urllib.error import HTTPError
+
+    from spa import scaffold
+
+    def redirect(*_args, **_kwargs):
+        raise HTTPError("http://127.0.0.1:8080/", 302, "Found", {}, None)
+
+    monkeypatch.setattr(scaffold, "_open_unity_catalog", redirect)
+    with pytest.raises(ValueError, match="redirected the request"):
+        draft_unity_catalog_table("unity.support.events", root=tmp_path / "kg")
+
+
+def test_unity_catalog_redirect_handler_does_not_follow_redirects():
+    from spa.scaffold import _NoRedirect
+
+    assert _NoRedirect.redirect_request(None, None, None, None, None, None) is None
 
 
 def test_unity_catalog_cli_uses_review_staging_and_reports_human_steps(monkeypatch, capsys):
@@ -485,15 +549,18 @@ def test_unity_catalog_cli_uses_review_staging_and_reports_human_steps(monkeypat
         "draft_unity_catalog_table",
         lambda table, **kwargs: Path("knowledge_graph/_staged/events.md"),
     )
-    status = main([
-        "kg",
-        "draft-unity-catalog-table",
-        "unity.support.events",
-        "--base-url",
-        "http://localhost:8080",
-        "--domain",
-        "billing",
-    ])
+    status = main(
+        [
+            "kg",
+            "draft-unity-catalog-table",
+            "unity.support.events",
+            "--base-url",
+            "http://localhost:8080",
+            "--allow-remote",
+            "--domain",
+            "billing",
+        ]
+    )
 
     output = capsys.readouterr().out
     assert status == 0
