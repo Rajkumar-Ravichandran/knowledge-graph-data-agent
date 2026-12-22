@@ -138,6 +138,12 @@ def render(kg: dict, crawls: list[dict], today: dt.date) -> str:
     )
     facets = ", ".join(f"{_e(k)}: {v}" for k, v in kg["by_facet"].items())
     staged_list = [f"{k}: {v}" for k, v in kg["staged"].items()]
+    staged_summary = _list(staged_list) if staged_list else ""
+    review_note = (
+        "Drafts remain staged until a person reviews and approves them."
+        if staged_total
+        else "Use <code>spa kg review list</code> to inspect the review queue."
+    )
     draft_rows = "".join(
         "<tr>"
         f"<td><code>{_e(d['id'])}</code><br>{_e(d['title'])}</td>"
@@ -202,9 +208,9 @@ code{{font-size:13px}}
 <h3>Tables without a mandatory filter</h3>
 {_list(kg["no_filters"], "Every table has a mandatory filter.")}
 <h2>Review queue</h2>
-<p>{staged_total} staged draft(s), {kg["rejected"]} rejected. Review with <code>spa kg review list</code>. Drafts remain staged until a person reviews and approves them.</p>
+<p>{staged_total} staged draft(s), {kg["rejected"]} rejected. {review_note}</p>
 {draft_table}
-{_list(staged_list, "Nothing awaiting review.")}
+{staged_summary}
 <h2>Crawler</h2>
 {crawl_html}
 </main></body></html>

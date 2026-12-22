@@ -317,15 +317,10 @@ def test_resolver_distinguishes_contact_volume_from_distinct_customer_reach(kg):
 # --- staged drafts -----------------------------------------------------------------------
 
 
-def test_staged_drafts_would_approve():
-    from spa.kg.review import check_draft, list_drafts
+def test_staged_drafts_are_empty_after_review():
+    from spa.kg.review import list_drafts
 
-    drafts = list_drafts(ROOT)
-    assert len(drafts) >= 2
-    for d in drafts:
-        assert d.staging.get("status") == "staged", d.path
-        problems = check_draft(d, ROOT)
-        assert not problems, "\n".join(str(p) for p in problems)
+    assert list_drafts(ROOT) == []
 
 
 # --- TARGETS.md ---------------------------------------------------------------------------

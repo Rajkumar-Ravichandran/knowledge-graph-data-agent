@@ -30,6 +30,8 @@ def test_dashboard_without_crawls(tmp_path):
     assert "<caption>Knowledge graph coverage by node type</caption>" in page
     assert "<thead><tr><th scope='col'>type</th>" in page
     assert "<th scope='col'>canonical headings present</th></tr></thead><tbody>" in page
+    assert page.count("Nothing awaiting review.") == 1
+    assert "Drafts remain staged" not in page
 
 
 def test_dashboard_shows_gaps_and_crawls(tmp_path):
@@ -82,6 +84,7 @@ def test_dashboard_lists_staged_drafts_without_approving_them(tmp_path):
     assert "<caption>Staged changes awaiting human review</caption>" in page
     assert "core/lexicon/new_term.md" in page and "2026-01-09" in page
     assert "remain staged until a person reviews and approves them" in page
+    assert "Nothing awaiting review." not in page
     assert draft.exists()
 
 
