@@ -58,6 +58,11 @@ def test_skills_exist():
     assert SKILLS
 
 
+def test_skill_descriptions_fit_shared_context_budget():
+    descriptions = [frontmatter(path)[0]["description"] for path in SKILLS]
+    assert sum(map(len, descriptions)) <= 6000
+
+
 @pytest.mark.parametrize("path", SKILLS, ids=_id)
 def test_skill_frontmatter(path):
     meta, body = frontmatter(path)

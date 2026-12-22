@@ -1,6 +1,6 @@
 ---
 name: new-domain
-description: Adapt this template to a different business domain (sales, logistics, product analytics, finance operations) by scaffolding a new knowledge graph domain with `spa new-domain`, then authoring tables, metrics, segments, lexicon and SQL patterns, wiring a warehouse adapter and writing golden eval prompts. Use for "use this for my data", "set up a new domain", "replace the Acme demo", "build a new solution on this template".
+description: Adapt the template to another business domain with a KG, warehouse adapter, and golden evals. Use "set up a new domain" or "replace the Acme demo".
 ---
 
 # new-domain

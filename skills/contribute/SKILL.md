@@ -1,6 +1,6 @@
 ---
 name: contribute
-description: Capture new or corrected domain knowledge as a staged knowledge graph draft for human review - a new lexicon term, a missing caveat, a wrong filter, a data incident, a reusable SQL pattern, a finding worth keeping. Use for "add this to the KG", "remember that X means Y", "this definition is wrong", "log this data issue", or whenever an analysis uncovers something the KG should know.
+description: Stage knowledge-graph updates for human review. Use "add this to the KG" or "log this data issue" for new terms, corrections, caveats, incidents, or SQL patterns.
 ---
 
 # contribute

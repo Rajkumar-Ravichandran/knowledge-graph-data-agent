@@ -1,6 +1,6 @@
 ---
 name: agent-hub
-description: Routing layer for questions about individual support agents and their team leads - one agent's performance, a team lead's team, rankings, coaching lists, tenure cohorts. Use when a question names an agent id, a team lead, "my team", "top agents", "who needs coaching", "agents below target", or compares agents. Routes to the right metric, SQL and RCA skills with the people-level rules from knowledge_graph/domains/agent-hub.
+description: Route support-agent and team-lead analysis. Use "top agents" or "who needs coaching". Applies people-level policy and selects metric, SQL, or RCA skills.
 ---
 
 # agent-hub

@@ -1,6 +1,6 @@
 ---
 name: orchestration
-description: Coordinator plus parallel subagent pattern for Tier 3 and Tier 4 work - multi-segment or multi-dimension reviews, RCA across several dimensions, business reviews with 3 or more independent sections. Use when the request says "across all segments", "full review", "deep dive", "in parallel", or when kg-resolver assigns tier 3 or 4.
+description: Coordinate independent work for Tier 3 or 4 analysis, such as broad reviews and multi-segment RCA. Use "across all segments" or "work in parallel".
 ---
 
 # orchestration

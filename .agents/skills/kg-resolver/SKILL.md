@@ -1,6 +1,6 @@
 ---
 name: kg-resolver
-description: Internal gate, not a user-facing skill. Run it as the first step of every data question, before writing any SQL. Classifies the tier and resolves the question against the knowledge graph into a kg_resolution.md artifact (tier, metrics, segments, dimensions, tables, mandatory filters, join keys, period, quirks). Other skills (sql, metrics, rca, orchestration) consume that artifact. Triggers implicitly on any metric, table, segment or "why did X change" question.
+description: Internal first-step gate for every data question. Resolve metrics, tables, segments, filters, joins, and period into kg_resolution.md before SQL.
 ---
 
 # kg-resolver

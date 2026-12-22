@@ -1,6 +1,6 @@
 ---
 name: account-health
-description: Routing layer for account managers' portfolios and customer account health - health distribution across a portfolio, at-risk accounts, support experience by plan tier or region, an account manager's book. Use when a question names an account manager, a customer id, "my accounts", "my portfolio", "at-risk customers", "health score", or enterprise account support experience. Routes to metric, SQL and RCA skills using knowledge_graph/domains/account-health.
+description: Route portfolio health questions about named accounts, account managers, risk, tiers, or regions. Use "my portfolio" or "at-risk customers". Applies account-health routing.
 ---
 
 # account-health

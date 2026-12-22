@@ -1157,103 +1157,103 @@
       "source": "scripts/voc_setup.sh"
     },
     "skills/account-health/SKILL.md": {
-      "sha256": "5f6887b11664e1637bceaee835e24c4785832ba72275855e3aee91225ca021f0",
+      "sha256": "abfc93ed5c03ce5139d4c02d92a813644a7c1dc26ce56b7e38ab42a22ab523d2",
       "source": "skills/account-health/SKILL.md"
     },
     "skills/agent-hub/SKILL.md": {
-      "sha256": "11568794c26b278a01b4d16b21a3ecfa99db513c65ff16bad97181461fab3cc5",
+      "sha256": "5b40e38edbddf14910e440b5ef242be5f72eb1f429896c9204fa995495f2c1b2",
       "source": "skills/agent-hub/SKILL.md"
     },
     "skills/analyst-coach/SKILL.md": {
-      "sha256": "acca0b67ccfc2e842cdc7c4cd65ee7ac13e709435a35e3e002f1867acbc7754e",
+      "sha256": "a7d7efaac5cc03626a55ae48008cc3e8d70e8fc9f9a10a99fbe2930dd3c67a2e",
       "source": "skills/analyst-coach/SKILL.md"
     },
     "skills/business-review/SKILL.md": {
-      "sha256": "bffa30cfe4832f69e07c6c0451735673dd7e545d00e3a1246823397efa1ac3cc",
+      "sha256": "e509860c4925dd1624686554c628d0411c9c076acc4e0eed716a858e25f9506a",
       "source": "skills/business-review/SKILL.md"
     },
     "skills/causal/SKILL.md": {
-      "sha256": "f046a1e8c5fcfaa546938f4b0ffcc9ab06ceb38a158ee231a8a64eacea2597d1",
+      "sha256": "4aa365fd9c80233b738db1d90c7d46f3e21540a947bafdbdf70a0b104f342dad",
       "source": "skills/causal/SKILL.md"
     },
     "skills/contribute/SKILL.md": {
-      "sha256": "7c2d88907032c412ad3bc796631a5871b2ac68a75916e95a66d6f8482dd57d51",
+      "sha256": "97698319955bc3c7fc4ebfd89baab158e723d55b0c4017bc75f2048639c19ec7",
       "source": "skills/contribute/SKILL.md"
     },
     "skills/daily-brief/SKILL.md": {
-      "sha256": "e615be6054ba9a3e8bd0eebf60e86e109e7d7f98a14051bb323a2c78eb9787de",
+      "sha256": "ba49b5e2775de5aa4e3ebb0915d9ed67321a57bd19dbc6494ab7b9e1dbf94d78",
       "source": "skills/daily-brief/SKILL.md"
     },
     "skills/external-kb/SKILL.md": {
-      "sha256": "877b7c8c631717524b8b536654f42fc27c798dfcfca593fb68a7182a8ddcf67c",
+      "sha256": "20f62ffdf56f34ef09975e5a21e5ec1267f1b95e435dd9a838166ffcf05e02c0",
       "source": "skills/external-kb/SKILL.md"
     },
     "skills/github-crawler/SKILL.md": {
-      "sha256": "56d7da490e7459a987b771fe60432c32069c3797b6aa71220e3591b2460127fa",
+      "sha256": "bff9696fc2a23e95b4126d24388f5d81a6cd95410168ea36a6c69518eb4e1efd",
       "source": "skills/github-crawler/SKILL.md"
     },
     "skills/insights/SKILL.md": {
-      "sha256": "5889ed3351fc6bf05c0d650d68baf08f2668aab20908a828b24aed4aafa89693",
+      "sha256": "e8250f5aae8e305707fabe3791b271c90d7e6d679d7f9d0cd14f18efd441ef40",
       "source": "skills/insights/SKILL.md"
     },
     "skills/judge/SKILL.md": {
-      "sha256": "d4c5441de59f131ed802e4ed85ee5f056b06d9402203991220428645c4b98c6a",
+      "sha256": "6913ce865455365a187f98e5cd85a16a8bf068efb54ff10e3fc9617cb138364c",
       "source": "skills/judge/SKILL.md"
     },
     "skills/kg-resolver/SKILL.md": {
-      "sha256": "706ae400358e89534e649a0fbbe1a76ff6f295d11bde22a9eddee60fd2d4a183",
+      "sha256": "7fdb79700021cd5a372c179388fe7685d7be5d2c962a33ae827cc85d4dc84dce",
       "source": "skills/kg-resolver/SKILL.md"
     },
     "skills/metrics/SKILL.md": {
-      "sha256": "790208627f8db13a15e85237a0b84352faf98d0a5add8cfa5dfc0aba73e102ad",
+      "sha256": "2b046f83ea3a247f242a00dd2521f799a3b047f9e8273ca298d09d83ce8d42d6",
       "source": "skills/metrics/SKILL.md"
     },
     "skills/model-routing/SKILL.md": {
-      "sha256": "0b728afc946742c4aa7786f0f25bc7892ebc8374486953aef2d4d405d6636c35",
+      "sha256": "88d247026d5cd3831acfa7b4dd87fd5ff1b90edc7275392fc2dec9b071ff0340",
       "source": "skills/model-routing/SKILL.md"
     },
     "skills/new-domain/SKILL.md": {
-      "sha256": "773d6a1bf82561694983cdbab3db3e8d6fe876d2c6a073dd48f55b3c4d889f28",
+      "sha256": "62f05a31eb2459a891463bed9972a5bea219da475e0f4574f4df7972cb8b7911",
       "source": "skills/new-domain/SKILL.md"
     },
     "skills/orchestration/SKILL.md": {
-      "sha256": "22d23bcd8158e29fb128b485c366a233121be1d33fa40c9230d5a0081b8ce708",
+      "sha256": "fc80cbccdec193d9e1294a14c00c96f1c4ca73adb67d7950f906b699978174ee",
       "source": "skills/orchestration/SKILL.md"
     },
     "skills/pr-review-invoke/SKILL.md": {
-      "sha256": "5331c371f1f7fb09a7d3746d3c2e7add18b5f857bd0a3a69e28144e5fbb2f56f",
+      "sha256": "8a54d142247d2ec456e81818f5e28143f0589358608ac5c862f8f9524d72acfd",
       "source": "skills/pr-review-invoke/SKILL.md"
     },
     "skills/pr-review/SKILL.md": {
-      "sha256": "23011c2e60b9ee726e6bf173d1f51497c35439a94fddff16ae2b5984c935a952",
+      "sha256": "1ebf3baef2134c2478e6ebfea2ba9073b1a6dea00795c69dabf6213200e50565",
       "source": "skills/pr-review/SKILL.md"
     },
     "skills/rca/SKILL.md": {
-      "sha256": "e247cfebf6c541b08467698573b1322167576d4959b3ccf4681664d2da2b7ae4",
+      "sha256": "dc2f33c051c62b3060dd6cb3e87470c1b3e96552d68eb8f7deb6fe66f0c3bbce",
       "source": "skills/rca/SKILL.md"
     },
     "skills/slack/SKILL.md": {
-      "sha256": "93c54a1a1aa2c61dce888f971146f028637145be621238fac374e7803b66c04b",
+      "sha256": "df68b4bc64959bc0f741a3812b27152f2e473b9c87261a1c47f0917af6e4e7ea",
       "source": "skills/slack/SKILL.md"
     },
     "skills/sql/SKILL.md": {
-      "sha256": "c4bc2857adfcca89aa77a664bf4d3a1cdf5173d03731f7985ee84646d46b40aa",
+      "sha256": "7114640880e91d332b8f973bdb8125e3609eb15b651b3c620ae2d87725be8a1f",
       "source": "skills/sql/SKILL.md"
     },
     "skills/stats/SKILL.md": {
-      "sha256": "b3468979e848b110fed72c34a78f00d30598dd7093f98cf3b76c38360c5eb44d",
+      "sha256": "c2bfa5d3f339c32b256c43df72f28cb4d8ffa5c75622ca2a8dc8f445c349caf4",
       "source": "skills/stats/SKILL.md"
     },
     "skills/viz/SKILL.md": {
-      "sha256": "6b7f582cfa3106037e32b47b4900eac67bf8411d4e543c4b3ce8ec7fcdb50a6b",
+      "sha256": "cb61f6c0814d05e774fe2af65d67393f5a9d232a107fbec4241f71dfa517f4d8",
       "source": "skills/viz/SKILL.md"
     },
     "skills/voc/SKILL.md": {
-      "sha256": "4dbf45a3d4c95df5207c54a0a7a49c496ce43d254665ced5e3e8835012f720a4",
+      "sha256": "fa2fa1ee7e35c8b67d7afbf00b885a95658c0a0588b1f51f3b00cb37d50594e3",
       "source": "skills/voc/SKILL.md"
     },
     "skills/warehouse/SKILL.md": {
-      "sha256": "e44c5812ade49787f628fe1d93a01f37456b32658564007d20ab8ea304b79d99",
+      "sha256": "acc118010cd43557f3afeafc93831ba4757ffb1296e4764c500fe44031852d6c",
       "source": "skills/warehouse/SKILL.md"
     }
   }
