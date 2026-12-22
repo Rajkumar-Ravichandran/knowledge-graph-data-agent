@@ -40,6 +40,10 @@ def test_build_graph_cli_writes_node_link_json(kg, tmp_path, capsys):
     assert build_graph.main(["--kg-root", str(kg), "--out", str(out)]) == 0
     data = json.loads(out.read_text())
     assert {n["id"] for n in data["nodes"]} >= {"tickets", "teams"}
+    edge_key = "links" if "links" in data else "edges"
+    join = next(edge for edge in data[edge_key] if edge["source"] == "tickets" and edge["target"] == "teams")
+    assert join["rel"] == "JOINS"
+    assert join["condition"] == "t.team_id = tm.team_id"
     assert '"nodes": 9' in capsys.readouterr().out
 
 
@@ -52,6 +56,9 @@ def test_visualize_is_self_contained(kg, tmp_path):
     payload = page.split('id="data">', 1)[1].split("</script>", 1)[0]
     data = json.loads(payload)
     assert len(data["nodes"]) == 9 and data["colors"]["table"].startswith("#")
+    join = next(edge for edge in data["edges"] if edge["s"] == "tickets" and edge["t"] == "teams")
+    assert join["props"]["condition"] == "t.team_id = tm.team_id"
+    assert "function edgeText(e)" in page
     assert all(
         0 <= n["x"] <= visualize.WIDTH and 0 <= n["y"] <= visualize.HEIGHT for n in data["nodes"]
     )
