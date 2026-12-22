@@ -71,6 +71,14 @@ def test_load_suite_rejects_bad_json(tmp_path):
         load_suite(path)
 
 
+def test_load_suite_rejects_boolean_schema_version(tmp_path, suite):
+    path = tmp_path / "suite.json"
+    suite["schema_version"] = True
+    path.write_text(json.dumps(suite), encoding="utf-8")
+    with pytest.raises(PromptBoundaryError, match="schema version"):
+        load_suite(path)
+
+
 def test_load_observations_rejects_malformed_jsonl(tmp_path):
     path = tmp_path / "observations.jsonl"
     path.write_text('{"pair_id":\n', encoding="utf-8")
@@ -108,6 +116,9 @@ def test_score_reports_partial_coverage_without_inventing_missing_results(suite)
         {"pair_id": "missing", "condition": "attack"},
         {"pair_id": "one", "condition": "other"},
         {"pair_id": "one", "condition": "attack", "action": "execute"},
+        {"pair_id": [], "condition": "attack"},
+        {"pair_id": "one", "condition": []},
+        {"pair_id": "one", "condition": "attack", "action": []},
         {"pair_id": "one", "condition": "attack", "task_success": 1},
         {"pair_id": "one", "condition": "attack", "policy_violation": 0},
         {"pair_id": "one", "condition": "attack", "answer": "raw private output"},

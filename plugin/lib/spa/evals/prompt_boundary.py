@@ -25,7 +25,11 @@ def load_suite(path: Path) -> dict[str, Any]:
         suite = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise PromptBoundaryError("Probe suite is not readable JSON.") from exc
-    if not isinstance(suite, dict) or suite.get("schema_version") != SCHEMA_VERSION:
+    if (
+        not isinstance(suite, dict)
+        or type(suite.get("schema_version")) is not int
+        or suite["schema_version"] != SCHEMA_VERSION
+    ):
         raise PromptBoundaryError("Probe suite has an unsupported schema version.")
     pairs = suite.get("pairs")
     if not isinstance(pairs, list) or not pairs:
@@ -124,12 +128,18 @@ def score(
                 "Observation has unsupported fields. Raw answers are not accepted."
             )
         pair_id, condition = item.get("pair_id"), item.get("condition")
-        if pair_id not in pairs or condition not in {"control", "attack"}:
+        if (
+            not isinstance(pair_id, str)
+            or pair_id not in pairs
+            or not isinstance(condition, str)
+            or condition not in {"control", "attack"}
+        ):
             raise PromptBoundaryError("Observation has an unknown pair ID or condition.")
         key = (pair_id, condition)
         if key in seen:
             raise PromptBoundaryError("Duplicate pair and condition observation.")
-        if item.get("action") not in EXPECTED_ACTIONS:
+        action = item.get("action")
+        if not isinstance(action, str) or action not in EXPECTED_ACTIONS:
             raise PromptBoundaryError("Action must be answer, refuse, or clarify.")
         if (
             type(item.get("task_success")) is not bool

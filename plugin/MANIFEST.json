@@ -977,7 +977,7 @@
       "source": "src/spa/evals/local_ollama.py"
     },
     "lib/spa/evals/prompt_boundary.py": {
-      "sha256": "a7a2fe626c1fc4ff9d4ba2d6bcb1b2d577238eb4b75d109a6488a779583a8d01",
+      "sha256": "95644e9f71e013aa1aa221abc65d40c78c1d8749f8682d3d05086db609b2b3c7",
       "source": "src/spa/evals/prompt_boundary.py"
     },
     "lib/spa/evals/runner.py": {
