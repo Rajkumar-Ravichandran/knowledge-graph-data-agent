@@ -127,7 +127,7 @@ def render(kg: dict, crawls: list[dict], today: dt.date) -> str:
     )
     crawl_html = (
         "<div class='table-scroll' role='region' aria-label='Crawl history' tabindex='0'>"
-        "<table class='crawl-history'><thead><tr><th scope='col'>crawl</th>"
+        "<table class='crawl-history'><caption>Recent crawler runs</caption><thead><tr><th scope='col'>crawl</th>"
         "<th scope='col'>source</th><th scope='col'>files</th><th scope='col'>fetched</th>"
         "<th scope='col'>unchanged</th><th scope='col'>artifacts</th><th scope='col'>staged</th>"
         "<th scope='col'>promoted</th><th scope='col'>rejected</th><th scope='col'>errors</th>"
@@ -147,7 +147,7 @@ def render(kg: dict, crawls: list[dict], today: dt.date) -> str:
     )
     draft_table = (
         "<div class='table-scroll' role='region' aria-label='Staged draft review queue' tabindex='0'>"
-        "<table><thead><tr><th scope='col'>draft</th><th scope='col'>change</th>"
+        "<table><caption>Staged changes awaiting human review</caption><thead><tr><th scope='col'>draft</th><th scope='col'>change</th>"
         "<th scope='col'>proposed target</th><th scope='col'>proposed date</th></tr></thead>"
         f"<tbody>{draft_rows}</tbody></table></div>"
         if draft_rows
@@ -172,6 +172,7 @@ table{{border-collapse:collapse;width:100%}} td,th{{padding:6px 8px;border-botto
 .bar{{display:inline-block;width:140px;height:8px;background:#eef0f4;border-radius:4px;margin-right:6px}}
 .bar span{{display:block;height:8px;background:#4e79a7;border-radius:4px}}
 .coverage-table{{table-layout:fixed}}
+caption{{text-align:left;font-weight:600;padding:8px 0;color:#1d2433}}
 .coverage-table th:first-child,.coverage-table td:first-child{{width:34%;overflow-wrap:anywhere}}
 .coverage-table th:nth-child(2),.coverage-table td:nth-child(2){{width:14%}}
 .coverage-table th:nth-child(3),.coverage-table td:nth-child(3){{width:52%;overflow-wrap:anywhere}}
@@ -189,7 +190,7 @@ code{{font-size:13px}}
 {_card("crawls", len(crawls))}
 </div>
 <h2>Coverage by type</h2>
-<table class='coverage-table'><thead><tr><th scope='col'>type</th><th scope='col'>nodes</th><th scope='col'>canonical headings present</th></tr></thead><tbody>{"".join(type_rows)}</tbody></table>
+<table class='coverage-table'><caption>Knowledge graph coverage by node type</caption><thead><tr><th scope='col'>type</th><th scope='col'>nodes</th><th scope='col'>canonical headings present</th></tr></thead><tbody>{"".join(type_rows)}</tbody></table>
 <h2>Quality gaps</h2>
 <div class="grid">
 <div><h3>Stale nodes</h3>{_list([f"{s.id} ({s.reason})" for s in kg["stale"]])}</div>
