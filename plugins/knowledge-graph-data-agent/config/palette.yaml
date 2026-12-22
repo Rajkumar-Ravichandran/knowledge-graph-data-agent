@@ -1,0 +1,55 @@
+# Chart palette for every plot the agent produces (see skills/viz/SKILL.md).
+# Colour-blind safe: categorical colours follow the Okabe-Ito set, which stays
+# distinguishable under the common forms of colour-vision deficiency. Do not add
+# colours ad hoc; extend this file and keep the order stable.
+
+name: neutral-cb-safe
+version: 1
+
+# Segments, vendors, channels: use in order.
+categorical:
+  - "#0072B2"   # blue
+  - "#E69F00"   # orange
+  - "#009E73"   # bluish green
+  - "#CC79A7"   # reddish purple
+  - "#56B4E9"   # sky blue
+  - "#D55E00"   # vermillion
+  - "#F0E442"   # yellow (avoid for thin lines on white)
+  - "#000000"   # black
+
+# Direction-aware status. Pick by the metric's `direction`, not by sign.
+semantic:
+  good: "#009E73"
+  bad: "#D55E00"
+  neutral: "#7F7F7F"
+  target: "#000000"
+  at_risk: "#E69F00"
+
+# Heatmaps and ordered bands (light to dark, single hue).
+sequential:
+  - "#F7FBFF"
+  - "#C6DBEF"
+  - "#6BAED6"
+  - "#2171B5"
+  - "#08306B"
+
+# Diverging scales centred on zero or on target.
+diverging:
+  - "#D55E00"
+  - "#F4B183"
+  - "#F2F2F2"
+  - "#8FC7E8"
+  - "#0072B2"
+
+# Chart furniture.
+background: "#FFFFFF"
+grid: "#E5E5E5"
+text: "#222222"
+volume_bars: "#D9D9D9"     # secondary volume axis behind rate lines
+incident_shading: "#F2F2F2"
+weekend_shading: "#FAFAFA"
+
+fonts:
+  family: "DejaVu Sans"
+  title_size: 13
+  label_size: 10

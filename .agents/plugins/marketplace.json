@@ -1,0 +1,20 @@
+{
+  "name": "service-performance-data-agent",
+  "interface": {
+    "displayName": "Service Performance Data Agent"
+  },
+  "plugins": [
+    {
+      "name": "knowledge-graph-data-agent",
+      "source": {
+        "source": "local",
+        "path": "./plugins/knowledge-graph-data-agent"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}

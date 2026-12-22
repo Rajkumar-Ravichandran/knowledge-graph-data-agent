@@ -17,6 +17,20 @@ one plugin, built into `plugin/` by `scripts/build_plugin.py`:
 Inside a clone of this repository you do not need the plugin: the agent reads `AGENTS.md`,
 `skills/` and `knowledge_graph/` directly.
 
+## Install the Codex plugin
+
+The repository also has a Codex marketplace entry in `.agents/plugins/marketplace.json`.
+Add this GitHub repository as a Codex plugin marketplace, then install
+`knowledge-graph-data-agent`. The generated package is in
+`plugins/knowledge-graph-data-agent/` and is built from the shared skills and local runtime.
+Run `python scripts/build_codex_plugin.py` to build the package, or add
+`python scripts/build_codex_plugin.py --check` to a local review before you publish changes.
+
+The plugin exposes skills only. It does not start the MCP server or connect to a cloud API.
+It includes the synthetic Acme Support knowledge graph. It does not include customer data,
+credentials or a production database. Some optional skills can use external services when
+you configure and invoke them.
+
 ## Recommended companions
 
 | Kind | What it adds | Used by |
