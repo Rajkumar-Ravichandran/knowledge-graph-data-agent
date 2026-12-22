@@ -257,10 +257,8 @@ def test_cli_commands_end_to_end(spa_env, capsys, tmp_path):
     capsys.readouterr()
     assert main(["kg", "review"]) == 0
     capsys.readouterr()
-    assert main(["kg", "review", "--impact", "partner-b-chat-fcr-recovery"]) == 0
-    impact_report = json.loads(capsys.readouterr().out)
-    assert impact_report["report_version"] == 1
-    assert "No SQL" in " ".join(impact_report["warnings"])
+    assert main(["kg", "review", "--impact", "partner-b-chat-fcr-recovery"]) == 1
+    assert "No staged draft" in capsys.readouterr().err
     assert main(["kg", "review", "--approve", "ghost"]) == 1
     with pytest.raises(SystemExit):
         main(["rca", "fcr_rate", "--baseline", "nonsense", "--current", "2025-01-01:2025-01-02"])

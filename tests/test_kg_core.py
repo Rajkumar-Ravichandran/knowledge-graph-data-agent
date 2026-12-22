@@ -881,6 +881,13 @@ def test_pending_index_lists_drafts(mini_kg):
     assert "`q`" in text and "evidence \\| with pipe" in text and "| no |" in text
 
 
+def test_pending_index_without_drafts_has_no_trailing_blank_line(mini_kg):
+    text = review.render_pending_index(mini_kg)
+
+    assert text.endswith("0 draft(s).\n")
+    assert not text.endswith("\n\n")
+
+
 def test_committed_pending_index_matches_staged_drafts():
     path = review.pending_index_path()
 
