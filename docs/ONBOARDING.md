@@ -329,6 +329,19 @@ For a table that already exists in the warehouse, let the tool draft it:
 `spa kg draft-table <schema.table> [--domain NAME]` stages a node with the live columns and
 `TODO` placeholders for everything the warehouse cannot tell you (see section 6).
 
+For a Unity Catalog table, use the local metadata API:
+
+```bash
+spa kg draft-unity-catalog-table <catalog.schema.table> [--domain NAME]
+```
+
+The command sends one read-only `GET` request to `http://127.0.0.1:8080/api/2.1/unity-catalog`
+and reads table and column metadata only. It does not read table rows or run SQL. Use
+`--base-url` to set a different Unity Catalog API base URL. The command stages a draft under
+`knowledge_graph/_staged/`. Review and approve it with `spa kg review` before the draft can
+change the active graph. The imported metadata does not define metric meaning, business rules,
+or data quality checks. Add and verify those details during review.
+
 ### Segment (`core/segments/`)
 
 A named population expressed as one filter on one table.
