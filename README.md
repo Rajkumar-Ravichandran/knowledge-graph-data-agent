@@ -134,6 +134,7 @@ flowchart LR
 | Repository crawler that stages table and SQL-pattern drafts | `src/spa/crawler/`, `scripts/crawl_github.py` | `python scripts/crawl_github.py crawl <path>` |
 | Agent layer: routing core, 24 skills, 2 subagents, 5 commands, hooks | `AGENTS.md`, `skills/`, `agents/`, `commands/`, `hooks/` | open the repo in your agent |
 | Codex project skills generated from the shared skill sources | `.agents/skills/`, `scripts/build_codex_skills.py` | automatically discovered when Codex opens the repo |
+| Installable Codex plugin built from the shared skills and local runtime | `.agents/plugins/marketplace.json`, `plugins/knowledge-graph-data-agent/`, `scripts/build_codex_plugin.py` | add this repository's Codex marketplace, then install `knowledge-graph-data-agent` |
 | MCP server over the graph (markdown default, optional Neo4j) | `mcp_server/` | `python -m mcp_server --list-tools` |
 | Graph export and offline HTML view | `graph/` | `python graph/visualize.py --out ~/.spa/output/kg.html` |
 | Evals: golden SQL, trap queries, resolver and RCA suites | `eval/`, `src/spa/evals/` | `spa eval`, `spa eval-agent` |
@@ -168,7 +169,9 @@ matter which agent is driving.
 - **Codex.** Open the repository in Codex. Project skills are available from
   `.agents/skills/` and are generated from `skills/` with
   `python scripts/build_codex_skills.py`. The repository `AGENTS.md` remains the shared
-  routing and safety policy.
+  routing and safety policy. To use the skills outside this clone, add the Codex marketplace
+  in `.agents/plugins/marketplace.json` and install the generated
+  `plugins/knowledge-graph-data-agent/` bundle. It exposes skills and the local CLI runtime.
 - **Gemini CLI.** Run Gemini CLI from the repository. `GEMINI.md` imports the shared
   `AGENTS.md` policy, and Gemini CLI discovers the project skills in `.agents/skills/`.
   Run `/skills list` to check the discovered skills. Gemini asks before it activates a skill.

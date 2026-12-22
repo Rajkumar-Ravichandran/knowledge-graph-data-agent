@@ -1,0 +1,125 @@
+"""The installable Codex plugin must match the shared skill and runtime sources."""
+
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "scripts"))
+
+
+def _load_builder():
+    path = REPO / "scripts" / "build_codex_plugin.py"
+    spec = importlib.util.spec_from_file_location("build_codex_plugin_test", path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+builder = _load_builder()
+
+
+def _tree(root: Path) -> dict[str, str]:
+    return {
+        path.relative_to(root).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in sorted(root.rglob("*"))
+        if path.is_file()
+    }
+
+
+@pytest.fixture(scope="module")
+def bundle(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, dict]:
+    output = tmp_path_factory.mktemp("codex-plugin") / builder.PLUGIN_NAME
+    manifest = builder.assemble(output)
+    return output, manifest
+
+
+def test_bundle_has_codex_manifest_and_complete_shared_skills(bundle):
+    output, manifest = bundle
+    plugin = json.loads((output / ".codex-plugin" / "plugin.json").read_text("utf-8"))
+    assert plugin["name"] == builder.PLUGIN_NAME
+    assert plugin["skills"] == "./skills/"
+    assert (output / "scripts" / "spa").is_file()
+    assert (output / "scripts" / "spa-python").is_file()
+    assert (output / "knowledge_graph" / "SCHEMA.md").is_file()
+    assert (output / "lib" / "spa" / "cli.py").is_file()
+    assert not (output / ".claude-plugin" / "plugin.json").exists()
+    for source in (REPO / "skills").glob("*/SKILL.md"):
+        target = output / "skills" / source.parent.name / "SKILL.md"
+        assert target.read_bytes() == source.read_bytes()
+    assert len(manifest["files"]) > 100
+
+
+def test_manifest_hashes_match_every_packaged_file(bundle):
+    output, manifest = bundle
+    actual = _tree(output)
+    actual.pop(builder.MANIFEST_NAME)
+    expected = {path: entry["sha256"] for path, entry in manifest["files"].items()}
+    assert actual == expected
+    assert json.loads((output / builder.MANIFEST_NAME).read_text("utf-8")) == manifest
+
+
+def test_codex_marketplace_entry_resolves_to_the_plugin_bundle():
+    marketplace = json.loads(builder.MARKETPLACE.read_text("utf-8"))
+    entry = marketplace["plugins"][0]
+    assert entry["name"] == builder.PLUGIN_NAME
+    assert entry["source"]["path"] == "./plugins/knowledge-graph-data-agent"
+    assert (REPO / entry["source"]["path"] / ".codex-plugin" / "plugin.json").is_file()
+    assert entry["policy"] == {"installation": "AVAILABLE", "authentication": "ON_USE"}
+    assert entry["category"]
+
+
+def test_build_is_deterministic(bundle, tmp_path: Path):
+    output, _ = bundle
+    second = tmp_path / builder.PLUGIN_NAME
+    builder.assemble(second)
+    assert _tree(second) == _tree(output)
+
+
+def test_build_refuses_to_overwrite_unmanaged_output(tmp_path: Path):
+    output = tmp_path / builder.PLUGIN_NAME
+    output.mkdir()
+    marker = output / "personal-note.txt"
+    marker.write_text("keep this file", encoding="utf-8")
+    with pytest.raises(ValueError, match="plugin bundle manifest is missing or unsafe"):
+        builder.build(output)
+    assert marker.read_text("utf-8") == "keep this file"
+
+
+def test_build_refuses_to_replace_edited_generated_file(tmp_path: Path):
+    output = tmp_path / builder.PLUGIN_NAME
+    builder.build(output)
+    target = output / "skills" / "sql" / "SKILL.md"
+    original = target.read_text("utf-8")
+    target.write_text(original + "\nlocal change\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="refusing to replace edited plugin bundle files"):
+        builder.build(output)
+    assert "local change" in target.read_text("utf-8")
+
+
+def test_check_detects_bundle_tampering(tmp_path: Path):
+    output = tmp_path / builder.PLUGIN_NAME
+    builder.build(output)
+    target = output / "README.md"
+    target.write_text(target.read_text("utf-8") + "\nchanged\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="differs from its sources"):
+        builder.check(output)
+
+
+def test_bundle_excludes_secrets_and_local_runtime_data(bundle):
+    output, _ = bundle
+    forbidden_names = {".env", ".env.local", "ground_truth.json", ".DS_Store"}
+    forbidden_suffixes = {".duckdb", ".duckdb-wal", ".pyc", ".pyo"}
+    for path in output.rglob("*"):
+        assert path.name not in forbidden_names, path
+        assert not path.name.startswith(".env."), path
+        assert path.suffix not in forbidden_suffixes, path
+        assert not path.is_symlink(), path

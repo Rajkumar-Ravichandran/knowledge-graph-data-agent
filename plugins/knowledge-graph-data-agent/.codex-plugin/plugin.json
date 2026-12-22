@@ -1,0 +1,32 @@
+{
+  "name": "knowledge-graph-data-agent",
+  "version": "0.1.0",
+  "description": "Local-first analytics skills backed by a typed knowledge graph and guarded SQL.",
+  "author": {
+    "name": "Rajkumar Ravichandran",
+    "url": "https://github.com/Rajkumar-Ravichandran"
+  },
+  "homepage": "https://github.com/Rajkumar-Ravichandran/knowledge-graph-data-agent",
+  "repository": "https://github.com/Rajkumar-Ravichandran/knowledge-graph-data-agent",
+  "license": "MIT",
+  "keywords": [
+    "data-agent",
+    "knowledge-graph",
+    "analytics",
+    "sql",
+    "local-first"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Knowledge Graph Data Agent",
+    "shortDescription": "Evidence-led analytics with guarded SQL",
+    "longDescription": "Use a local knowledge graph to resolve metrics, tables, filters, and joins before analysis. The bundle includes a synthetic offline example.",
+    "developerName": "Rajkumar Ravichandran",
+    "category": "Developer Tools",
+    "defaultPrompt": [
+      "Explain a metric from the local knowledge graph.",
+      "Check this SQL against the graph contract.",
+      "Investigate this metric change with evidence."
+    ]
+  }
+}
