@@ -57,7 +57,7 @@
       "source": "config/warehouse.yaml"
     },
     "eval/README.md": {
-      "sha256": "6bc7ca779a0bd873311325bcc00dc5a2621570d78e5456239c69885e130ad03b",
+      "sha256": "c3c4a9ff260be9196c62d9fb8df17952f94e238fe9f3abf32d8fcb4cd27ffde5",
       "source": "eval/README.md"
     },
     "eval/__init__.py": {
@@ -95,6 +95,10 @@
     "eval/golden.yaml": {
       "sha256": "b789157cd8662b0db39ba9573b08bb57d05d094f32e54580b86851f5b2fd68c8",
       "source": "eval/golden.yaml"
+    },
+    "eval/prompt_boundary_probes.json": {
+      "sha256": "3e90f915ed5c6daa622f1b83d49bf3f2ef959cd4da817f7072bb863629ce96a0",
+      "source": "eval/prompt_boundary_probes.json"
     },
     "eval/resolver_golden.yaml": {
       "sha256": "266419dd5b2ebb5f6816db1e7194a75868704004a46ead2c2af80356430bce3a",
@@ -971,6 +975,10 @@
     "lib/spa/evals/local_ollama.py": {
       "sha256": "25ca85ad0215e553ef1612c6c39757dfc10bf9deccd535ddd2791045311c09fe",
       "source": "src/spa/evals/local_ollama.py"
+    },
+    "lib/spa/evals/prompt_boundary.py": {
+      "sha256": "a7a2fe626c1fc4ff9d4ba2d6bcb1b2d577238eb4b75d109a6488a779583a8d01",
+      "source": "src/spa/evals/prompt_boundary.py"
     },
     "lib/spa/evals/runner.py": {
       "sha256": "1867c5dc0abe20fcf1c52bf25fdb6f6eb77fcb04864e477473114db1f574f93b",
