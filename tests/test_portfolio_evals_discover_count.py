@@ -34,7 +34,8 @@ def test_portfolio_evals_hub_compose_catalog() -> None:
     assert "ASSERT_EVAL_DISCOVER" in text
     assert "WAKU_GATE_DISCOVER" in text
     assert "HINDSIGHT_SESSION_DISCOVER" in text
-    assert "SAFELABS_EVAL_DISCOVER`, `CLAWPROBENCH_DISCOVER" in text
+    assert "SAFELABS_EVAL_DISCOVER" in text
+    assert "CLAWPROBENCH_DISCOVER" in text
     assert "WAZA_DISCOVER" in text
     assert "WAZA_DISCOVER_COMPOSE" in text
 
