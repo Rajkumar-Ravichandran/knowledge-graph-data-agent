@@ -1,7 +1,7 @@
 PYTHON ?= python3.15
 PY ?= .venv/bin/python
 
-.PHONY: setup data lint test kg scan eval plugin-parity codex-skills codex-plugin codex-plugin-check publish-check skillevaluator-catalog skillevaluator-compose check
+.PHONY: setup data lint test kg scan eval plugin-parity codex-skills codex-plugin codex-plugin-check publish-check skillevaluator-catalog skillevaluator-compose autofa-compose check
 
 setup:
 	@"$(PYTHON)" -c 'import sys; raise SystemExit(0 if (3, 13) <= sys.version_info[:2] < (3, 16) else 1)' || { echo "error: setup needs Python 3.13–3.15 (set PYTHON=...)" >&2; exit 1; }
@@ -55,6 +55,15 @@ publish-check:
 skillevaluator-catalog:
 	$(PY) -c "from eval.skillevaluator_catalog import assert_catalog_matches_disk; assert_catalog_matches_disk()"
 
+autofa-compose:
+	$(PY) eval/build_autofa_discover_export.py \
+		--rows examples/skillevaluator/discover-rows-sketch.json \
+		--export-id kga-skillevaluator-sketch \
+		--out output/autofa-export.json
+	$(PY) eval/compose_autofa_discover.py \
+		--export output/autofa-export.json \
+		--discover-out output/autofa-discover.json
+
 skillevaluator-compose: skillevaluator-catalog
 	$(PY) eval/run_skillevaluator_tier1_matrix.py --dry-run --out output/skillevaluator-rows.json
 	$(PY) eval/compose_skillevaluator_discover.py \
@@ -64,4 +73,4 @@ skillevaluator-compose: skillevaluator-catalog
 		--tracebench-discover-out output/skillevaluator-discover.json \
 		--require-pass
 
-check: lint test kg scan eval plugin-parity codex-skills codex-plugin-check skillevaluator-compose
+check: lint test kg scan eval plugin-parity codex-skills codex-plugin-check skillevaluator-compose autofa-compose
