@@ -62,6 +62,12 @@ Bundled export smoke: [`examples/tracebench/COMPOSE.md`](../../examples/traceben
 
 Warehouse agents should pass KGA export gates before you trust GUI-side abstain scores on a mixed trace.
 
+## Multi-agent cost caps (AgentBus)
+
+When a local gateway records **per-model USD** on each call (e.g. [StaysUp/agentbus](https://github.com/StaysUp/agentbus)), export OTLP with `agentbus.cost.usd` on billed spans. Pin regression in TraceBench with `max_total_cost_usd`—no live gateway, no LLM judge. See TraceBench [`integrations/AGENTBUS.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/AGENTBUS.md) and fixture `examples/agentbus-delegation.otlp.json`.
+
+Context compression gates and cost gates are **orthogonal**: keep `required_evidence` for retention; add cost assertions only when your runtime documents USD on spans.
+
 ## SkillEvaluator
 
 NVIDIA [SkillEvaluator](https://github.com/NVIDIA/SkillEvaluator) targets skill **folders**; KGA skills should pass tier-1 static checks before release. Trajectory and tool-output gates stay in TraceBench. See TraceBench `integrations/SKILL_EVALUATOR.md` and [`SKILL_EVALUATOR_CI.md`](SKILL_EVALUATOR_CI.md) for the `skills/sql` pilot workflow.
