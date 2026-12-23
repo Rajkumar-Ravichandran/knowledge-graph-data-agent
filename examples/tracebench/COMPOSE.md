@@ -33,4 +33,16 @@ tracebench context-relai-export /tmp/kga-context.json --json-out /tmp/relai.json
 | Memory bank | `HINDSIGHT.md` | Wrong-bank recall OTLP |
 | Answer facts (tool platform) | `AGENT_EVAL_PLATFORM.md` | `general-case-context-import` on GeneralCase JSONL |
 
+## Tier-1 discover stack (SkillEvaluator + AutoFA + ship gate)
+
+```bash
+python eval/compose_tier1_discover_stack.py \
+  --rows examples/skillevaluator/discover-rows-sketch.json \
+  --run-id kga-tier1-sketch \
+  --out-dir output/discover-stack \
+  --tracebench-import
+```
+
+Sketch with one tier-1 failure → SkillEvaluator discover **hold**, AutoFA cards → **`discover-ship-gate` abstain_review**. Wired in `make discover-stack-sketch` / `make check`.
+
 Hub: [TraceBench `integrations/PORTFOLIO_EVALS.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/PORTFOLIO_EVALS.md).

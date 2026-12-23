@@ -86,20 +86,72 @@ def main(argv: list[str] | None = None) -> int:
             sys.stderr.write(proc.stderr or proc.stdout)
         return proc.returncode
 
-    code = _import(
-        ["skillevaluator-discover-import", str(portable_path)],
-        out_dir / "skillevaluator-discover.json",
-    )
+    def _ship_gate(discover_path: Path, receipt_path: Path) -> tuple[int, dict]:
+        proc = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "tracebench",
+                "discover-ship-gate",
+                str(discover_path),
+                "--json-out",
+                str(receipt_path),
+            ],
+            cwd=tracebench_root,
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        if not receipt_path.is_file():
+            sys.stderr.write(proc.stderr or proc.stdout)
+            return proc.returncode or 1, {}
+        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+        return proc.returncode, receipt
+
+    skill_discover = out_dir / "skillevaluator-discover.json"
+    code = _import(["skillevaluator-discover-import", str(portable_path)], skill_discover)
     if code != 0:
         return code
-    if autofa_path.is_file():
-        code = _import(
-            ["autofa-discover-import", str(autofa_path)],
-            out_dir / "autofa-discover.json",
+    skill_receipt_path = out_dir / "ship-receipt-skillevaluator.json"
+    ship_code, skill_receipt = _ship_gate(skill_discover, skill_receipt_path)
+    if args.require_tier1_pass and not skill_receipt.get("passed"):
+        return ship_code or 1
+    if failed and skill_receipt.get("decision") != "hold":
+        print(
+            f"unexpected skill ship decision: {skill_receipt.get('decision')}",
+            file=sys.stderr,
         )
+        return 1
+    if ship_code != 0 and not failed:
+        return ship_code
+
+    if autofa_path.is_file():
+        autofa_discover = out_dir / "autofa-discover.json"
+        code = _import(["autofa-discover-import", str(autofa_path)], autofa_discover)
         if code != 0:
             return code
-    print("TraceBench discover imports ok")
+        autofa_receipt_path = out_dir / "ship-receipt-autofa.json"
+        ship_code, autofa_receipt = _ship_gate(autofa_discover, autofa_receipt_path)
+        if args.require_tier1_pass and not autofa_receipt.get("passed"):
+            return ship_code or 1
+        if failed and autofa_receipt.get("decision") != "abstain_review":
+            print(
+                f"unexpected AutoFA ship decision: {autofa_receipt.get('decision')}",
+                file=sys.stderr,
+            )
+            return 1
+        if ship_code != 0 and not failed:
+            return ship_code
+
+    print(
+        json.dumps(
+            {
+                "status": "ok",
+                "skill_gate": skill_receipt.get("decision"),
+                "failed_skills": failed,
+            }
+        )
+    )
     return 0
 
 
