@@ -9,6 +9,10 @@ on:
       - "eval/run_skillevaluator_tier1_matrix.py"
       - "eval/compose_skillevaluator_discover.py"
       - "eval/build_skillevaluator_discover_summary.py"
+      - "eval/build_autofa_discover_export.py"
+      - "eval/compose_autofa_discover.py"
+      - "eval/compose_tier1_discover_stack.py"
+      - "examples/skillevaluator/**"
       - ".github/workflows/skillevaluator-tier1.yml"
   pull_request:
     paths:
@@ -17,6 +21,10 @@ on:
       - "eval/run_skillevaluator_tier1_matrix.py"
       - "eval/compose_skillevaluator_discover.py"
       - "eval/build_skillevaluator_discover_summary.py"
+      - "eval/build_autofa_discover_export.py"
+      - "eval/compose_autofa_discover.py"
+      - "eval/compose_tier1_discover_stack.py"
+      - "examples/skillevaluator/**"
       - ".github/workflows/skillevaluator-tier1.yml"
 
 permissions:
@@ -92,14 +100,39 @@ jobs:
           python eval/run_skillevaluator_tier1_matrix.py \
             --check-catalog \
             --out output/skillevaluator-rows.json
-      - name: Portable discover summary
+      - name: Discover stack artifacts
         run: |
-          python eval/compose_skillevaluator_discover.py \
+          python eval/compose_tier1_discover_stack.py \
             --rows output/skillevaluator-rows.json \
             --run-id "kga-main-${{ github.sha }}" \
-            --portable-out output/skillevaluator-portable.json \
-            --require-pass
+            --out-dir output/discover-stack \
+            --require-tier1-pass
       - uses: actions/upload-artifact@v4
         with:
-          name: skillevaluator-tier1-portable
-          path: output/skillevaluator-portable.json
+          name: skillevaluator-tier1-discover-stack
+          path: output/discover-stack/
+
+  discover-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Rajkumar-Ravichandran/TraceBench
+          path: TraceBench
+          sparse-checkout: |
+            src/tracebench
+            examples
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Sketch rows → TraceBench discover imports
+        env:
+          TRACEBENCH_ROOT: ${{ github.workspace }}/TraceBench
+        run: |
+          python eval/compose_tier1_discover_stack.py \
+            --rows examples/skillevaluator/discover-rows-sketch.json \
+            --run-id "ci-sketch-${{ github.sha }}" \
+            --out-dir output/discover-smoke \
+            --tracebench-import
