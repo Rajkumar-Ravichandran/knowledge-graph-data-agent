@@ -82,6 +82,36 @@ def main(argv: list[str] | None = None) -> int:
     discover = json.loads(args.tracebench_discover_out.read_text(encoding="utf-8"))
     if args.require_pass and discover.get("gate_status") != "pass":
         return 1
+
+    ship_receipt_path = args.tracebench_discover_out.with_name("ship-receipt.json")
+    ship = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "tracebench",
+            "discover-ship-gate",
+            str(args.tracebench_discover_out),
+            "--json-out",
+            str(ship_receipt_path),
+        ],
+        cwd=tracebench_root,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    if not ship_receipt_path.is_file():
+        sys.stderr.write(ship.stderr or ship.stdout)
+        return ship.returncode or 1
+    receipt = json.loads(ship_receipt_path.read_text(encoding="utf-8"))
+    if args.require_pass:
+        return 0 if receipt.get("passed") else 1
+    expected = "hold" if failed else "ship"
+    if receipt.get("decision") != expected:
+        print(
+            f"unexpected ship decision: {receipt.get('decision')} (expected {expected})",
+            file=sys.stderr,
+        )
+        return 1
     return 0
 
 

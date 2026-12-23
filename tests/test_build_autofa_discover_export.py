@@ -73,3 +73,5 @@ def test_cli_round_trip_to_tracebench_import(tmp_path: Path) -> None:
     audit = json.loads(discover_path.read_text(encoding="utf-8"))
     assert audit["producer"] == "tracebench.autofa-discover-import"
     assert len(audit["findings"]) == 1
+    ship = json.loads((discover_path.parent / "ship-receipt.json").read_text())
+    assert ship["decision"] == "abstain_review"

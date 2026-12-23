@@ -51,8 +51,35 @@ def main(argv: list[str] | None = None) -> int:
     if payload.get("producer") != "tracebench.autofa-discover-import":
         print("unexpected discover producer", file=sys.stderr)
         return 1
-    print(f"autofa discover ok: {len(payload.get('findings', []))} finding(s)")
-    return 0
+    findings = len(payload.get("findings", []))
+    ship_receipt_path = args.discover_out.with_name("ship-receipt.json")
+    ship = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "tracebench",
+            "discover-ship-gate",
+            str(args.discover_out),
+            "--json-out",
+            str(ship_receipt_path),
+        ],
+        cwd=tracebench_root,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    if not ship_receipt_path.is_file():
+        sys.stderr.write(ship.stderr or ship.stdout)
+        return ship.returncode or 1
+    receipt = json.loads(ship_receipt_path.read_text(encoding="utf-8"))
+    if findings and receipt.get("decision") == "abstain_review":
+        print(f"autofa discover ok: {findings} finding(s); ship=abstain_review")
+        return 0
+    if not findings and receipt.get("decision") == "ship":
+        print("autofa discover ok: no findings; ship")
+        return 0
+    print(f"unexpected ship decision: {receipt.get('decision')}", file=sys.stderr)
+    return ship.returncode or 1
 
 
 if __name__ == "__main__":
