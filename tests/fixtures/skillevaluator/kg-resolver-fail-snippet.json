@@ -1,0 +1,23 @@
+{
+  "version": "1.5.0",
+  "overall_passed": false,
+  "overall_status": "failed",
+  "finding_groups": [
+    {
+      "finding_id": "harness.description_budget",
+      "severity": "high",
+      "message": "description exceeds harness byte budget"
+    }
+  ],
+  "results": [
+    {
+      "validator": "Harness Compatibility",
+      "passed": false,
+      "gating": {"blocking": true},
+      "legacy": {
+        "errors": ["[HARNESS-HIGH] description exceeds harness byte budget"]
+      },
+      "summary": {"high_count": 1}
+    }
+  ]
+}

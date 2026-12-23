@@ -1,7 +1,7 @@
 PYTHON ?= python3.15
 PY ?= .venv/bin/python
 
-.PHONY: setup data lint test kg scan eval plugin-parity codex-skills codex-plugin codex-plugin-check publish-check check
+.PHONY: setup data lint test kg scan eval plugin-parity codex-skills codex-plugin codex-plugin-check publish-check skillevaluator-catalog skillevaluator-compose check
 
 setup:
 	@"$(PYTHON)" -c 'import sys; raise SystemExit(0 if (3, 13) <= sys.version_info[:2] < (3, 16) else 1)' || { echo "error: setup needs Python 3.13–3.15 (set PYTHON=...)" >&2; exit 1; }
@@ -52,4 +52,16 @@ codex-plugin-check:
 publish-check:
 	$(PY) scripts/verify_publish_ready.py
 
-check: lint test kg scan eval plugin-parity codex-skills codex-plugin-check
+skillevaluator-catalog:
+	$(PY) -c "from eval.skillevaluator_catalog import assert_catalog_matches_disk; assert_catalog_matches_disk()"
+
+skillevaluator-compose: skillevaluator-catalog
+	$(PY) eval/run_skillevaluator_tier1_matrix.py --dry-run --out output/skillevaluator-rows.json
+	$(PY) eval/compose_skillevaluator_discover.py \
+		--rows output/skillevaluator-rows.json \
+		--run-id local-dry \
+		--portable-out output/skillevaluator-portable.json \
+		--tracebench-discover-out output/skillevaluator-discover.json \
+		--require-pass
+
+check: lint test kg scan eval plugin-parity codex-skills codex-plugin-check skillevaluator-compose

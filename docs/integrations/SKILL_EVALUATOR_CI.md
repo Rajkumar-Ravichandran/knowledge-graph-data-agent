@@ -1,32 +1,32 @@
 # SkillEvaluator CI (NVIDIA trend)
 
-Pilot workflow: [`.github/workflows/skillevaluator-sql.yml`](../../.github/workflows/skillevaluator-sql.yml) runs **tier-1** static checks on every packaged `skills/` folder in the matrix (25 skills after the full-catalog expansion). Add more only after local `skillevaluator validate skills/<name> --tiers 1` passes.
+Production workflow: [`.github/workflows/skillevaluator-tier1.yml`](../../.github/workflows/skillevaluator-tier1.yml).
 
-## Why a pilot
+| Step | Component | Purpose |
+|------|-----------|---------|
+| Catalog gate | `eval/skillevaluator_catalog.py` | `skills/` (25 folders) matches `TIER1_SKILL_IDS` |
+| Matrix validate | `skillevaluator validate skills/<name> --tiers 1` | Real tier-1 static + harness gates per skill (parallel CI jobs) |
+| Rows | `eval/run_skillevaluator_tier1_matrix.py` | Native JSON → portable `skill_results[]` |
+| Portable summary | `eval/build_skillevaluator_discover_summary.py` | TraceBench schema_version 1 rollup |
+| Discover import | `eval/compose_skillevaluator_discover.py` | Optional `tracebench skillevaluator-discover-import` |
 
-The full `skills/` catalog (~24 skills) triggers **harness** warnings (Claude Code description budget) when validated as a batch. Static gates still matter per skill; we expand the matrix skill-by-skill once each folder passes locally.
-
-## Local check
+## Local commands
 
 ```bash
-pip install skillevaluator
+pip install 'skillevaluator==1.5.0'
 skillevaluator validate skills/sql --tiers 1
+
+# Full catalog (slow — ~25 × tier-1 runtime):
+python eval/run_skillevaluator_tier1_matrix.py --check-catalog --out /tmp/rows.json
+
+# Fast CI-shaped dry-run + TraceBench discover compose (make check):
+make skillevaluator-compose
 ```
 
-Trajectory and tool-output retention stay in [TraceBench](https://github.com/Rajkumar-Ravichandran/TraceBench) (`context-benchmark`, `context-pr-evidence`). Failed tier-1 rollups → portable JSON → TraceBench `skillevaluator-discover-import` ([`SKILLEVALUATOR_DISCOVER.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/SKILLEVALUATOR_DISCOVER.md)).
+Trajectory and tool-output retention stay in [TraceBench](https://github.com/Rajkumar-Ravichandran/TraceBench) (`context-benchmark`, `context-pr-evidence`). Failed tier-1 rollups feed [`SKILLEVALUATOR_DISCOVER.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/SKILLEVALUATOR_DISCOVER.md).
 
-After CI matrix runs, merge per-skill outcomes into [`examples/skillevaluator/discover-rows-sketch.json`](../examples/skillevaluator/discover-rows-sketch.json) shape, then:
+## Adding a skill
 
-```bash
-.venv/bin/python eval/build_skillevaluator_discover_summary.py \
-  --run-id kga-skills-tier1-ci \
-  --rows /tmp/skillevaluator-discover-rows.json \
-  --out /tmp/skillevaluator-portable.json
-tracebench skillevaluator-discover-import /tmp/skillevaluator-portable.json --json-out /tmp/discover.json
-```
-
-See TraceBench [`integrations/SKILL_EVALUATOR.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/SKILL_EVALUATOR.md).
-
-## Expand
-
-Copy the workflow with a new `paths` filter for each skill (e.g. `skills/kg-resolver/**`) after it passes `skillevaluator validate skills/<name> --tiers 1`.
+1. Add `skills/<kebab-name>/SKILL.md` and append `<kebab-name>` to `eval/skillevaluator_catalog.TIER1_SKILL_IDS`.
+2. Extend the `matrix.skill` list in `.github/workflows/skillevaluator-tier1.yml`.
+3. `skillevaluator validate skills/<name> --tiers 1` locally until green.

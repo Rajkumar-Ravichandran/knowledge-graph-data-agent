@@ -1,0 +1,105 @@
+name: SkillEvaluator tier-1
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "skills/**"
+      - "eval/skillevaluator_*"
+      - "eval/run_skillevaluator_tier1_matrix.py"
+      - "eval/compose_skillevaluator_discover.py"
+      - "eval/build_skillevaluator_discover_summary.py"
+      - ".github/workflows/skillevaluator-tier1.yml"
+  pull_request:
+    paths:
+      - "skills/**"
+      - "eval/skillevaluator_*"
+      - "eval/run_skillevaluator_tier1_matrix.py"
+      - "eval/compose_skillevaluator_discover.py"
+      - "eval/build_skillevaluator_discover_summary.py"
+      - ".github/workflows/skillevaluator-tier1.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Assert skills catalog parity
+        run: python -c "from eval.skillevaluator_catalog import assert_catalog_matches_disk; assert_catalog_matches_disk()"
+
+  tier1:
+    needs: catalog
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        skill:
+          - account-health
+          - agent-hub
+          - analyst-coach
+          - business-review
+          - causal
+          - contribute
+          - daily-brief
+          - external-kb
+          - github-crawler
+          - insights
+          - judge
+          - kg-resolver
+          - metrics
+          - model-routing
+          - new-domain
+          - orchestration
+          - pr-review
+          - pr-review-invoke
+          - rca
+          - slack
+          - sql
+          - stats
+          - viz
+          - voc
+          - warehouse
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install SkillEvaluator
+        run: pip install 'skillevaluator==1.5.0'
+      - name: Tier-1 validate
+        run: |
+          skillevaluator validate "skills/${{ matrix.skill }}" --tiers 1 -r json --output-dir "output/skillevaluator/${{ matrix.skill }}"
+
+  compose:
+    needs: tier1
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install SkillEvaluator
+        run: pip install 'skillevaluator==1.5.0'
+      - name: Matrix tier-1 rows
+        run: |
+          python eval/run_skillevaluator_tier1_matrix.py \
+            --check-catalog \
+            --out output/skillevaluator-rows.json
+      - name: Portable discover summary
+        run: |
+          python eval/compose_skillevaluator_discover.py \
+            --rows output/skillevaluator-rows.json \
+            --run-id "kga-main-${{ github.sha }}" \
+            --portable-out output/skillevaluator-portable.json \
+            --require-pass
+      - uses: actions/upload-artifact@v4
+        with:
+          name: skillevaluator-tier1-portable
+          path: output/skillevaluator-portable.json
