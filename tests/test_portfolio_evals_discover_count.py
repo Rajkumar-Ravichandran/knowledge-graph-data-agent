@@ -21,7 +21,11 @@ def test_portfolio_evals_portable_importer_count() -> None:
 def test_portfolio_evals_hub_compose_catalog() -> None:
     text = PORTFOLIO_EVALS.read_text(encoding="utf-8")
     assert "DISCOVER_COMPOSE_CATALOG" in text
-    assert "**2** portfolio" in text or "2 portfolio" in text
+    assert "**4** portfolio" in text
+    assert "DISCOVER_SHIP_MANIFEST_INDEX" in text
+    assert "skillevaluator-tier1-fail" in text
+    assert "autofa-kga-tier1-sketch" in text
+    assert "portfolio_goal_verify.sh" in text
 
 
 def test_portfolio_evals_tier1_skill_count() -> None:
