@@ -13,3 +13,4 @@ def test_skillevaluator_ci_doc_hub_manifest_cases() -> None:
     assert "autofa-kga-tier1-sketch" in text
     assert "portfolio_goal_verify.sh" in text
     assert "compose_skillevaluator_discover.py" in text
+    assert "compose_tier1_discover_stack.py" in text
