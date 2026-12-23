@@ -64,5 +64,9 @@ def test_stack_tracebench_import() -> None:
         assert proc.returncode == 0, proc.stderr or proc.stdout
         ski = json.loads((tmp_path / "skillevaluator-discover.json").read_text())
         assert ski["gate_status"] == "fail"
+        skill_ship = json.loads((tmp_path / "ship-receipt-skillevaluator.json").read_text())
+        assert skill_ship["decision"] == "hold"
         autofa = json.loads((tmp_path / "autofa-discover.json").read_text())
         assert autofa["producer"] == "tracebench.autofa-discover-import"
+        autofa_ship = json.loads((tmp_path / "ship-receipt-autofa.json").read_text())
+        assert autofa_ship["decision"] == "abstain_review"
