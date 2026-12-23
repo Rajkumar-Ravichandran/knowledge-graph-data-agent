@@ -18,6 +18,12 @@ def test_portfolio_evals_portable_importer_count() -> None:
     assert "19 importers" not in text
 
 
+def test_portfolio_evals_hub_compose_catalog() -> None:
+    text = PORTFOLIO_EVALS.read_text(encoding="utf-8")
+    assert "DISCOVER_COMPOSE_CATALOG" in text
+    assert "**2** portfolio" in text or "2 portfolio" in text
+
+
 def test_portfolio_evals_tier1_skill_count() -> None:
     from eval.skillevaluator_catalog import TIER1_SKILL_IDS
 
