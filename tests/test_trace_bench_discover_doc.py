@@ -18,3 +18,5 @@ def test_trace_bench_discover_doc_importer_count_and_trends() -> None:
     assert "tracely-discover-import" in text
     assert "evalview-discover-import" in text
     assert "EVALVIEW_DISCOVER_COMPOSE" in text
+    assert "AUTOFA_DISCOVER_COMPOSE" in text
+    assert "DISCOVER_COMPOSE_CATALOG" in text
