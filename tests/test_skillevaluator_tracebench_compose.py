@@ -44,6 +44,8 @@ def test_compose_cli_sketch_rows() -> None:
         payload = json.loads(discover.read_text(encoding="utf-8"))
         assert payload["producer"] == "tracebench.skillevaluator-discover-import"
         assert payload["gate_status"] == "fail"
+        ship = json.loads((tmp_path / "ship-receipt.json").read_text())
+        assert ship["decision"] == "hold"
 
 
 @pytest.mark.skipif(not (TRACEBENCH / "src" / "tracebench").is_dir(), reason="TraceBench sibling")
@@ -89,3 +91,6 @@ def test_matrix_dry_run_then_compose_passes() -> None:
         assert proc2.returncode == 0, proc2.stderr or proc2.stdout
         audit = json.loads(discover.read_text(encoding="utf-8"))
         assert audit["gate_status"] == "pass"
+        ship = json.loads((tmp_path / "ship-receipt.json").read_text())
+        assert ship["decision"] == "ship"
+        assert ship["passed"] is True
