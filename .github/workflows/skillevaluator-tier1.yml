@@ -90,6 +90,13 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Rajkumar-Ravichandran/TraceBench
+          path: TraceBench
+          sparse-checkout: |
+            src/tracebench
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -100,13 +107,17 @@ jobs:
           python eval/run_skillevaluator_tier1_matrix.py \
             --check-catalog \
             --out output/skillevaluator-rows.json
-      - name: Discover stack artifacts
+      - name: Discover stack → ship gate (tier-1 pass path)
+        env:
+          TRACEBENCH_ROOT: ${{ github.workspace }}/TraceBench
         run: |
           python eval/compose_tier1_discover_stack.py \
             --rows output/skillevaluator-rows.json \
             --run-id "kga-main-${{ github.sha }}" \
             --out-dir output/discover-stack \
-            --require-tier1-pass
+            --require-tier1-pass \
+            --tracebench-import
+          python -c "import json; r=json.load(open('output/discover-stack/ship-receipt-skillevaluator.json')); assert r['decision']=='ship', r"
       - uses: actions/upload-artifact@v4
         with:
           name: skillevaluator-tier1-discover-stack
@@ -127,7 +138,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - name: Sketch rows → TraceBench discover imports
+      - name: Sketch rows → discover → ship gate
         env:
           TRACEBENCH_ROOT: ${{ github.workspace }}/TraceBench
         run: |
@@ -136,3 +147,4 @@ jobs:
             --run-id "ci-sketch-${{ github.sha }}" \
             --out-dir output/discover-smoke \
             --tracebench-import
+          python -c "import json; ski=json.load(open('output/discover-smoke/ship-receipt-skillevaluator.json')); af=json.load(open('output/discover-smoke/ship-receipt-autofa.json')); assert ski['decision']=='hold' and af['decision']=='abstain_review'"
