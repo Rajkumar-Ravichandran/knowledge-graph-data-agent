@@ -23,10 +23,10 @@ python eval/run_skillevaluator_tier1_matrix.py --check-catalog --out /tmp/rows.j
 make skillevaluator-compose
 ```
 
-Trajectory and tool-output retention stay in [TraceBench](https://github.com/Rajkumar-Ravichandran/TraceBench) (`context-benchmark`, `context-pr-evidence`). Failed tier-1 rollups feed [`SKILLEVALUATOR_DISCOVER.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/SKILLEVALUATOR_DISCOVER.md).
+Trajectory and tool-output retention stay in [TraceBench](https://github.com/Rajkumar-Ravichandran/TraceBench) (`context-benchmark`, `context-pr-evidence`). Failed tier-1 rollups feed [`SKILLEVALUATOR_DISCOVER.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/SKILLEVALUATOR_DISCOVER.md). Same rows as AutoFA-style cards: hub [`AUTOFA_DISCOVER_COMPOSE.md`](https://github.com/Rajkumar-Ravichandran/agent-evals-lab/blob/main/integrations/AUTOFA_DISCOVER_COMPOSE.md) / TraceBench [`AUTOFA_COMPOSE.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/AUTOFA_COMPOSE.md).
 
 ## Adding a skill
 
-1. Add `skills/<kebab-name>/SKILL.md` and append `<kebab-name>` to `eval/skillevaluator_catalog.TIER1_SKILL_IDS`.
-2. Extend the `matrix.skill` list in `.github/workflows/skillevaluator-tier1.yml`.
+1. Add `skills/<kebab-name>/SKILL.md` and append `<kebab-name>` to `eval/skillevaluator_catalog.TIER1_SKILL_IDS` (catalog parity test + CI `catalog` job).
+2. **No manual GHA matrix edit** — `skillevaluator-tier1.yml` expands `TIER1_SKILL_IDS` via `fromJSON(needs.catalog.outputs.skills_json)` (see `tests/test_skillevaluator_tier1_workflow.py`).
 3. `skillevaluator validate skills/<name> --tiers 1` locally until green.
