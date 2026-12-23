@@ -1,7 +1,7 @@
 PYTHON ?= python3.15
 PY ?= .venv/bin/python
 
-.PHONY: setup data lint test kg scan eval plugin-parity codex-skills codex-plugin codex-plugin-check publish-check skillevaluator-catalog skillevaluator-compose autofa-compose check
+.PHONY: setup data lint test kg scan eval plugin-parity codex-skills codex-plugin codex-plugin-check publish-check skillevaluator-catalog skillevaluator-compose autofa-compose discover-stack-sketch check
 
 setup:
 	@"$(PYTHON)" -c 'import sys; raise SystemExit(0 if (3, 13) <= sys.version_info[:2] < (3, 16) else 1)' || { echo "error: setup needs Python 3.13–3.15 (set PYTHON=...)" >&2; exit 1; }
@@ -73,4 +73,11 @@ skillevaluator-compose: skillevaluator-catalog
 		--tracebench-discover-out output/skillevaluator-discover.json \
 		--require-pass
 
-check: lint test kg scan eval plugin-parity codex-skills codex-plugin-check skillevaluator-compose autofa-compose
+discover-stack-sketch:
+	$(PY) eval/compose_tier1_discover_stack.py \
+		--rows examples/skillevaluator/discover-rows-sketch.json \
+		--run-id local-sketch \
+		--out-dir output/discover-stack \
+		--tracebench-import
+
+check: lint test kg scan eval plugin-parity codex-skills codex-plugin-check skillevaluator-compose autofa-compose discover-stack-sketch
