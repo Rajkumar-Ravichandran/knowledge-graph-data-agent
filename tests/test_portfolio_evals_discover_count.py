@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 # TraceBench: tests/test_portfolio_discover_smoke.EXPECTED_DISCOVER_IMPORTERS
-EXPECTED_PORTABLE_DISCOVER_IMPORTERS = 40
+EXPECTED_PORTABLE_DISCOVER_IMPORTERS = 41
 
 ROOT = Path(__file__).resolve().parents[1]
 PORTFOLIO_EVALS = ROOT / "docs" / "PORTFOLIO_EVALS.md"
@@ -30,12 +30,13 @@ def test_portfolio_evals_hub_compose_catalog() -> None:
     assert "AEC_DISCOVER_COMPOSE" in text
     assert "TEB_DISCOVER" in text
     assert "TEB_DISCOVER_COMPOSE" in text
-    assert "**32** trend" in text
+    assert "**33** trend" in text
     assert "ASSERT_EVAL_DISCOVER" in text
     assert "WAKU_GATE_DISCOVER" in text
     assert "HINDSIGHT_SESSION_DISCOVER" in text
     assert "SAFELABS_EVAL_DISCOVER" in text
     assert "CLAWPROBENCH_DISCOVER" in text
+    assert "AGENTDOJO_DISCOVER" in text
     assert "WAZA_DISCOVER" in text
     assert "WAZA_DISCOVER_COMPOSE" in text
 
