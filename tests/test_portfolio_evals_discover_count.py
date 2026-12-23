@@ -26,6 +26,11 @@ def test_portfolio_evals_hub_compose_catalog() -> None:
     assert "skillevaluator-tier1-fail" in text
     assert "autofa-kga-tier1-sketch" in text
     assert "portfolio_goal_verify.sh" in text
+    assert "AEC_DISCOVER" in text
+    assert "AEC_DISCOVER_COMPOSE" in text
+    assert "TEB_DISCOVER" in text
+    assert "TEB_DISCOVER_COMPOSE" in text
+    assert "**21** trend" in text
 
 
 def test_portfolio_evals_tier1_skill_count() -> None:
