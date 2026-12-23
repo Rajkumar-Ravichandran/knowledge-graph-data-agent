@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 # TraceBench tests/test_portfolio_discover_smoke.EXPECTED_DISCOVER_IMPORTERS
-EXPECTED_PORTABLE_DISCOVER_IMPORTERS = 62
+EXPECTED_PORTABLE_DISCOVER_IMPORTERS = 63
 
 DOC = Path(__file__).resolve().parents[1] / "docs" / "integrations" / "TRACE_BENCH_DISCOVER.md"
 
@@ -42,3 +42,4 @@ def test_trace_bench_discover_doc_importer_count_and_trends() -> None:
     assert "harness2-discover-import" in text
     assert "shannon-discover-import" in text
     assert "websitebench-discover-import" in text
+    assert "ifixai-discover-import" in text
