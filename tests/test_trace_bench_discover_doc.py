@@ -16,3 +16,5 @@ def test_trace_bench_discover_doc_importer_count_and_trends() -> None:
     assert "19 offline" not in text
     assert "resolvelab-discover-import" in text
     assert "tracely-discover-import" in text
+    assert "evalview-discover-import" in text
+    assert "EVALVIEW_DISCOVER_COMPOSE" in text
