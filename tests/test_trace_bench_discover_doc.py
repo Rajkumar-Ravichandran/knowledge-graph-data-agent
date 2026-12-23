@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 # TraceBench tests/test_portfolio_discover_smoke.EXPECTED_DISCOVER_IMPORTERS
-EXPECTED_PORTABLE_DISCOVER_IMPORTERS = 57
+EXPECTED_PORTABLE_DISCOVER_IMPORTERS = 58
 
 DOC = Path(__file__).resolve().parents[1] / "docs" / "integrations" / "TRACE_BENCH_DISCOVER.md"
 
@@ -37,3 +37,4 @@ def test_trace_bench_discover_doc_importer_count_and_trends() -> None:
     assert "pandaprobe-discover-import" in text
     assert "traceroot-discover-import" in text
     assert "agentstrace-discover-import" in text
+    assert "agentrail-discover-import" in text
