@@ -1,0 +1,75 @@
+"""AutoFA card export from SkillEvaluator discover rows."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from eval.build_autofa_discover_export import build_autofa_export
+
+ROOT = Path(__file__).resolve().parents[1]
+ROWS = ROOT / "examples" / "skillevaluator" / "discover-rows-sketch.json"
+SCRIPT = ROOT / "eval" / "build_autofa_discover_export.py"
+TRACEBENCH = ROOT.parent / "TraceBench"
+
+
+def test_build_cards_from_sketch_failures() -> None:
+    doc = json.loads(ROWS.read_text(encoding="utf-8"))
+    export = build_autofa_export(doc, export_id="kga-sketch-test")
+    assert export["schema_version"] == 1
+    assert len(export["cards"]) == 1
+    card = export["cards"][0]
+    assert card["id"] == "kg-resolver"
+    assert card["pattern"] == "harness_description_budget"
+    assert "byte budget" in card["excerpts"][0]["redacted_text"]
+
+
+def test_all_pass_raises() -> None:
+    doc = json.loads(ROWS.read_text(encoding="utf-8"))
+    doc["skill_results"] = [row for row in doc["skill_results"] if row["success"]]
+    with pytest.raises(ValueError, match="at least one failed"):
+        build_autofa_export(doc, export_id="empty")
+
+
+@pytest.mark.skipif(not (TRACEBENCH / "src" / "tracebench").is_dir(), reason="TraceBench sibling")
+def test_cli_round_trip_to_tracebench_import(tmp_path: Path) -> None:
+    export_path = tmp_path / "autofa.json"
+    discover_path = tmp_path / "discover.json"
+    proc = subprocess.run(
+        [
+            sys.executable,
+            str(SCRIPT),
+            "--rows",
+            str(ROWS),
+            "--export-id",
+            "kga-cli-sketch",
+            "--out",
+            str(export_path),
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0, proc.stderr
+    proc2 = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "eval" / "compose_autofa_discover.py"),
+            "--export",
+            str(export_path),
+            "--discover-out",
+            str(discover_path),
+        ],
+        cwd=ROOT,
+        env={**dict(__import__("os").environ), "TRACEBENCH_ROOT": str(TRACEBENCH)},
+        capture_output=True,
+        text=True,
+    )
+    assert proc2.returncode == 0, proc2.stderr or proc2.stdout
+    audit = json.loads(discover_path.read_text(encoding="utf-8"))
+    assert audit["producer"] == "tracebench.autofa-discover-import"
+    assert len(audit["findings"]) == 1
