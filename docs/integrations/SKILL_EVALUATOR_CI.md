@@ -27,7 +27,7 @@ Trajectory and tool-output retention stay in [TraceBench](https://github.com/Raj
 
 ## Hub manifest (compose stack parity)
 
-Pinned hub cases in agent-evals-lab [`discover_ship_sketch_manifest.json`](https://github.com/Rajkumar-Ravichandran/agent-evals-lab/blob/main/data/fixtures/discover_ship_sketch_manifest.json): **`skillevaluator-tier1-fail`** (`examples/skillevaluator/summary-sketch.json` → **hold**), **`autofa-kga-tier1-sketch`** (`examples/autofa/kga-skillevaluator-tier1-sketch.json` → **abstain_review**). Full portfolio gate: [`portfolio_goal_verify.sh`](https://github.com/Rajkumar-Ravichandran/agent-evals-lab/blob/main/scripts/portfolio_goal_verify.sh).
+Pinned hub cases in agent-evals-lab [`discover_ship_sketch_manifest.json`](https://github.com/Rajkumar-Ravichandran/agent-evals-lab/blob/main/data/fixtures/discover_ship_sketch_manifest.json): **`skillevaluator-tier1-fail`** (`examples/skillevaluator/summary-sketch.json` → **hold**), **`autofa-kga-tier1-sketch`** (`examples/autofa/kga-skillevaluator-tier1-sketch.json` → **abstain_review**). Tier-1 paired compose: [`eval/compose_tier1_discover_stack.py`](../../eval/compose_tier1_discover_stack.py). Full portfolio gate: [`portfolio_goal_verify.sh`](https://github.com/Rajkumar-Ravichandran/agent-evals-lab/blob/main/scripts/portfolio_goal_verify.sh).
 
 ## Adding a skill
 
