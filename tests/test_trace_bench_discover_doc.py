@@ -1,0 +1,18 @@
+"""TRACE_BENCH_DISCOVER.md tracks TraceBench portable importer count."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+# TraceBench tests/test_portfolio_discover_smoke.EXPECTED_DISCOVER_IMPORTERS
+EXPECTED_PORTABLE_DISCOVER_IMPORTERS = 26
+
+DOC = Path(__file__).resolve().parents[1] / "docs" / "integrations" / "TRACE_BENCH_DISCOVER.md"
+
+
+def test_trace_bench_discover_doc_importer_count_and_trends() -> None:
+    text = DOC.read_text(encoding="utf-8")
+    assert f"**{EXPECTED_PORTABLE_DISCOVER_IMPORTERS}**" in text
+    assert "19 offline" not in text
+    assert "resolvelab-discover-import" in text
+    assert "tracely-discover-import" in text
