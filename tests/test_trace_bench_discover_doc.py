@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 # TraceBench tests/test_portfolio_discover_smoke.EXPECTED_DISCOVER_IMPORTERS
-EXPECTED_PORTABLE_DISCOVER_IMPORTERS = 51
+EXPECTED_PORTABLE_DISCOVER_IMPORTERS = 52
 
 DOC = Path(__file__).resolve().parents[1] / "docs" / "integrations" / "TRACE_BENCH_DISCOVER.md"
 
