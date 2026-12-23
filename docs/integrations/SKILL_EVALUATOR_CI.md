@@ -25,6 +25,10 @@ make skillevaluator-compose
 
 Trajectory and tool-output retention stay in [TraceBench](https://github.com/Rajkumar-Ravichandran/TraceBench) (`context-benchmark`, `context-pr-evidence`). Failed tier-1 rollups feed [`SKILLEVALUATOR_DISCOVER.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/SKILLEVALUATOR_DISCOVER.md). Same rows as AutoFA-style cards: hub [`AUTOFA_DISCOVER_COMPOSE.md`](https://github.com/Rajkumar-Ravichandran/agent-evals-lab/blob/main/integrations/AUTOFA_DISCOVER_COMPOSE.md) / TraceBench [`AUTOFA_COMPOSE.md`](https://github.com/Rajkumar-Ravichandran/TraceBench/blob/main/integrations/AUTOFA_COMPOSE.md).
 
+## Hub manifest (compose stack parity)
+
+Pinned hub cases in agent-evals-lab [`discover_ship_sketch_manifest.json`](https://github.com/Rajkumar-Ravichandran/agent-evals-lab/blob/main/data/fixtures/discover_ship_sketch_manifest.json): **`skillevaluator-tier1-fail`** (`examples/skillevaluator/summary-sketch.json` → **hold**), **`autofa-kga-tier1-sketch`** (`examples/autofa/kga-skillevaluator-tier1-sketch.json` → **abstain_review**). Full portfolio gate: [`portfolio_goal_verify.sh`](https://github.com/Rajkumar-Ravichandran/agent-evals-lab/blob/main/scripts/portfolio_goal_verify.sh).
+
 ## Adding a skill
 
 1. Add `skills/<kebab-name>/SKILL.md` and append `<kebab-name>` to `eval/skillevaluator_catalog.TIER1_SKILL_IDS` (catalog parity test + CI `catalog` job).
