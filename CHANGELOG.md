@@ -6,6 +6,10 @@ All notable changes to this project are recorded here. The format follows
 
 ## Unreleased
 
+### Changed
+
+- Remove the hosted SkillEvaluator workflow. Keep the catalog, matrix, and portfolio checks local.
+
 ### Added
 
 - An optional PostgreSQL warehouse adapter with read-only transactions, server-side

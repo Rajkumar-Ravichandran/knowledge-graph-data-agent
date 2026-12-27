@@ -40,9 +40,7 @@ TIER1_SKILL_IDS: tuple[str, ...] = (
 def discover_skill_ids(skills_dir: Path | None = None) -> list[str]:
     root = skills_dir or SKILLS_DIR
     found = sorted(
-        path.name
-        for path in root.iterdir()
-        if path.is_dir() and (path / "SKILL.md").is_file()
+        path.name for path in root.iterdir() if path.is_dir() and (path / "SKILL.md").is_file()
     )
     return found
 
@@ -53,6 +51,5 @@ def assert_catalog_matches_disk() -> None:
     expected = list(TIER1_SKILL_IDS)
     if found != expected:
         raise ValueError(
-            "TIER1_SKILL_IDS is out of sync with skills/; "
-            f"disk={found!r} catalog={expected!r}"
+            f"TIER1_SKILL_IDS is out of sync with skills/; disk={found!r} catalog={expected!r}"
         )

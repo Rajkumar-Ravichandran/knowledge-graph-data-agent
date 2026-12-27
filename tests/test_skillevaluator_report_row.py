@@ -11,7 +11,9 @@ from eval.skillevaluator_report_row import portable_row_from_native_report
 
 ROOT = Path(__file__).resolve().parents[1]
 PASS_REPORT = ROOT / "reports" / "skillevaluator-output-20261223055740275927-23c56e263186.json"
-FAIL_SNIPPET = Path(__file__).parent / "fixtures" / "skillevaluator" / "kg-resolver-fail-snippet.json"
+FAIL_SNIPPET = (
+    Path(__file__).parent / "fixtures" / "skillevaluator" / "kg-resolver-fail-snippet.json"
+)
 
 
 @pytest.mark.skipif(not PASS_REPORT.is_file(), reason="run skillevaluator on sql locally first")

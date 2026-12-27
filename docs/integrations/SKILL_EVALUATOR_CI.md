@@ -1,11 +1,11 @@
-# SkillEvaluator CI (NVIDIA trend)
+# SkillEvaluator local evaluation (NVIDIA trend)
 
-Production workflow: [`.github/workflows/skillevaluator-tier1.yml`](../../.github/workflows/skillevaluator-tier1.yml).
+Run the catalog and tier-1 checks locally. This repository has no hosted workflows.
 
 | Step | Component | Purpose |
 |------|-----------|---------|
 | Catalog gate | `eval/skillevaluator_catalog.py` | `skills/` (25 folders) matches `TIER1_SKILL_IDS` |
-| Matrix validate | `skillevaluator validate skills/<name> --tiers 1` | Real tier-1 static + harness gates per skill (parallel CI jobs) |
+| Per-skill validate | `skillevaluator validate skills/<name> --tiers 1` | Real tier-1 static + harness gates per skill |
 | Rows | `eval/run_skillevaluator_tier1_matrix.py` | Native JSON → portable `skill_results[]` |
 | Portable summary | `eval/build_skillevaluator_discover_summary.py` | TraceBench schema_version 1 rollup |
 | Discover import | `eval/compose_skillevaluator_discover.py` | Optional `tracebench skillevaluator-discover-import` |
@@ -31,6 +31,6 @@ Pinned hub cases in agent-evals-lab [`discover_ship_sketch_manifest.json`](https
 
 ## Adding a skill
 
-1. Add `skills/<kebab-name>/SKILL.md` and append `<kebab-name>` to `eval/skillevaluator_catalog.TIER1_SKILL_IDS` (catalog parity test + CI `catalog` job).
-2. **No manual GHA matrix edit** — `skillevaluator-tier1.yml` expands `TIER1_SKILL_IDS` via `fromJSON(needs.catalog.outputs.skills_json)` (see `tests/test_skillevaluator_tier1_workflow.py`).
+1. Add `skills/<kebab-name>/SKILL.md` and append `<kebab-name>` to `eval/skillevaluator_catalog.TIER1_SKILL_IDS` (catalog parity test + local runner).
+2. The local runner reads `TIER1_SKILL_IDS` directly. No separate workflow matrix needs an update.
 3. `skillevaluator validate skills/<name> --tiers 1` locally until green.

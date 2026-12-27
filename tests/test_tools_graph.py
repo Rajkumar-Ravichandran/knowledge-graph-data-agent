@@ -41,7 +41,9 @@ def test_build_graph_cli_writes_node_link_json(kg, tmp_path, capsys):
     data = json.loads(out.read_text())
     assert {n["id"] for n in data["nodes"]} >= {"tickets", "teams"}
     edge_key = "links" if "links" in data else "edges"
-    join = next(edge for edge in data[edge_key] if edge["source"] == "tickets" and edge["target"] == "teams")
+    join = next(
+        edge for edge in data[edge_key] if edge["source"] == "tickets" and edge["target"] == "teams"
+    )
     assert join["rel"] == "JOINS"
     assert join["condition"] == "t.team_id = tm.team_id"
     assert '"nodes": 9' in capsys.readouterr().out
