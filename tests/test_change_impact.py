@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from spa.cli import main
 from spa.kg.change_impact import ChangeImpactError, analyze_change_impact
 from spa.kg.loader import Graph, Node
 
@@ -93,6 +94,35 @@ def test_change_impact_reads_deleted_sql_from_base(tmp_path: Path):
     assert report["potential_metrics"][0]["id"] == "fcr_rate"
 
 
+def test_change_impact_reads_committed_changes_after_base(tmp_path: Path):
+    root, base = _repo(tmp_path)
+    (root / "pipeline.sql").write_text(
+        "SELECT resolved_first_contact FROM contacts;\n", encoding="utf-8"
+    )
+    _git(root, "add", "pipeline.sql")
+    _git(root, "commit", "-qm", "add committed query")
+
+    report = analyze_change_impact(_graph(root), root, base)
+
+    assert report["files_analyzed"] == 1
+    assert report["files"][0]["potential_metrics"] == ["fcr_rate"]
+
+
+def test_change_impact_reads_deleted_sql_with_colon_in_name(tmp_path: Path):
+    root, base = _repo(tmp_path)
+    path = root / "query:archive.sql"
+    path.write_text("SELECT resolved_first_contact FROM contacts;\n", encoding="utf-8")
+    _git(root, "add", "query:archive.sql")
+    _git(root, "commit", "-qm", "add colon path")
+    base_with_sql = _git(root, "rev-parse", "HEAD")
+    path.unlink()
+
+    report = analyze_change_impact(_graph(root), root, base_with_sql)
+
+    assert report["files"][0]["path"] == "query:archive.sql"
+    assert report["potential_metrics"][0]["id"] == "fcr_rate"
+
+
 def test_change_impact_ignores_docs_and_sensitive_paths(tmp_path: Path):
     root, base = _repo(tmp_path)
     (root / "README.md").write_text("SELECT * FROM contacts", encoding="utf-8")
@@ -135,5 +165,19 @@ def test_change_impact_marks_parse_fallback_as_incomplete(tmp_path: Path):
 def test_change_impact_reports_invalid_base(tmp_path: Path):
     root, _ = _repo(tmp_path)
 
-    with pytest.raises(ChangeImpactError, match="could not compare"):
+    with pytest.raises(ChangeImpactError, match="could not resolve base"):
         analyze_change_impact(_graph(root), root, "missing-base")
+
+
+def test_change_impact_cli_emits_json(tmp_path: Path, monkeypatch, capsys):
+    root, base = _repo(tmp_path)
+    (root / "pipeline.sql").write_text(
+        "SELECT resolved_first_contact FROM contacts;\n", encoding="utf-8"
+    )
+    monkeypatch.chdir(root)
+
+    assert main(["kg", "change-impact", "--base", base, "--json"]) == 0
+
+    output = capsys.readouterr().out
+    assert '"files_analyzed": 1' in output
+    assert '"potential_metrics"' in output

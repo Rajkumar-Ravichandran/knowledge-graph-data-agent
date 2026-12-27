@@ -1005,7 +1005,7 @@
       "source": "src/spa/kg/bundle.py"
     },
     "lib/spa/kg/change_impact.py": {
-      "sha256": "e05419ffcbdef2fba6103631026499195fcafbce2a5fa702cd438a72f3d3cc47",
+      "sha256": "34afb93bc5b928ed191c9dbeb87e851fc76cb6377860667c6281b0774612e1e8",
       "source": "src/spa/kg/change_impact.py"
     },
     "lib/spa/kg/freshness.py": {

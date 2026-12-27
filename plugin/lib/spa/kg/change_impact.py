@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import stat
 import subprocess
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from spa.crawler.classify import Category, classify
@@ -64,6 +64,39 @@ def _git_changes(root: Path, base: str) -> dict[str, str]:
     return dict(sorted(changes.items()))
 
 
+def _resolve_base_commit(root: Path, base: str) -> str:
+    """Resolve a user-supplied ref once so later Git commands use an object ID."""
+    if not base.strip() or base.startswith("-"):
+        raise ChangeImpactError("base reference must be a non-option Git revision")
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "--verify", f"{base}^{{commit}}"],
+            cwd=root,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    except FileNotFoundError as exc:
+        raise ChangeImpactError("git is required for change-impact analysis") from exc
+    except subprocess.CalledProcessError as exc:
+        detail = exc.stderr.strip()
+        raise ChangeImpactError(f"git could not resolve base {base!r}: {detail}") from exc
+    return result.stdout.strip()
+
+
+def _safe_tree_path(relative: str) -> str:
+    """Validate a Git tree path before using it in a revision:path expression."""
+    path = PurePosixPath(relative)
+    if (
+        not relative
+        or "\0" in relative
+        or path.is_absolute()
+        or any(part in {"", ".", ".."} for part in relative.split("/"))
+    ):
+        raise OSError("path is not a safe repository-relative Git path")
+    return path.as_posix()
+
+
 def _read_worktree_file(root: Path, relative: str) -> str:
     path = root / relative
     resolved = path.resolve(strict=True)
@@ -93,9 +126,17 @@ def _read_worktree_file(root: Path, relative: str) -> str:
 
 
 def _read_deleted_file(root: Path, base: str, relative: str) -> str:
+    relative = _safe_tree_path(relative)
     try:
+        object_id = subprocess.run(
+            ["git", "rev-parse", "--verify", f"{base}:{relative}"],
+            cwd=root,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
         result = subprocess.run(
-            ["git", "show", f"{base}:{relative}"],
+            ["git", "cat-file", "blob", object_id],
             cwd=root,
             check=True,
             capture_output=True,
@@ -174,8 +215,9 @@ def analyze_change_impact(graph: Graph, repo_root: Path, base: str) -> dict[str,
     except subprocess.CalledProcessError as exc:
         raise ChangeImpactError("current directory is not inside a Git repository") from exc
     root = Path(repo.stdout.strip()).resolve()
+    resolved_base = _resolve_base_commit(root, base)
     try:
-        changes = _git_changes(root, base)
+        changes = _git_changes(root, resolved_base)
     except ChangeImpactError:
         raise
     except OSError as exc:
@@ -194,7 +236,7 @@ def analyze_change_impact(graph: Graph, repo_root: Path, base: str) -> dict[str,
             continue
         try:
             content = (
-                _read_deleted_file(root, base, relative)
+                _read_deleted_file(root, resolved_base, relative)
                 if change_type == "D"
                 else _read_worktree_file(root, relative)
             )
