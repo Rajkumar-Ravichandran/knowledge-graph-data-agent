@@ -14,8 +14,11 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from eval.build_autofa_discover_export import build_autofa_export
-from eval.build_skillevaluator_discover_summary import _load_rows, build_portable_summary
+from eval.build_autofa_discover_export import build_autofa_export  # noqa: E402
+from eval.build_skillevaluator_discover_summary import (  # noqa: E402
+    _load_rows,
+    build_portable_summary,
+)
 
 
 def main(argv: list[str] | None = None) -> int:

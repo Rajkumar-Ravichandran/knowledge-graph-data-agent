@@ -50,4 +50,6 @@ def test_portfolio_evals_tier1_skill_count() -> None:
 
     text = PORTFOLIO_EVALS.read_text(encoding="utf-8")
     assert "TIER1_SKILL_IDS" in text
-    assert f"**{len(TIER1_SKILL_IDS)}**" in text or f"({len(TIER1_SKILL_IDS)} packaged skills)" in text
+    assert (
+        f"**{len(TIER1_SKILL_IDS)}**" in text or f"({len(TIER1_SKILL_IDS)} packaged skills)" in text
+    )

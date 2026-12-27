@@ -12,7 +12,7 @@ This repo is the **warehouse analytics agent** slice: KG-grounded SQL, metric de
 
 ```bash
 make setup
-make test                    # pytest CI mirror (.github/workflows/python-test.yml)
+make test                    # full local pytest suite
 skillevaluator validate skills/sql --tiers 1
 ```
 
@@ -32,7 +32,7 @@ Discover portable summaries: [`integrations/TRACE_BENCH_DISCOVER.md`](integratio
 
 ## SkillEvaluator tier-1 (25 packaged skills)
 
-Every folder under `skills/` is in `eval/skillevaluator_catalog.TIER1_SKILL_IDS` (catalog parity test + CI matrix). On `main`, passing rows roll into [`compose_tier1_discover_stack.py`](../eval/compose_tier1_discover_stack.py) → TraceBench discover imports → **`discover-ship-gate`** (sketch failure path: SkillEvaluator **hold**, AutoFA **abstain_review**). Workflow: [`.github/workflows/skillevaluator-tier1.yml`](../.github/workflows/skillevaluator-tier1.yml); local: `make discover-stack-sketch`.
+Every folder under `skills/` is in `eval/skillevaluator_catalog.TIER1_SKILL_IDS` (catalog parity test + local matrix runner). Passing rows roll into [`compose_tier1_discover_stack.py`](../eval/compose_tier1_discover_stack.py) → TraceBench discover imports → **`discover-ship-gate`** (sketch failure path: SkillEvaluator **hold**, AutoFA **abstain_review**). Run the local checks with `make skillevaluator-compose` and `make discover-stack-sketch`.
 
 ## Trend intake
 

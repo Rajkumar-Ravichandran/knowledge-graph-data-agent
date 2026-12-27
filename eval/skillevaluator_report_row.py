@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
 _SEVERITY_ORDER = ("critical", "high", "medium", "low", "info")
 
@@ -18,9 +19,7 @@ def _severity_from_result(result: Mapping[str, Any]) -> str | None:
                 return level
     finding_counts = result.get("finding_counts")
     if isinstance(finding_counts, dict):
-        raw = finding_counts.get("raw_by_severity") or finding_counts.get(
-            "unique_by_severity"
-        )
+        raw = finding_counts.get("raw_by_severity") or finding_counts.get("unique_by_severity")
         if isinstance(raw, dict):
             for level in _SEVERITY_ORDER:
                 count = raw.get(level)
@@ -54,7 +53,7 @@ def _top_finding_id(report: Mapping[str, Any], severity: str | None) -> str | No
     if not isinstance(groups, list):
         return None
     preferred = severity or "high"
-    order = [preferred, * [s for s in _SEVERITY_ORDER if s != preferred]]
+    order = [preferred, *[s for s in _SEVERITY_ORDER if s != preferred]]
     for level in order:
         for group in groups:
             if not isinstance(group, dict):

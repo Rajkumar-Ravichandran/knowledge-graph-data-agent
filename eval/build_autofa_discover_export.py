@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from eval.build_skillevaluator_discover_summary import _load_rows
+from eval.build_skillevaluator_discover_summary import _load_rows  # noqa: E402
 
 _PATTERN_SAFE = re.compile(r"[^a-z0-9_.-]+")
 _SEVERITY_CONFIDENCE = {

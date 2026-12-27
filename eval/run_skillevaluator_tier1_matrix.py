@@ -13,12 +13,15 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from eval.skillevaluator_catalog import (
+from eval.skillevaluator_catalog import (  # noqa: E402
     TIER1_SKILL_IDS,
     assert_catalog_matches_disk,
     discover_skill_ids,
 )
-from eval.skillevaluator_report_row import load_native_report, portable_row_from_native_report
+from eval.skillevaluator_report_row import (  # noqa: E402
+    load_native_report,
+    portable_row_from_native_report,
+)
 
 
 def _latest_json_report(output_dir: Path) -> Path:
@@ -108,7 +111,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--skills-dir", type=Path, default=ROOT / "skills")
     parser.add_argument("--work-dir", type=Path, default=ROOT / "output" / "skillevaluator-matrix")
     parser.add_argument("--out", type=Path, required=True, help="discover-rows JSON path")
-    parser.add_argument("--skill", action="append", dest="skills", help="repeatable; default all catalog")
+    parser.add_argument(
+        "--skill", action="append", dest="skills", help="repeatable; default all catalog"
+    )
     parser.add_argument("--dry-run", action="store_true", help="emit all success without CLI")
     parser.add_argument(
         "--skillevaluator-bin",
