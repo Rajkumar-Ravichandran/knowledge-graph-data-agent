@@ -12,6 +12,10 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- `spa kg change-impact --base REF` to map changed or deleted SQL to documented table and
+  metric nodes. The local, read-only report marks parser fallbacks and states its static-lineage
+  limits.
+
 - An optional PostgreSQL warehouse adapter with read-only transactions, server-side
   statement timeouts, server-side cursors, and bounded row and byte results. Install the
   `postgres` extra and configure its DSN through an environment variable.

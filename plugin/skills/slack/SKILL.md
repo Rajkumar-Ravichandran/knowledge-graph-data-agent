@@ -1,6 +1,6 @@
 ---
 name: slack
-description: Format an analysis for a chat channel and deliver it through the approval-gated Slack bridge. Use for "post this to Slack", "format for Slack", "send the summary to the team channel", "Slack version of the review". Dry run is the default; nothing is posted without an explicit confirmation of the exact message.
+description: Format analysis for Slack through the approval-gated bridge. Use "post this to Slack" or "send the summary to the team channel". Dry run by default.
 ---
 
 # slack

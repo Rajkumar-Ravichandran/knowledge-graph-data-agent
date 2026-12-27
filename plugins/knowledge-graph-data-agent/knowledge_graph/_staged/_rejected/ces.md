@@ -3,16 +3,26 @@ id: ces
 title: CES (customer effort score - not available)
 type: lexicon
 last_verified: 2026-11-24
-related: [acronym-collisions, surveys, csat_rate]
+related:
+- acronym-collisions
+- surveys
+- csat_rate
 term: CES
 means: unavailable
-aliases: [ces, customer effort score, effort score]
+aliases:
+- ces
+- customer effort score
+- effort score
 staging:
   status: staged
   change_type: new
   target_node: core/lexicon/ces.md
-  evidence: Two user questions in one week asked for effort score; the surveys table has only csat_score and nps_score columns
+  evidence: Two user questions in one week asked for effort score; the surveys table
+    has only csat_score and nps_score columns
   proposed: 2026-11-24
+rejected:
+  date: '2026-12-22'
+  note: Not measured; keep out until the survey asks it.
 ---
 
 ## Meaning

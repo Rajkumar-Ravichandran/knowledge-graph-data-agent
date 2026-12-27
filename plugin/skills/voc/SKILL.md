@@ -1,6 +1,6 @@
 ---
 name: voc
-description: Voice of the customer over contact and survey text - semantic search for what customers say, trending topics, and friction-point monitoring against the contact-driver taxonomy. Use for "what are customers saying about billing", "find contacts that mention login loops", "what topics are trending", "top friction points this month", "VOC summary". No Modeling Brief needed; counts still come from queries.
+description: Search contact and survey text for themes, trends, and friction. Use "what are customers saying" or "top friction points". Counts come from queries.
 ---
 
 # voc

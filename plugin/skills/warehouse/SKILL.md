@@ -1,6 +1,6 @@
 ---
 name: warehouse
-description: Configure and use the warehouse backend behind the SQL executor - the offline DuckDB demo by default, the optional read-only PostgreSQL adapter, or a custom/cloud warehouse adapter (Databricks, Snowflake, BigQuery stubs). Use for "connect to my warehouse", "switch backend", "set up PostgreSQL", "set up Snowflake", "which database am I querying", "spa sql fails to connect", or when adapting the template to real data.
+description: Configure the offline or read-only warehouse backend. Use "connect to my warehouse" or "set up Snowflake". Cloud adapter support depends on configuration.
 ---
 
 # warehouse

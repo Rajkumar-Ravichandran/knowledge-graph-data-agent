@@ -653,9 +653,10 @@ def _pending_table_cell(value: object) -> str:
 def render_pending_index(root: Path | None = None) -> str:
     root = Path(root or KG_ROOT)
     drafts = list_drafts(root)
-    lines = [PENDING_HEADER, f"{len(drafts)} draft(s).", ""]
+    lines = [PENDING_HEADER, f"{len(drafts)} draft(s)."]
     if drafts:
         lines += [
+            "",
             "| id | change | target | proposed | valid | evidence |",
             "|---|---|---|---|---|---|",
         ]

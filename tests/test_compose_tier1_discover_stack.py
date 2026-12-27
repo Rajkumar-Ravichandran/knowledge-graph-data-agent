@@ -13,7 +13,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 ROWS = ROOT / "examples" / "skillevaluator" / "discover-rows-sketch.json"
-TRACEBENCH = ROOT.parent / "TraceBench"
+TRACEBENCH = Path(os.environ.get("TRACEBENCH_ROOT", ROOT.parent / "TraceBench"))
 SCRIPT = ROOT / "eval" / "compose_tier1_discover_stack.py"
 
 
@@ -53,20 +53,21 @@ def test_stack_tracebench_import() -> None:
                 "--run-id",
                 "stack-import",
                 "--out-dir",
-                str(tmp_path),
+                "artifacts",
                 "--tracebench-import",
             ],
-            cwd=ROOT,
+            cwd=tmp_path,
             env={**os.environ, "TRACEBENCH_ROOT": str(TRACEBENCH)},
             capture_output=True,
             text=True,
         )
         assert proc.returncode == 0, proc.stderr or proc.stdout
-        ski = json.loads((tmp_path / "skillevaluator-discover.json").read_text())
+        output = tmp_path / "artifacts"
+        ski = json.loads((output / "skillevaluator-discover.json").read_text())
         assert ski["gate_status"] == "fail"
-        skill_ship = json.loads((tmp_path / "ship-receipt-skillevaluator.json").read_text())
+        skill_ship = json.loads((output / "ship-receipt-skillevaluator.json").read_text())
         assert skill_ship["decision"] == "hold"
-        autofa = json.loads((tmp_path / "autofa-discover.json").read_text())
+        autofa = json.loads((output / "autofa-discover.json").read_text())
         assert autofa["producer"] == "tracebench.autofa-discover-import"
-        autofa_ship = json.loads((tmp_path / "ship-receipt-autofa.json").read_text())
+        autofa_ship = json.loads((output / "ship-receipt-autofa.json").read_text())
         assert autofa_ship["decision"] == "abstain_review"

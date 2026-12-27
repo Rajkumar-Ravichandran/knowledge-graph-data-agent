@@ -1,6 +1,6 @@
 ---
 name: pr-review-invoke
-description: Run the PR review sweep right now in this session instead of waiting for the schedule, optionally for a single PR. Use for "/spa-pr-review-sweep", "review the open PRs now", "run the PR sweep on PR 42", "re-review my PR". Same gates as pr-review - label-gated, comment-only, dry run unless the user confirms posting.
+description: Run the PR review sweep now. Use "/spa-pr-review-sweep" or "review the open PRs now". Label-gated; comments need approval.
 ---
 
 # pr-review-invoke

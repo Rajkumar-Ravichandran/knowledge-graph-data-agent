@@ -1,6 +1,6 @@
 ---
 name: sql
-description: Write and run read-only SQL against the support warehouse through the contract-checked executor. Use for any query or data pull - "query the contacts table", "pull the numbers for", "write the SQL for", "how many contacts", "break down by channel". Requires a kg_resolution.md from kg-resolver first.
+description: Run read-only, contract-checked warehouse SQL after kg-resolver creates kg_resolution.md. Use "query the contacts table" or "break down by channel".
 ---
 
 # sql
