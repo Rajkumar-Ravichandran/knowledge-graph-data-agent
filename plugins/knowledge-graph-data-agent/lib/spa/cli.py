@@ -256,6 +256,41 @@ def cmd_kg(a: argparse.Namespace) -> int:
             if not nodes:
                 print("  No live nodes cite this source.")
         return 0
+    if a.kg_cmd == "change-impact":
+        from spa.kg.change_impact import analyze_change_impact
+
+        graph = load_graph()
+        if graph.errors:
+            details = "; ".join(f"{path}: {message}" for path, message in graph.errors[:5])
+            raise SpaError(f"cannot inspect code impact for an invalid knowledge graph: {details}")
+        report = analyze_change_impact(graph, Path.cwd(), a.base)
+        if a.json:
+            print(json.dumps(report, indent=2, sort_keys=True))
+        else:
+            print(f"Potential metric impact relative to {report['base']}")
+            print(f"Analyzed SQL/Python files: {report['files_analyzed']}")
+            for item in report["files"]:
+                print(f"  {item['path']}")
+                if item["source_tables"]:
+                    print(f"    reads: {', '.join(item['source_tables'])}")
+                if item["target_tables"]:
+                    print(f"    writes: {', '.join(item['target_tables'])}")
+                if item["potential_metrics"]:
+                    print(f"    potential metrics: {', '.join(item['potential_metrics'])}")
+                if item["parse_fallbacks"]:
+                    print(f"    warning: {item['lineage_note']}")
+            if report["potential_metrics"]:
+                print("Potentially affected metrics:")
+                for metric in report["potential_metrics"]:
+                    print(f"  {metric['id']} — {metric['title']} ({metric['path']})")
+            else:
+                print("No documented metric dependency was found.")
+            if report["unmapped_tables"]:
+                print(f"Unmapped tables: {', '.join(report['unmapped_tables'])}")
+            if report["skipped_files"]:
+                print(f"Skipped files: {len(report['skipped_files'])}")
+            print("This is a static candidate report. It does not prove that a metric changed.")
+        return 0
     if a.kg_cmd == "index":
         from spa.kg.index import write_index
 
@@ -749,6 +784,18 @@ def build_parser() -> argparse.ArgumentParser:
         "source_id", help="registered source id from knowledge_graph/SOURCES.md"
     )
     source_impact.add_argument(
+        "--json", action="store_true", help="print a machine-readable report"
+    )
+    change_impact = ksub.add_parser(
+        "change-impact",
+        help="map changed SQL files to documented tables and potential metric impact",
+    )
+    change_impact.add_argument(
+        "--base",
+        required=True,
+        help="Git base reference; compare its tree with the current working tree",
+    )
+    change_impact.add_argument(
         "--json", action="store_true", help="print a machine-readable report"
     )
     ksub.add_parser("index", help="regenerate INDEX.md")

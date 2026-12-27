@@ -1,6 +1,6 @@
 ---
 name: metrics
-description: Look up a metric's definition (formula, source table, unit, direction, valid range, minimum volume) or pull its value by period, segment or dimension. Use instead of general knowledge for any named metric, even familiar ones - "what is FCR", "how is AHT defined", "CSAT last month", "transfer rate by vendor", "NPS for enterprise", "contact volume trend".
+description: Find a metric definition or query its value by period, segment, or dimension. Use "what is FCR" or "CSAT last month". Prefer this over general knowledge.
 ---
 
 # metrics

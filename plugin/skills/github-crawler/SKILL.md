@@ -1,6 +1,6 @@
 ---
 name: github-crawler
-description: Import knowledge from a data pipeline repository into staged KG drafts - SQL models become table drafts (new tables, or new columns on known tables) and sql-pattern drafts (queries over tables the KG already knows). Config and doc files are classified and recorded in the crawl manifest but do not produce drafts yet. Use when given a repository URL or path, for "crawl this repo", "import the pipeline from GitHub", "document the upstream tables", or when an upstream table referenced in an analysis has no KG node. Output is staged only; a person promotes it.
+description: Import repository tables and SQL patterns as staged KG drafts. Use "crawl this repo" or "document upstream tables". Config and docs are recorded only. Human promotion is required.
 ---
 
 # github-crawler

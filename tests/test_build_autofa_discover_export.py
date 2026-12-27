@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -14,7 +15,7 @@ from eval.build_autofa_discover_export import build_autofa_export
 ROOT = Path(__file__).resolve().parents[1]
 ROWS = ROOT / "examples" / "skillevaluator" / "discover-rows-sketch.json"
 SCRIPT = ROOT / "eval" / "build_autofa_discover_export.py"
-TRACEBENCH = ROOT.parent / "TraceBench"
+TRACEBENCH = Path(os.environ.get("TRACEBENCH_ROOT", ROOT.parent / "TraceBench"))
 
 
 def test_build_cards_from_sketch_failures() -> None:
@@ -38,7 +39,7 @@ def test_all_pass_raises() -> None:
 @pytest.mark.skipif(not (TRACEBENCH / "src" / "tracebench").is_dir(), reason="TraceBench sibling")
 def test_cli_round_trip_to_tracebench_import(tmp_path: Path) -> None:
     export_path = tmp_path / "autofa.json"
-    discover_path = tmp_path / "discover.json"
+    discover_path = tmp_path / "artifacts" / "discover.json"
     proc = subprocess.run(
         [
             sys.executable,
@@ -62,10 +63,10 @@ def test_cli_round_trip_to_tracebench_import(tmp_path: Path) -> None:
             "--export",
             str(export_path),
             "--discover-out",
-            str(discover_path),
+            "artifacts/discover.json",
         ],
-        cwd=ROOT,
-        env={**dict(__import__("os").environ), "TRACEBENCH_ROOT": str(TRACEBENCH)},
+        cwd=tmp_path,
+        env={**os.environ, "TRACEBENCH_ROOT": str(TRACEBENCH)},
         capture_output=True,
         text=True,
     )

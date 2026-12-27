@@ -1,6 +1,6 @@
 ---
 name: judge
-description: Quality gate for analysis deliverables. L1 is a deterministic check via `spa judge` (required sections, metric values inside valid ranges, numbers grounded in tool output, SIGNALS lines well formed). L2 is a reviewer rubric for Tier 3 and 4 deliverables. Use before handing over any written analysis - "check this report", "is this ready", "review my RCA" - and automatically at the end of every Tier 2 to 4 task.
+description: Check an analysis deliverable for required sections, grounded numbers, valid metric values, and review quality. Use "check this report" or "review my RCA".
 ---
 
 # judge

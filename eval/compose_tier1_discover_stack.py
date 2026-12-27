@@ -37,6 +37,8 @@ def main(argv: list[str] | None = None) -> int:
         help="run TraceBench discover imports when sibling repo is present",
     )
     args = parser.parse_args(argv)
+    args.rows = args.rows.resolve()
+    args.out_dir = args.out_dir.resolve()
 
     loaded = _load_rows(args.rows)
     failed = loaded["summary"]["failed_skills"]
@@ -66,7 +68,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.tracebench_import:
         return 0
 
-    tracebench_root = Path(os.environ.get("TRACEBENCH_ROOT", ROOT.parent / "TraceBench"))
+    tracebench_root = Path(os.environ.get("TRACEBENCH_ROOT", ROOT.parent / "TraceBench")).resolve()
     tracebench_src = tracebench_root / "src"
     if not tracebench_src.is_dir():
         print("TraceBench missing; artifacts only", file=sys.stderr)

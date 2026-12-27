@@ -36,6 +36,9 @@ def main(argv: list[str] | None = None) -> int:
         help="exit 1 when any skill failed tier-1",
     )
     args = parser.parse_args(argv)
+    args.portable_out = args.portable_out.resolve()
+    if args.tracebench_discover_out is not None:
+        args.tracebench_discover_out = args.tracebench_discover_out.resolve()
 
     loaded = _load_rows(args.rows)
     portable = build_portable_summary(
@@ -54,11 +57,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.tracebench_discover_out is None:
         return 0
 
-    tracebench_root = Path(os.environ.get("TRACEBENCH_ROOT", ROOT.parent / "TraceBench"))
+    tracebench_root = Path(os.environ.get("TRACEBENCH_ROOT", ROOT.parent / "TraceBench")).resolve()
     tracebench_src = tracebench_root / "src"
     if not tracebench_src.is_dir():
-        print("TraceBench sibling missing; portable summary written only", file=sys.stderr)
-        return 0
+        print(
+            "TraceBench sibling missing; requested discover output was not written",
+            file=sys.stderr,
+        )
+        return 2
 
     env = os.environ.copy()
     env["PYTHONPATH"] = str(tracebench_src) + (

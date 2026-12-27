@@ -1,6 +1,6 @@
 ---
 name: business-review
-description: Produce the weekly or monthly business review - every headline metric for the last completed period against target, with intention-to-target (ITT) bands, movers and commentary - and optionally fill a slide or document template. Use for "run the weekly review", "WBR", "MBR", "fill the review deck", "how did we do against target last week", "business review for August". Dry run is the default; writing into a deck or document needs explicit confirmation.
+description: Build weekly or monthly reviews from completed-period metrics, targets, movers, and commentary. Use "run the WBR" or "fill the review deck". Dry run by default.
 ---
 
 # business-review

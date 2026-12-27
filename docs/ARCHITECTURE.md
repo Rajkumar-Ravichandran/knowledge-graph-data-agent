@@ -175,6 +175,9 @@ append-only evidence log before locking the brief (`causal-analysis-workflow`,
 - **Crawler** (`spa.crawler`, `scripts/crawl_github.py`): reads SQL models from a local path
   or a public repository and stages table and SQL-pattern drafts for review, with a manifest
   so re-crawls are incremental.
+- **Change impact** (`spa.kg.change_impact`): compares a local working tree with a Git base,
+  parses changed SQL and Python-with-SQL, and maps static table references to documented
+  metrics. It is a review aid, not proof of complete lineage or a metric change.
 - **Freshness and maintenance** (`spa.kg.freshness`, `scripts/`): stale nodes and tables,
   stale findings, index counts, frontmatter audits, schema enrichment.
 - **Delivery** (`scripts/slack_bridge.py`, `spa.integrations`): dry run by default; sending

@@ -44,6 +44,10 @@
       "sha256": "79d77c51ef5622c382876c2c7638b17fed52f47a34decc9a68f3cd1cd1b2bfd2",
       "source": "eval/build_acg_discover_summary.py"
     },
+    "eval/build_autofa_discover_export.py": {
+      "sha256": "59e0fea65101688fdd7b29aafe2b78d94a8d1e3107029b689481f5986c6f4e42",
+      "source": "eval/build_autofa_discover_export.py"
+    },
     "eval/build_browsecomp_discover_summary.py": {
       "sha256": "4b420b4586fdd3ac3b390c8e326e2d9f6ec44e343278a97e4bbce76537222f08",
       "source": "eval/build_browsecomp_discover_summary.py"
@@ -59,6 +63,18 @@
     "eval/build_skillevaluator_discover_summary.py": {
       "sha256": "d19ea15dde1d2ec2bdef4f84738519747fb8a084da7323b155ed3ec8e5d9dd1c",
       "source": "eval/build_skillevaluator_discover_summary.py"
+    },
+    "eval/compose_autofa_discover.py": {
+      "sha256": "50e372899b6aae3ca7216907b957cccea95e25db923de3fd1177193cbceed604",
+      "source": "eval/compose_autofa_discover.py"
+    },
+    "eval/compose_skillevaluator_discover.py": {
+      "sha256": "ddca2b9f054c21b0cf6ac068ca76cd541ccfa3de3164c6c5dba2333e5427bc54",
+      "source": "eval/compose_skillevaluator_discover.py"
+    },
+    "eval/compose_tier1_discover_stack.py": {
+      "sha256": "c0054a20e061341f3cc0d88e2de249272b627032ce19e6baf65b6dc9e0bc88ac",
+      "source": "eval/compose_tier1_discover_stack.py"
     },
     "eval/context_budget_golden.json": {
       "sha256": "21603e996f18532df59d2e439f96be0b951899446ce0aeb66ed9a77da1cea9a6",
@@ -88,6 +104,18 @@
       "sha256": "f4d5d8cc643ba62e272f54ea3566bb13cbb64a8d4ab2bafd953f9a8761ba7094",
       "source": "eval/run_eval.py"
     },
+    "eval/run_skillevaluator_tier1_matrix.py": {
+      "sha256": "9abb2794d9cf680fe0b5669e16a308c55b1cc17ee24888efb465ba1c40678b25",
+      "source": "eval/run_skillevaluator_tier1_matrix.py"
+    },
+    "eval/skillevaluator_catalog.py": {
+      "sha256": "d9b8d6b21d00977ad28ed5562120f28f7f28526995e2fd0075f4cf2a6bfbbd96",
+      "source": "eval/skillevaluator_catalog.py"
+    },
+    "eval/skillevaluator_report_row.py": {
+      "sha256": "a5fc1962158e1d26e224a3f78b419d5b72ab52feee11b11ab5dfc485b4f067e2",
+      "source": "eval/skillevaluator_report_row.py"
+    },
     "knowledge_graph/INDEX.md": {
       "sha256": "647582f7f9c8cb492084f10e254fe94b7a9ae19ef4dc1d959378fbb2e222fc00",
       "source": "knowledge_graph/INDEX.md"
@@ -112,17 +140,17 @@
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "source": "knowledge_graph/_staged/_rejected/.gitkeep"
     },
+    "knowledge_graph/_staged/_rejected/ces.md": {
+      "sha256": "416c72ad50f797e8c9cfee8f6b6ca6f490cb5b2fe34334e862b9f2fd8bfdc9dd",
+      "source": "knowledge_graph/_staged/_rejected/ces.md"
+    },
+    "knowledge_graph/_staged/_rejected/partner-b-chat-fcr-recovery.md": {
+      "sha256": "f670896f9f52bb43b0406571f6cbc194821be8868b3a3d0a307af698f49e891b",
+      "source": "knowledge_graph/_staged/_rejected/partner-b-chat-fcr-recovery.md"
+    },
     "knowledge_graph/_staged/_template.md": {
       "sha256": "cfb5564030c87f3bce7e3b4ea7277ebfb54fba63b9f284d4563bbfb2216dde3d",
       "source": "knowledge_graph/_staged/_template.md"
-    },
-    "knowledge_graph/_staged/findings/partner-b-chat-fcr-recovery.md": {
-      "sha256": "d0ead1f9d6a36ff296712b0e16d1adca21f99a872a6454c852c5baf7e000e528",
-      "source": "knowledge_graph/_staged/findings/partner-b-chat-fcr-recovery.md"
-    },
-    "knowledge_graph/_staged/lexicon/ces.md": {
-      "sha256": "833127bd8cf913308fcc4f497f262981890b612d402c8e7e4f0250bb3d48f289",
-      "source": "knowledge_graph/_staged/lexicon/ces.md"
     },
     "knowledge_graph/_templates/data-incident.md": {
       "sha256": "77edf131f188fe083061041f6569042ed264bcc80653d37c1617ce47f8eccbd6",
@@ -873,7 +901,7 @@
       "source": "src/spa/analytics/stats.py"
     },
     "lib/spa/cli.py": {
-      "sha256": "a4dc207240d602dea7b8b39bacb9e8a7bbb4f9a58dab3f0c30e4f336ebb83e7c",
+      "sha256": "d9d04790f4fd560ae440ee001bff6d9c16d9e6287490c47506ede10b1b4e8bba",
       "source": "src/spa/cli.py"
     },
     "lib/spa/crawler/__init__.py": {
@@ -976,6 +1004,10 @@
       "sha256": "d3c4cd936cd4215039c71d533be69e831351859b6fb498ba054bf499363d5f7a",
       "source": "src/spa/kg/bundle.py"
     },
+    "lib/spa/kg/change_impact.py": {
+      "sha256": "e05419ffcbdef2fba6103631026499195fcafbce2a5fa702cd438a72f3d3cc47",
+      "source": "src/spa/kg/change_impact.py"
+    },
     "lib/spa/kg/freshness.py": {
       "sha256": "9a7fb72576899658738617b8d8dc0da7c609860a8890e55dc57c72f347b0198e",
       "source": "src/spa/kg/freshness.py"
@@ -1001,7 +1033,7 @@
       "source": "src/spa/kg/resolve.py"
     },
     "lib/spa/kg/review.py": {
-      "sha256": "aa8c0a1d92bb108c558a4935a8db524e7ab2e0850130549510d36189f036cbbd",
+      "sha256": "28f84a8f718a72f06fa5b6c3bdd5f8a766b216ea2b1062143019f399a8a3cfd8",
       "source": "src/spa/kg/review.py"
     },
     "lib/spa/kg/taxonomy.py": {

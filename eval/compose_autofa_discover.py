@@ -18,8 +18,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--export", type=Path, required=True)
     parser.add_argument("--discover-out", type=Path, required=True)
     args = parser.parse_args(argv)
+    args.export = args.export.resolve()
+    args.discover_out = args.discover_out.resolve()
 
-    tracebench_root = Path(os.environ.get("TRACEBENCH_ROOT", ROOT.parent / "TraceBench"))
+    tracebench_root = Path(os.environ.get("TRACEBENCH_ROOT", ROOT.parent / "TraceBench")).resolve()
     tracebench_src = tracebench_root / "src"
     if not tracebench_src.is_dir():
         print("TraceBench sibling missing; cannot run autofa-discover-import", file=sys.stderr)

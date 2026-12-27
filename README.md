@@ -132,6 +132,7 @@ flowchart LR
 | Staged curation flow | `src/spa/kg/review.py`, `knowledge_graph/_staged/` | `spa kg review` |
 | Voice of customer: TF-IDF and hybrid local search, trending, friction points | `src/spa/voc/`, `scripts/voc_query.py` | `scripts/voc_setup.sh` |
 | Repository crawler that stages table and SQL-pattern drafts | `src/spa/crawler/`, `scripts/crawl_github.py` | `python scripts/crawl_github.py crawl <path>` |
+| Read-only change-impact report from modified SQL to documented tables and metrics | `src/spa/kg/change_impact.py` | `spa kg change-impact --base origin/main` |
 | Agent layer: routing core, 24 skills, 2 subagents, 5 commands, hooks | `AGENTS.md`, `skills/`, `agents/`, `commands/`, `hooks/` | open the repo in your agent |
 | Codex project skills generated from the shared skill sources | `.agents/skills/`, `scripts/build_codex_skills.py` | automatically discovered when Codex opens the repo |
 | Installable Codex plugin built from the shared skills and local runtime | `.agents/plugins/marketplace.json`, `plugins/knowledge-graph-data-agent/`, `scripts/build_codex_plugin.py` | add this repository's Codex marketplace, then install `knowledge-graph-data-agent` |
@@ -141,6 +142,24 @@ flowchart LR
 | Leak scanner for secrets, private names, and Unicode bidirectional controls | `scripts/scan_sensitive.py` | `spa scan` |
 | Plugin bundle built from the sources | `scripts/build_plugin.py`, `plugin/` | `python scripts/build_plugin.py` |
 | Environment check | `src/spa/doctor.py` | `spa doctor` |
+
+## Review SQL changes against metric lineage
+
+`spa kg change-impact` compares the current working tree with a local Git base reference. It
+reads changed SQL and Python files that contain SQL. It maps static table references to
+documented table and metric nodes. It also reads deleted SQL from the base commit. The report
+is a review hint. It does not prove that a metric changed. Dynamic SQL and indirect lineage can
+be missed.
+
+```sh
+git fetch origin main
+spa kg change-impact --base origin/main
+spa kg change-impact --base origin/main --json
+```
+
+Parser fallbacks are marked as incomplete. Unmapped table names appear in the report so a
+reviewer can identify a gap in the knowledge graph. Sensitive paths and generated files are
+excluded.
 
 ## Hybrid transcript retrieval
 
@@ -216,6 +235,7 @@ The demo domain is an example, not a dependency. To point the template at your o
 | `spa kg export-ossie --out FILE` | Export tables, metrics and supported joins as a local Apache Ossie YAML model |
 | `spa kg resolve "<question>" [--json] [--out FILE]` | The mandatory gate: map a question to nodes, tier, window, caveats |
 | `spa kg provenance [--details] [--fail-missing]` / `spa kg source-impact <source-id> [--json]` | Audit citation coverage / list live nodes that cite a source before it changes |
+| `spa kg change-impact --base REF [--json]` | Parse changed SQL and Python-with-SQL files and list documented metrics that may depend on their tables |
 | `spa kg show <id>` / `spa kg index` | Print a node / regenerate `INDEX.md` |
 | `spa kg review [--diff ID \| --impact ID \| --approve ID \| --reject ID --note TEXT \| reindex]` | Review staged changes, including declared dependency impact (default: list drafts) |
 | `spa kg draft-table <table> [--domain NAME]` / `spa kg drift` | Stage a table node from the live schema / compare table nodes with the warehouse |
