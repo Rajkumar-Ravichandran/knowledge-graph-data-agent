@@ -712,6 +712,27 @@ def test_run_crawl_stages_drafts_and_records_manifest(tmp_path, repo):
     }
 
 
+def test_crawled_table_draft_shows_source_files_for_each_column(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "first.sql").write_text("SELECT id, status FROM raw.orders")
+    (repo / "second.sql").write_text("SELECT id, created_at FROM raw.orders")
+    kg = make_kg(tmp_path / "kg")
+
+    report = run_crawl(
+        str(repo),
+        kg_root=kg,
+        manifest_path=tmp_path / "manifest.json",
+        today=DAY,
+    )
+
+    orders = next(a for a in report.artifacts if a.node_id == "orders")
+    _, body = parse_markdown((kg / orders.draft_path).read_text(encoding="utf-8"))
+    assert "`id` was extracted from `first.sql`, `second.sql`" in body
+    assert "`status` was extracted from `first.sql`" in body
+    assert "`created_at` was extracted from `second.sql`" in body
+
+
 def test_crawl_extraction_error_does_not_echo_source_values(tmp_path, repo, monkeypatch):
     from importlib import import_module
 

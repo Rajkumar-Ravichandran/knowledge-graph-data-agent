@@ -965,7 +965,7 @@
       "source": "src/spa/crawler/fetcher.py"
     },
     "lib/spa/crawler/generator.py": {
-      "sha256": "0139003ac09c84ae42def96ba9c025c1a33a9106b606162588e70acd679e5751",
+      "sha256": "a4e584fa7668398265b0bf5ef12daa62be6053435efef98903577c53a1a75b56",
       "source": "src/spa/crawler/generator.py"
     },
     "lib/spa/crawler/manifest.py": {
