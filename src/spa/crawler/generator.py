@@ -39,6 +39,7 @@ class TableEvidence:
     writers: list[str] = field(default_factory=list)
     mentions: list[str] = field(default_factory=list)
     joins: list[str] = field(default_factory=list)
+    column_sources: dict[str, list[str]] = field(default_factory=dict)
 
 
 def slugify(text: str) -> str:
@@ -66,6 +67,7 @@ def collect_tables(facts: list[FileFacts]) -> dict[str, TableEvidence]:
                 if t != UNATTRIBUTED and t in tables:
                     for c in cols:
                         _add(tables[t].columns, c)
+                        _add(tables[t].column_sources.setdefault(c, []), f.path)
             for t, cond in f.sql.joins:
                 if t in tables and cond:
                     _add(tables[t].joins, cond)
@@ -219,6 +221,15 @@ class DraftWriter:
         lines += [f"- Written by `{p}`" for p in ev.writers]
         lines += [f"- Read by `{p}`" for p in ev.readers]
         lines += [f"- Mentioned in `{p}`" for p in ev.mentions]
+        if ev.column_sources:
+            lines += ["", "## Column evidence", ""]
+            for column in ev.columns:
+                sources = ev.column_sources.get(column, [])
+                if sources:
+                    lines.append(
+                        f"- `{column}` was extracted from "
+                        + ", ".join(f"`{source}`" for source in sources)
+                    )
         if ev.joins:
             lines += ["", "## Joins seen", ""] + [f"- `{j}`" for j in ev.joins]
         draft = self.kg_root / "_staged" / "tables" / f"{node_id}.md"
