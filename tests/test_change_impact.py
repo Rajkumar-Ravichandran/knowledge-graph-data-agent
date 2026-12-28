@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import subprocess
 from pathlib import Path
 
@@ -174,10 +175,11 @@ def test_change_impact_cli_emits_json(tmp_path: Path, monkeypatch, capsys):
     (root / "pipeline.sql").write_text(
         "SELECT resolved_first_contact FROM contacts;\n", encoding="utf-8"
     )
+    monkeypatch.setattr("spa.kg.load_graph", lambda: _graph(root))
     monkeypatch.chdir(root)
 
     assert main(["kg", "change-impact", "--base", base, "--json"]) == 0
 
-    output = capsys.readouterr().out
-    assert '"files_analyzed": 1' in output
-    assert '"potential_metrics"' in output
+    output = json.loads(capsys.readouterr().out)
+    assert output["files_analyzed"] == 1
+    assert output["potential_metrics"][0]["id"] == "fcr_rate"
