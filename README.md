@@ -140,6 +140,7 @@ flowchart LR
 | Graph export and offline HTML view | `graph/` | `python graph/visualize.py --out ~/.spa/output/kg.html` |
 | Evals: golden SQL, trap queries, resolver and RCA suites | `eval/`, `src/spa/evals/` | `spa eval`, `spa eval-agent` |
 | Leak scanner for secrets, private names, and Unicode bidirectional controls | `scripts/scan_sensitive.py` | `spa scan` |
+| Local MinerU Middle JSON page/block provenance check | `src/spa/evidence.py`, `docs/integrations/MINERU.md` | `spa evidence verify-mineru FILE [--require-full-document] [--json]` |
 | Plugin bundle built from the sources | `scripts/build_plugin.py`, `plugin/` | `python scripts/build_plugin.py` |
 | Environment check | `src/spa/doctor.py` | `spa doctor` |
 
@@ -239,6 +240,7 @@ The demo domain is an example, not a dependency. To point the template at your o
 | `spa kg resolve "<question>" [--json] [--out FILE]` | The mandatory gate: map a question to nodes, tier, window, caveats |
 | `spa kg provenance [--details] [--fail-missing]` / `spa kg source-impact <source-id> [--json]` | Audit citation coverage / list live nodes that cite a source before it changes |
 | `spa evidence verify-langextract FILE [--require-all-grounded] [--json]` | Check LangExtract JSONL character intervals against the source text embedded in each local record |
+| `spa evidence verify-mineru FILE [--require-full-document] [--json]` | Check MinerU Middle JSON page and block provenance; optionally require a full-document parse |
 | `spa kg change-impact --base REF [--json]` | Parse changed SQL and Python-with-SQL files and list documented metrics that may depend on their tables |
 | `spa kg show <id>` / `spa kg index` | Print a node / regenerate `INDEX.md` |
 | `spa kg review [--diff ID \| --impact ID \| --approve ID \| --reject ID --note TEXT \| reindex]` | Review staged changes, including declared dependency impact (default: list drafts) |
