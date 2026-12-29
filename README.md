@@ -146,10 +146,12 @@ flowchart LR
 ## Review SQL changes against metric lineage
 
 `spa kg change-impact` compares the current working tree with a local Git base reference. It
-reads changed SQL and Python files that contain SQL. It maps static table references to
-documented table and metric nodes. It also reads deleted SQL from the base commit. The report
-is a review hint. It does not prove that a metric changed. Dynamic SQL and indirect lineage can
-be missed.
+reads changed SQL and Python files that contain SQL. For modified files, the report shows table
+references from both versions and lists added or removed reads and writes. It keeps removed
+references in the candidate metric impact, so a deleted dependency remains visible during review.
+It maps static references to documented table and metric nodes and reads deleted SQL from the base
+commit. The report is a review hint. It does not prove that a metric changed. Dynamic SQL and
+indirect lineage can be missed.
 
 ```sh
 git fetch origin main
@@ -159,7 +161,8 @@ spa kg change-impact --base origin/main --json
 
 Parser fallbacks are marked as incomplete. Unmapped table names appear in the report so a
 reviewer can identify a gap in the knowledge graph. Sensitive paths and generated files are
-excluded.
+excluded. JSON includes `prior_source_tables`, `prior_target_tables`, and added/removed table
+fields for modified files.
 
 ## Hybrid transcript retrieval
 

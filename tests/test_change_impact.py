@@ -109,6 +109,29 @@ def test_change_impact_reads_committed_changes_after_base(tmp_path: Path):
     assert report["files"][0]["potential_metrics"] == ["fcr_rate"]
 
 
+def test_change_impact_keeps_removed_table_dependencies_visible(tmp_path: Path):
+    root, _ = _repo(tmp_path)
+    (root / "pipeline.sql").write_text(
+        "SELECT resolved_first_contact FROM contacts;\n", encoding="utf-8"
+    )
+    _git(root, "add", "pipeline.sql")
+    _git(root, "commit", "-qm", "read contacts")
+    base = _git(root, "rev-parse", "HEAD")
+    (root / "pipeline.sql").write_text(
+        "SELECT response_date FROM surveys;\n", encoding="utf-8"
+    )
+
+    report = analyze_change_impact(_graph(root), root, base)
+
+    pipeline = report["files"][0]
+    assert pipeline["source_tables"] == ["surveys"]
+    assert pipeline["prior_source_tables"] == ["contacts"]
+    assert pipeline["added_source_tables"] == ["surveys"]
+    assert pipeline["removed_source_tables"] == ["contacts"]
+    assert pipeline["potential_metrics"] == ["fcr_rate"]
+    assert [metric["id"] for metric in report["potential_metrics"]] == ["fcr_rate"]
+
+
 def test_change_impact_reads_deleted_sql_with_colon_in_name(tmp_path: Path):
     root, base = _repo(tmp_path)
     path = root / "query:archive.sql"
@@ -168,6 +191,28 @@ def test_change_impact_reports_invalid_base(tmp_path: Path):
 
     with pytest.raises(ChangeImpactError, match="could not resolve base"):
         analyze_change_impact(_graph(root), root, "missing-base")
+
+
+def test_change_impact_cli_shows_removed_dependencies(tmp_path: Path, monkeypatch, capsys):
+    root, _ = _repo(tmp_path)
+    (root / "pipeline.sql").write_text(
+        "SELECT resolved_first_contact FROM contacts;\n", encoding="utf-8"
+    )
+    _git(root, "add", "pipeline.sql")
+    _git(root, "commit", "-qm", "read contacts")
+    base = _git(root, "rev-parse", "HEAD")
+    (root / "pipeline.sql").write_text(
+        "SELECT response_date FROM surveys;\n", encoding="utf-8"
+    )
+    monkeypatch.setattr("spa.kg.load_graph", lambda: _graph(root))
+    monkeypatch.chdir(root)
+
+    assert main(["kg", "change-impact", "--base", base]) == 0
+
+    output = capsys.readouterr().out
+    assert "added reads: surveys" in output
+    assert "removed reads: contacts" in output
+    assert "potential metrics: fcr_rate" in output
 
 
 def test_change_impact_cli_emits_json(tmp_path: Path, monkeypatch, capsys):
