@@ -396,6 +396,30 @@ def cmd_kg(a: argparse.Namespace) -> int:
     return 2
 
 
+def cmd_evidence(a: argparse.Namespace) -> int:
+    from spa.evidence import verify_langextract_jsonl
+
+    report = verify_langextract_jsonl(a.path)
+    payload = report.to_dict()
+    failed = not report.ok or (a.require_all_grounded and report.ungrounded > 0)
+    if a.json:
+        print(json.dumps(payload, indent=2, sort_keys=True))
+    else:
+        state = "FAIL" if failed else "OK"
+        print(
+            f"LangExtract spans: {report.grounded}/{report.extractions} grounded; "
+            f"{report.ungrounded} ungrounded; {len(report.findings)} finding(s): {state}"
+        )
+        for finding in report.findings:
+            location = f"line {finding.line}, extraction {finding.extraction}"
+            if finding.document_id:
+                location += f" ({finding.document_id})"
+            print(f"  {finding.code}: {location}")
+        if a.require_all_grounded and report.ungrounded:
+            print("  ungrounded extractions are not allowed")
+    return 1 if failed else 0
+
+
 def cmd_sql(a: argparse.Namespace) -> int:
     from spa.sql.executor import run_sql
 
@@ -851,6 +875,21 @@ def build_parser() -> argparse.ArgumentParser:
     )
     uc.add_argument("--domain")
     k.set_defaults(fn=cmd_kg)
+
+    evidence = sub.add_parser("evidence", help="check source-grounded extraction evidence")
+    evidence_sub = evidence.add_subparsers(dest="evidence_cmd", required=True)
+    langextract = evidence_sub.add_parser(
+        "verify-langextract",
+        help="verify LangExtract JSONL character spans against embedded source text",
+    )
+    langextract.add_argument("path", help="local annotated-document JSONL file")
+    langextract.add_argument(
+        "--require-all-grounded",
+        action="store_true",
+        help="fail when any extraction has a null char_interval",
+    )
+    langextract.add_argument("--json", action="store_true", help="print a JSON report")
+    langextract.set_defaults(fn=cmd_evidence)
 
     q = sub.add_parser("sql", help="run one read-only query through the contract")
     q.add_argument("query", nargs="?", help="the query (or - for stdin)")
