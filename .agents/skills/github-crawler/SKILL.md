@@ -24,6 +24,10 @@ description: Import repository tables and SQL patterns as staged KG drafts. Use 
 4. **Scan before staging.** Drafts pass `spa scan` before they are left in `_staged/`; remove
    anything the scan flags.
 5. **Incremental.** The crawl manifest records file hashes; unchanged files are skipped.
+6. **Local file links.** The selected root is resolved before crawling. Local crawls skip symbolic
+   links inside that root and regular files with multiple hard links. This can also skip benign
+   hard links inside the source tree. Local crawling fails closed if the platform does not support
+   directory-relative opens and no-follow flags. GitHub crawling is not affected.
 
 ## Steps
 

@@ -51,6 +51,18 @@ consumer needs the exact query text and does not evaluate spreadsheet formulas.
   cache directory is owner-only and each result file is owner-readable/writable. Run
   `spa cache clear` when you finish with sensitive data.
 
+## Local crawler source handling
+
+The local repository crawler resolves the explicitly selected source root, then does not follow
+symbolic links inside that tree. It also skips regular files with more than one hard link. A hard
+link can expose bytes from outside the source directory even when
+its in-tree name looks safe. This rule also skips benign hard links whose links all appear inside
+the source tree. The crawler opens each directory relative to its verified parent handle and checks
+the file identity and link count after opening it. These checks reject parent-directory and file
+replacements between discovery and read.
+Local crawling fails closed on platforms that do not support directory-relative opens and
+no-follow flags. GitHub crawling does not use this local filesystem requirement.
+
 ## Data stays outside the repo
 
 Generated data, caches, traces, eval scorecards and analysis outputs live under `$SPA_HOME`

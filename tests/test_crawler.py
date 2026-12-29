@@ -293,6 +293,30 @@ def test_fetch_local_does_not_read_symlinked_files(tmp_path, monkeypatch):
     assert result.files == []
 
 
+def test_fetch_local_resolves_explicit_symlink_root(tmp_path):
+    source = tmp_path / "project"
+    source.mkdir()
+    (source / "overview.md").write_text("selected source root")
+    alias = tmp_path / "project-link"
+    alias.symlink_to(source, target_is_directory=True)
+
+    result = fetch(str(alias))
+
+    assert result.source == str(source.resolve())
+    assert [(item.path, item.content) for item in result.files] == [
+        ("overview.md", "selected source root")
+    ]
+
+
+def test_fetch_local_fails_closed_without_secure_platform_support(tmp_path, monkeypatch):
+    import spa.crawler.fetcher as fetcher
+
+    monkeypatch.setattr(fetcher, "HAS_SECURE_LOCAL_TRAVERSAL", False)
+
+    with pytest.raises(FetchError, match="secure local crawling requires"):
+        fetch(str(tmp_path))
+
+
 def test_fetch_local_rejects_symlink_replacement_before_open(tmp_path, monkeypatch):
     import os
 
@@ -305,12 +329,158 @@ def test_fetch_local_rejects_symlink_replacement_before_open(tmp_path, monkeypat
     original_open = os.open
 
     def replace_with_symlink(path, flags, *args, **kwargs):
-        if Path(path) == target:
+        if Path(path).name == target.name:
             target.unlink()
             target.symlink_to(secret)
         return original_open(path, flags, *args, **kwargs)
 
     monkeypatch.setattr(os, "open", replace_with_symlink)
+
+    result = fetch(str(source))
+
+    assert result.files == []
+    assert result.skipped_filtered == 1
+
+
+def test_fetch_local_rejects_parent_symlink_replacement_before_open(tmp_path, monkeypatch):
+    import os
+
+    source = tmp_path / "project"
+    source.mkdir()
+    docs = source / "docs"
+    docs.mkdir()
+    (docs / "safe.md").write_text("safe documentation")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "private.md").write_text("synthetic private credential fixture")
+    original_open = os.open
+    replaced = False
+
+    def replace_parent_with_symlink(path, flags, *args, **kwargs):
+        nonlocal replaced
+        if path == "docs" and "dir_fd" in kwargs and not replaced:
+            docs.rename(source / "docs-original")
+            docs.symlink_to(outside, target_is_directory=True)
+            replaced = True
+        return original_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", replace_parent_with_symlink)
+
+    result = fetch(str(source))
+
+    assert replaced
+    assert result.files == []
+    assert result.skipped_filtered == 1
+
+
+def test_fetch_local_closes_directory_fd_when_identity_check_fails(tmp_path, monkeypatch):
+    import os
+
+    source = tmp_path / "project"
+    source.mkdir()
+    (source / "docs").mkdir()
+    original_open = os.open
+    original_fstat = os.fstat
+    original_close = os.close
+    opened_child = None
+    closed = set()
+
+    def track_open(path, flags, *args, **kwargs):
+        nonlocal opened_child
+        fd = original_open(path, flags, *args, **kwargs)
+        if path == "docs" and "dir_fd" in kwargs:
+            opened_child = fd
+        return fd
+
+    def fail_child_fstat(fd):
+        if fd == opened_child:
+            raise OSError("simulated directory identity check failure")
+        return original_fstat(fd)
+
+    def track_close(fd):
+        closed.add(fd)
+        return original_close(fd)
+
+    monkeypatch.setattr(os, "open", track_open)
+    monkeypatch.setattr(os, "fstat", fail_child_fstat)
+    monkeypatch.setattr(os, "close", track_close)
+
+    result = fetch(str(source))
+
+    assert opened_child is not None
+    assert opened_child in closed
+    assert result.skipped_filtered == 1
+
+
+def test_fetch_local_skips_hardlinks_to_files_outside_source(tmp_path, monkeypatch):
+    import os
+
+    source = tmp_path / "project"
+    source.mkdir()
+    secret = tmp_path / "credentials"
+    secret.write_text("synthetic private credential fixture")
+    os.link(secret, source / "README.md")
+    original_open = os.open
+
+    def reject_open(path, flags, *args, **kwargs):
+        if Path(path).name == "README.md":
+            raise AssertionError("multiply linked files must not be opened")
+        return original_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", reject_open)
+
+    result = fetch(str(source))
+
+    assert result.files == []
+    assert result.skipped_filtered == 1
+
+
+def test_fetch_local_rejects_hardlink_replacement_before_read(tmp_path, monkeypatch):
+    import os
+
+    source = tmp_path / "project"
+    source.mkdir()
+    target = source / "README.md"
+    target.write_text("safe documentation")
+    secret = tmp_path / "credentials"
+    secret.write_text("synthetic private credential fixture")
+    original_open = os.open
+
+    def replace_with_hardlink(path, flags, *args, **kwargs):
+        if Path(path).name == target.name:
+            target.unlink()
+            os.link(secret, target)
+        return original_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", replace_with_hardlink)
+
+    def reject_read(*_args, **_kwargs):
+        raise AssertionError("hard-linked file bytes must not be read")
+
+    monkeypatch.setattr(os, "fdopen", reject_read)
+
+    result = fetch(str(source))
+
+    assert result.files == []
+    assert result.skipped_filtered == 1
+
+
+def test_fetch_local_does_not_block_on_fifo_replacement(tmp_path, monkeypatch):
+    import os
+
+    source = tmp_path / "project"
+    source.mkdir()
+    target = source / "overview.md"
+    target.write_text("safe documentation")
+    original_open = os.open
+
+    def replace_with_fifo(path, flags, *args, **kwargs):
+        if Path(path).name == target.name:
+            target.unlink()
+            os.mkfifo(target)
+        return original_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", replace_with_fifo)
 
     result = fetch(str(source))
 
@@ -330,6 +500,27 @@ def test_fetch_local_skips_binary_and_unchanged(tmp_path):
     assert paths["a.sql"].sha == sha
     second = fetch(str(tmp_path), known={"a.sql": sha})
     assert second.skipped_unchanged == 1 and second.files[0].content is None
+
+
+def test_fetch_local_handles_deep_tree_without_python_recursion(tmp_path):
+    import sys
+
+    root = tmp_path / "deep-source"
+    root.mkdir()
+    current = root
+    for _ in range(120):
+        current = current / "d"
+        current.mkdir()
+    (current / "query.sql").write_text("SELECT 1")
+
+    previous_limit = sys.getrecursionlimit()
+    try:
+        sys.setrecursionlimit(80)
+        result = fetch(str(root))
+    finally:
+        sys.setrecursionlimit(previous_limit)
+
+    assert [file.path for file in result.files] == [f"{'d/' * 120}query.sql"]
 
 
 @pytest.mark.parametrize("max_files", [0, 1])
@@ -367,7 +558,7 @@ def test_fetch_local_zero_file_limit_does_not_read_new_files(tmp_path, monkeypat
     original_open = os.open
 
     def reject_skipped_file(path, flags, *args, **kwargs):
-        if Path(path) == skipped:
+        if Path(path).name == skipped.name:
             raise AssertionError("a new file beyond max_files was opened")
         return original_open(path, flags, *args, **kwargs)
 
