@@ -78,6 +78,27 @@ TOOL_SPECS: list[dict[str, Any]] = [
         ),
     },
     {
+        "name": "kg_explain_path",
+        "description": (
+            "Return one deterministic shortest path between two knowledge-graph nodes. Each hop "
+            "names its relationship and declaring node file. The path documents authored graph "
+            "links; it does not prove runtime warehouse lineage or query execution."
+        ),
+        "inputSchema": _schema(
+            {
+                "source": {"type": "string"},
+                "target": {"type": "string"},
+                "max_depth": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8,
+                    "default": 6,
+                },
+            },
+            ["source", "target"],
+        ),
+    },
+    {
         "name": "kg_list_by_type",
         "description": "All nodes of one type.",
         "inputSchema": _schema({"type": {"type": "string", "enum": NODE_TYPES}}, ["type"]),
@@ -217,6 +238,8 @@ def call_tool(store: BaseStore, name: str, args: Any, kg_root: Path) -> Any:
             )
         if name == "kg_neighbors":
             return store.neighbors(args["id"], args.get("depth", 1), args.get("relationship"))
+        if name == "kg_explain_path":
+            return store.explain_path(args["source"], args["target"], args.get("max_depth", 6))
         if name == "kg_list_by_type":
             return store.list_by_type(args["type"])
         if name == "kg_stats":

@@ -65,6 +65,7 @@ Invalid calls return an error and do not reach the graph store or draft writer.
 | `kg_get_node` | Frontmatter, body (excerpt unless `full`), outgoing and incoming edges |
 | `kg_get_metric_context` | Formula + table + filters + literals + segments + dimensions + patterns + incidents + findings + quirks, plus a SQL template |
 | `kg_neighbors` | Connected nodes up to depth 3, optionally one relationship |
+| `kg_explain_path` | One deterministic shortest declared path, with each relation, direction, source file and frontmatter field. `max_depth` is bounded from 1 to 8. A declared path does not prove runtime warehouse lineage; no path means none was found within the selected depth. |
 | `kg_list_by_type` | All nodes of a type |
 | `kg_stats` | Node counts by type, edge counts by relationship |
 | `kg_stage_draft` | Writes a proposal to `knowledge_graph/_staged/`; never edits live nodes |
