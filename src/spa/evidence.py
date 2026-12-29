@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import json
+import os
+import stat
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
 from spa.errors import SpaError
+
+MAX_MINERU_JSON_BYTES = 100 * 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -97,13 +101,36 @@ def verify_mineru_middle_json(
     other content are never copied to findings or printed by this validator.
     """
     source = Path(path)
-    if not source.is_file():
-        raise SpaError(f"no such MinerU Middle JSON file: {source}")
     try:
-        payload = json.loads(source.read_text(encoding="utf-8"))
+        discovered = source.lstat()
+        if not stat.S_ISREG(discovered.st_mode):
+            raise SpaError("MinerU Middle JSON path must be a regular file")
+        descriptor = os.open(
+            source,
+            os.O_RDONLY
+            | getattr(os, "O_CLOEXEC", 0)
+            | getattr(os, "O_NOFOLLOW", 0),
+        )
+        with os.fdopen(descriptor, "rb") as stream:
+            opened = os.fstat(stream.fileno())
+            if not stat.S_ISREG(opened.st_mode) or (
+                opened.st_dev,
+                opened.st_ino,
+            ) != (discovered.st_dev, discovered.st_ino):
+                raise SpaError("MinerU Middle JSON file changed while it was opened")
+            if opened.st_size > MAX_MINERU_JSON_BYTES:
+                raise SpaError(
+                    f"MinerU Middle JSON exceeds {MAX_MINERU_JSON_BYTES} bytes"
+                )
+            raw = stream.read(MAX_MINERU_JSON_BYTES + 1)
+        if len(raw) > MAX_MINERU_JSON_BYTES:
+            raise SpaError(f"MinerU Middle JSON exceeds {MAX_MINERU_JSON_BYTES} bytes")
+        payload = json.loads(raw.decode("utf-8"))
     except (json.JSONDecodeError, UnicodeDecodeError) as exc:
         reason = exc.msg if isinstance(exc, json.JSONDecodeError) else "invalid UTF-8"
         raise SpaError(f"invalid MinerU JSON in {source}: {reason}") from exc
+    except OSError as exc:
+        raise SpaError(f"cannot safely read MinerU Middle JSON file {source}: {exc}") from exc
     if not isinstance(payload, dict):
         raise SpaError(f"MinerU JSON in {source} must be an object")
     schema = payload.get("schema")

@@ -25,6 +25,8 @@ spa evidence verify-mineru examples/mineru-middle-json-demo.json --require-full-
 The check requires `docvortex.middle` schema version `2.1`, a non-empty page list, valid
 non-negative page and block indices, and unique page indices and per-page block indices. The
 full-document option fails when the file does not explicitly mark `is_full_document` as true.
+Input must be a regular file no larger than 100 MiB. The validator rejects symlinks and checks
+that the file does not change while it opens it.
 It can detect structural problems and partial-parse metadata. It cannot confirm that OCR or
 layout recognition is correct, that a source document has no omitted pages when the flag is
 wrong, or that extracted claims are true. Findings contain only error codes and page/block
