@@ -1,4 +1,4 @@
-"""Validate source spans in local LangExtract JSONL exports."""
+"""Validate local extraction evidence and document-parser provenance."""
 
 from __future__ import annotations
 
@@ -46,6 +46,145 @@ class LangExtractReport:
             "ok": self.ok,
             "findings": [asdict(finding) for finding in self.findings],
         }
+
+
+@dataclass(frozen=True)
+class MinerUFinding:
+    """A safe-to-print MinerU structure finding; block content is never included."""
+
+    code: str
+    page_idx: int | None = None
+    block_index: int | None = None
+
+
+@dataclass(frozen=True)
+class MinerUReport:
+    """Structural and completeness checks for MinerU Middle JSON 2.1."""
+
+    schema: str
+    schema_version: str
+    producer_version: str | None
+    full_document: bool | None
+    pages: int
+    blocks: int
+    findings: tuple[MinerUFinding, ...]
+    full_document_required: bool = False
+
+    @property
+    def ok(self) -> bool:
+        return not self.findings and (not self.full_document_required or self.full_document is True)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "schema": self.schema,
+            "schema_version": self.schema_version,
+            "producer_version": self.producer_version,
+            "full_document": self.full_document,
+            "full_document_required": self.full_document_required,
+            "pages": self.pages,
+            "blocks": self.blocks,
+            "ok": self.ok,
+            "findings": [asdict(finding) for finding in self.findings],
+        }
+
+
+def verify_mineru_middle_json(
+    path: str | Path, *, require_full_document: bool = False
+) -> MinerUReport:
+    """Check page and block identity in a local MinerU Middle JSON 2.1 file.
+
+    Reports include indices and counts only. Document text, tables, image references, and
+    other content are never copied to findings or printed by this validator.
+    """
+    source = Path(path)
+    if not source.is_file():
+        raise SpaError(f"no such MinerU Middle JSON file: {source}")
+    try:
+        payload = json.loads(source.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        reason = exc.msg if isinstance(exc, json.JSONDecodeError) else "invalid UTF-8"
+        raise SpaError(f"invalid MinerU JSON in {source}: {reason}") from exc
+    if not isinstance(payload, dict):
+        raise SpaError(f"MinerU JSON in {source} must be an object")
+    schema = payload.get("schema")
+    version = payload.get("schema_version")
+    if schema != "docvortex.middle" or version != "2.1":
+        raise SpaError("unsupported MinerU schema; expected docvortex.middle version 2.1")
+    pages = payload.get("pages")
+    if not isinstance(pages, list) or not pages:
+        raise SpaError("MinerU Middle JSON needs a non-empty pages array")
+
+    findings: list[MinerUFinding] = []
+    seen_pages: set[int] = set()
+    page_count = block_count = 0
+    for page in pages:
+        if not isinstance(page, dict):
+            findings.append(MinerUFinding("invalid_page"))
+            continue
+        page_idx = page.get("page_idx")
+        if not isinstance(page_idx, int) or isinstance(page_idx, bool) or page_idx < 0:
+            findings.append(MinerUFinding("invalid_page_index"))
+            page_idx = None
+        else:
+            page_count += 1
+            if page_idx in seen_pages:
+                findings.append(MinerUFinding("duplicate_page_index", page_idx=page_idx))
+            seen_pages.add(page_idx)
+        rows = page.get("blocks")
+        if not isinstance(rows, list):
+            findings.append(MinerUFinding("invalid_blocks", page_idx=page_idx))
+            continue
+        seen_blocks: set[int] = set()
+        for block in rows:
+            if not isinstance(block, dict):
+                findings.append(MinerUFinding("invalid_block", page_idx=page_idx))
+                continue
+            block_index = block.get("index")
+            if not isinstance(block_index, int) or isinstance(block_index, bool) or block_index < 0:
+                findings.append(MinerUFinding("invalid_block_index", page_idx=page_idx))
+            else:
+                block_count += 1
+                if block_index in seen_blocks:
+                    findings.append(
+                        MinerUFinding(
+                            "duplicate_block_index", page_idx=page_idx, block_index=block_index
+                        )
+                    )
+                seen_blocks.add(block_index)
+            block_type = block.get("type")
+            if not isinstance(block_type, str) or not block_type.strip():
+                findings.append(
+                    MinerUFinding(
+                        "invalid_block_type",
+                        page_idx=page_idx,
+                        block_index=(
+                            block_index
+                            if isinstance(block_index, int) and not isinstance(block_index, bool)
+                            else None
+                        ),
+                    )
+                )
+
+    full_document = payload.get("is_full_document")
+    if full_document is not None and not isinstance(full_document, bool):
+        findings.append(MinerUFinding("invalid_full_document_flag"))
+        full_document = None
+    metadata = payload.get("metadata")
+    producer = metadata.get("producer") if isinstance(metadata, dict) else None
+    producer_version = producer.get("version") if isinstance(producer, dict) else None
+    if not isinstance(producer_version, str):
+        producer_version = None
+
+    return MinerUReport(
+        schema=schema,
+        schema_version=version,
+        producer_version=producer_version,
+        full_document=full_document,
+        pages=page_count,
+        blocks=block_count,
+        findings=tuple(findings),
+        full_document_required=require_full_document,
+    )
 
 
 def verify_langextract_jsonl(path: str | Path) -> LangExtractReport:
