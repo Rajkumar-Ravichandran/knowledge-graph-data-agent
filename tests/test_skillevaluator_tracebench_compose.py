@@ -79,6 +79,7 @@ def test_compose_fails_when_requested_tracebench_is_missing(
     assert not discover.exists()
 
 
+@pytest.mark.skipif(not (TRACEBENCH / "src" / "tracebench").is_dir(), reason="TraceBench sibling")
 def test_compose_resolves_relative_outputs_before_changing_directory(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
