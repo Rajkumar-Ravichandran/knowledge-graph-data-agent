@@ -941,7 +941,7 @@
       "source": "src/spa/analytics/stats.py"
     },
     "lib/spa/cli.py": {
-      "sha256": "d9d04790f4fd560ae440ee001bff6d9c16d9e6287490c47506ede10b1b4e8bba",
+      "sha256": "1615b25be06f6e25f464f016e288571a15769de9cd89764225dac985aeb06250",
       "source": "src/spa/cli.py"
     },
     "lib/spa/crawler/__init__.py": {
@@ -961,7 +961,7 @@
       "source": "src/spa/crawler/extract.py"
     },
     "lib/spa/crawler/fetcher.py": {
-      "sha256": "26598cf65f5fd7ee1f73b8a17a3df446123f4d7fc8363490cdba959e0c44dc41",
+      "sha256": "9f7506cf9471b652cd24a47d2c196094e0e089e321eeaa97f839d40e940b8f5d",
       "source": "src/spa/crawler/fetcher.py"
     },
     "lib/spa/crawler/generator.py": {
@@ -1045,7 +1045,7 @@
       "source": "src/spa/kg/bundle.py"
     },
     "lib/spa/kg/change_impact.py": {
-      "sha256": "34afb93bc5b928ed191c9dbeb87e851fc76cb6377860667c6281b0774612e1e8",
+      "sha256": "bf1d472fd89ddfedb5eb95698b2061b7745676941c742801b35b0c14cab89573",
       "source": "src/spa/kg/change_impact.py"
     },
     "lib/spa/kg/freshness.py": {
@@ -1265,7 +1265,7 @@
       "source": "skills/external-kb/SKILL.md"
     },
     "skills/github-crawler/SKILL.md": {
-      "sha256": "bff9696fc2a23e95b4126d24388f5d81a6cd95410168ea36a6c69518eb4e1efd",
+      "sha256": "7f7bb5921513203cd608930e53bb32d339ac7c90f3575b687441cc2b00b2849c",
       "source": "skills/github-crawler/SKILL.md"
     },
     "skills/insights/SKILL.md": {
