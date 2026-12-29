@@ -6,9 +6,9 @@ Everything that keeps the agent safe and correct (the read-only guard, the query
 cache, retries, tracing) runs before the backend, in `spa.sql.executor.run_sql`, so a new
 backend inherits it without extra work.
 
-DuckDB and PostgreSQL are implemented. Databricks, Snowflake and BigQuery remain stubs that
-raise a message saying what to implement. PostgreSQL support is optional and requires the
-`postgres` extra. All connection values on this page are placeholders.
+DuckDB, PostgreSQL and BigQuery are implemented. Databricks and Snowflake remain stubs.
+PostgreSQL and BigQuery support are optional and require their matching extras. All connection
+values on this page are placeholders.
 
 ## 1. How a backend is chosen
 
@@ -19,7 +19,7 @@ raise a message saying what to implement. PostgreSQL support is optional and req
 3. The settings: the mapping under that name in the config file, with every `${NAME}`
    replaced by the environment variable `NAME` (an unset variable becomes an empty string).
 4. The implementation: a backend registered with `register_backend` wins; then the built-in
-   DuckDB or PostgreSQL backend; then a stub for `databricks`, `snowflake` and `bigquery`.
+   DuckDB, PostgreSQL or BigQuery backend; then a stub for `databricks` or `snowflake`.
    Any other name fails with `Unknown backend '<name>'. Choose from [...]`.
 
 `config/warehouse.yaml` ships like this:
@@ -46,6 +46,8 @@ snowflake:
 bigquery:
   project: ${BIGQUERY_PROJECT}
   dataset: ${BIGQUERY_DATASET}
+  maximum_bytes_billed: 1000000000
+  timeout_s: 60
 
 postgres:
   dsn: ${POSTGRES_DSN}
@@ -122,7 +124,26 @@ For local integration testing, set `SPA_TEST_POSTGRES_DSN` to a PostgreSQL datab
 or change database objects. They are skipped when the variable is unset. Do not point the
 tests at a production service.
 
-## 4. Write and register another adapter
+## 4. Use the BigQuery adapter
+
+Install the optional driver and set a Google Cloud project. The client uses Application Default
+Credentials. The adapter submits standard SQL with a maximum bytes billed cap and a query timeout.
+The default cap is 1 GB; lower it to control query cost. The adapter limits returned results to
+the shared 100,000-row or 32 MiB estimated DataFrame-size limits. Use a Google Cloud identity with
+read-only access to the documented tables. The adapter does not enable result caching because it
+has no reliable snapshot identity.
+
+```bash
+python -m pip install '.[bigquery]'
+gcloud auth application-default login
+export BIGQUERY_PROJECT='<billing-project>'
+export BIGQUERY_DATASET='<default-dataset>'
+```
+
+Set `maximum_bytes_billed` and `timeout_s` under `bigquery` in `config/warehouse.yaml` to change
+the defaults. Fully qualified table names can omit `dataset`.
+
+## 5. Write and register another adapter
 
 Keep the adapter in your own module, outside `src/spa/`, so template updates do not conflict
 with it.

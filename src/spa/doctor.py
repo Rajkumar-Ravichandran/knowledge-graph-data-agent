@@ -126,7 +126,7 @@ def check_demo_db(path: Path | None = None, expected: list[str] | None = None) -
 
 def check_backend() -> Check:
     try:
-        from spa.sql.backends import PostgresBackend, get_backend
+        from spa.sql.backends import BigQueryBackend, PostgresBackend, get_backend
     except ImportError:
         return Check("warehouse backend", "warn", "backends unavailable (ImportError)")
     try:
@@ -157,6 +157,26 @@ def check_backend() -> Check:
             "warehouse backend",
             "ok",
             "PostgreSQL is configured; doctor does not test the network connection",
+        )
+    if isinstance(backend, BigQueryBackend):
+        if not backend.project:
+            return Check(
+                "warehouse backend",
+                "fail",
+                "BigQuery project is not configured",
+                "set BIGQUERY_PROJECT and select backend: bigquery",
+            )
+        if not _has("google.cloud.bigquery"):
+            return Check(
+                "warehouse backend",
+                "warn",
+                "BigQuery driver is not installed",
+                "pip install -e '.[bigquery]'",
+            )
+        return Check(
+            "warehouse backend",
+            "ok",
+            "BigQuery is configured; doctor does not test credentials or network access",
         )
     missing = backend.missing_settings() if hasattr(backend, "missing_settings") else []
     if hasattr(backend, "missing_settings"):
