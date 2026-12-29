@@ -941,7 +941,7 @@
       "source": "src/spa/analytics/stats.py"
     },
     "lib/spa/cli.py": {
-      "sha256": "1615b25be06f6e25f464f016e288571a15769de9cd89764225dac985aeb06250",
+      "sha256": "1375c6e83cb6bc694b3b27b34180ecc35b287d15caf187b565cb4f8c22017f9d",
       "source": "src/spa/cli.py"
     },
     "lib/spa/crawler/__init__.py": {
@@ -1015,6 +1015,10 @@
     "lib/spa/evals/skill_ablation.py": {
       "sha256": "1af51b701faa02523df75e33ba447bb2ed511a027b98152fdaa5074c2945c64a",
       "source": "src/spa/evals/skill_ablation.py"
+    },
+    "lib/spa/evidence.py": {
+      "sha256": "9242e31ac57624be3e776102969f324f61f07d260953828597dba61580b5ef5c",
+      "source": "src/spa/evidence.py"
     },
     "lib/spa/integrations/__init__.py": {
       "sha256": "23ff77a3464a5ca88b8cb32cb79d4c6a9f0bda7281cccc5cd9c58edaa6ffbb6e",

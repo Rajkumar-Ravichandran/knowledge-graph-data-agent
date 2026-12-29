@@ -238,6 +238,7 @@ The demo domain is an example, not a dependency. To point the template at your o
 | `spa kg export-ossie --out FILE` | Export tables, metrics and supported joins as a local Apache Ossie YAML model |
 | `spa kg resolve "<question>" [--json] [--out FILE]` | The mandatory gate: map a question to nodes, tier, window, caveats |
 | `spa kg provenance [--details] [--fail-missing]` / `spa kg source-impact <source-id> [--json]` | Audit citation coverage / list live nodes that cite a source before it changes |
+| `spa evidence verify-langextract FILE [--require-all-grounded] [--json]` | Check LangExtract JSONL character intervals against the source text embedded in each local record |
 | `spa kg change-impact --base REF [--json]` | Parse changed SQL and Python-with-SQL files and list documented metrics that may depend on their tables |
 | `spa kg show <id>` / `spa kg index` | Print a node / regenerate `INDEX.md` |
 | `spa kg review [--diff ID \| --impact ID \| --approve ID \| --reject ID --note TEXT \| reindex]` | Review staged changes, including declared dependency impact (default: list drafts) |
@@ -362,6 +363,7 @@ tools that do not read `pyproject.toml`.
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Error messages and their fixes |
 | [docs/SECURITY.md](docs/SECURITY.md) | Read-only controls, credentials, publishing safely |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | What is planned and what is out of scope |
+| [docs/integrations/LANGEXTRACT.md](docs/integrations/LANGEXTRACT.md) | Verify LangExtract character-span integrity with a local, dependency-free check |
 | [docs/integrations/TRACE_BENCH_CONTEXT.md](docs/integrations/TRACE_BENCH_CONTEXT.md) | Evidence-gated tool-output compression (TraceBench / Headroom trend) |
 | [STYLE_GUIDE.md](STYLE_GUIDE.md) | Writing, code and KG conventions |
 | [docs/onboarding.html](docs/onboarding.html), [docs/cheatsheet.html](docs/cheatsheet.html) | Offline HTML versions of the guide and a one-page command reference |
