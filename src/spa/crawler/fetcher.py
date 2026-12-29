@@ -3,9 +3,10 @@
 A source is either a filesystem path or a GitHub reference (`owner/repo` or
 `https://github.com/owner/repo`). For GitHub, the recursive tree API lists every blob with
 its git SHA in one call, so files whose SHA is already in the crawl manifest are skipped
-without downloading. Credential directories, key files, and environment files are filtered
-before local reads or remote downloads. `GITHUB_TOKEN` is used when set (higher rate limits);
-no token is needed for public repositories. The HTTP session is injectable for tests.
+without downloading. Credential directories, key files, and environment files are filtered before
+reads or downloads. The local crawler also skips files with multiple hard links. `GITHUB_TOKEN` is
+used when set (higher rate limits); no token is needed for public repositories. The HTTP session is
+injectable for tests.
 """
 
 from __future__ import annotations
@@ -68,6 +69,14 @@ SENSITIVE_NAMES = {
 }
 SENSITIVE_SUFFIXES = {".jks", ".key", ".keystore", ".p12", ".p8", ".pem", ".pfx"}
 MAX_FILE_BYTES = 512 * 1024
+HAS_SECURE_LOCAL_TRAVERSAL = (
+    os.open in os.supports_dir_fd
+    and os.stat in os.supports_dir_fd
+    and os.stat in os.supports_follow_symlinks
+    and os.scandir in os.supports_fd
+    and hasattr(os, "O_NOFOLLOW")
+    and hasattr(os, "O_DIRECTORY")
+)
 GITHUB_RE = re.compile(r"^(?:https?://github\.com/)?([\w.-]+)/([\w.-]+?)(?:\.git)?/?$")
 
 
@@ -149,6 +158,21 @@ def _validate_max_files(max_files: int | None) -> None:
         raise ValueError("max_files must be a non-negative integer or None")
 
 
+def _open_directory_path_without_symlinks(root: Path) -> int:
+    """Open every directory component from the filesystem root without following links."""
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    descriptor = os.open(root.anchor, flags)
+    try:
+        for part in root.parts[1:]:
+            child = os.open(part, flags, dir_fd=descriptor)
+            os.close(descriptor)
+            descriptor = child
+        return descriptor
+    except OSError:
+        os.close(descriptor)
+        raise
+
+
 def fetch_local(
     root: Path,
     known: dict[str, str] | None = None,
@@ -158,64 +182,123 @@ def fetch_local(
 ) -> FetchResult:
     _validate_max_files(max_files)
     root = Path(root).expanduser().resolve()
-    if not root.is_dir():
-        raise FetchError(f"{root} is not a directory")
+    if not HAS_SECURE_LOCAL_TRAVERSAL:
+        raise FetchError("secure local crawling requires dir_fd and no-follow support")
+    try:
+        root_fd = _open_directory_path_without_symlinks(root)
+    except OSError as exc:
+        raise FetchError(f"cannot open local source directory safely: {root}") from exc
     known = known or {}
     result = FetchResult(source=str(root), ref="local")
     fetched_count = 0
-    for path in sorted(root.rglob("*")):
-        rel = path.relative_to(root).as_posix()
-        try:
-            discovered = path.lstat()
-        except OSError:
-            result.skipped_filtered += 1
-            continue
-        if not stat.S_ISREG(discovered.st_mode):
-            continue
-        if not wanted(rel, include, subpath):
-            result.skipped_filtered += 1
-            continue
-        if discovered.st_size > MAX_FILE_BYTES:
-            result.skipped_filtered += 1
-            continue
-        if max_files is not None and fetched_count >= max_files and rel not in known:
-            continue
-        try:
-            fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+
+    try:
+        stack: list[tuple[int, str, list[str], int]] = []
+
+        def push_directory(directory_fd: int, parent: str) -> None:
             try:
-                opened = os.fstat(fd)
-                if (
-                    not stat.S_ISREG(opened.st_mode)
-                    or (opened.st_dev, opened.st_ino) != (discovered.st_dev, discovered.st_ino)
-                    or opened.st_size > MAX_FILE_BYTES
-                ):
+                with os.scandir(directory_fd) as entries:
+                    names = sorted(entry.name for entry in entries)
+            except OSError:
+                result.skipped_filtered += 1
+                os.close(directory_fd)
+                return
+            stack.append((directory_fd, parent, names, 0))
+
+        push_directory(root_fd, "")
+        while stack:
+            directory_fd, parent, names, index = stack[-1]
+            if index >= len(names):
+                stack.pop()
+                os.close(directory_fd)
+                continue
+            name = names[index]
+            stack[-1] = (directory_fd, parent, names, index + 1)
+            rel = f"{parent}/{name}" if parent else name
+            try:
+                discovered = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+            except OSError:
+                result.skipped_filtered += 1
+                continue
+            if stat.S_ISDIR(discovered.st_mode):
+                child_fd = -1
+                try:
+                    child_fd = os.open(
+                        name,
+                        os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+                        dir_fd=directory_fd,
+                    )
+                    opened = os.fstat(child_fd)
+                    if (opened.st_dev, opened.st_ino) != (discovered.st_dev, discovered.st_ino):
+                        result.skipped_filtered += 1
+                        continue
+                    push_directory(child_fd, rel)
+                    child_fd = -1
+                except OSError:
                     result.skipped_filtered += 1
-                    continue
-                with os.fdopen(fd, "rb") as stream:
-                    fd = -1
-                    data = stream.read(MAX_FILE_BYTES + 1)
-            finally:
-                if fd >= 0:
-                    os.close(fd)
-        except OSError:
-            result.skipped_filtered += 1
-            continue
-        if len(data) > MAX_FILE_BYTES:
-            result.skipped_filtered += 1
-            continue
-        sha = hashlib.sha256(data).hexdigest()
-        if known.get(rel) == sha:
-            result.skipped_unchanged += 1
-            result.files.append(SourceFile(rel, sha, len(data)))
-            continue
-        if max_files is not None and fetched_count >= max_files:
-            continue
-        text = _decode(data)
-        if text is None:
-            result.skipped_filtered += 1
-            continue
-        result.files.append(SourceFile(rel, sha, len(data), text))
-        fetched_count += 1
+                finally:
+                    if child_fd >= 0:
+                        os.close(child_fd)
+                continue
+            if not stat.S_ISREG(discovered.st_mode):
+                if stat.S_ISLNK(discovered.st_mode):
+                    result.skipped_filtered += 1
+                continue
+            if discovered.st_nlink > 1:
+                result.skipped_filtered += 1
+                continue
+            if not wanted(rel, include, subpath):
+                result.skipped_filtered += 1
+                continue
+            if discovered.st_size > MAX_FILE_BYTES:
+                result.skipped_filtered += 1
+                continue
+            if max_files is not None and fetched_count >= max_files and rel not in known:
+                continue
+            try:
+                fd = os.open(
+                    name,
+                    os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+                    dir_fd=directory_fd,
+                )
+                try:
+                    opened = os.fstat(fd)
+                    if (
+                        not stat.S_ISREG(opened.st_mode)
+                        or opened.st_nlink > 1
+                        or (opened.st_dev, opened.st_ino) != (discovered.st_dev, discovered.st_ino)
+                        or opened.st_size > MAX_FILE_BYTES
+                    ):
+                        result.skipped_filtered += 1
+                        continue
+                    with os.fdopen(fd, "rb") as stream:
+                        fd = -1
+                        data = stream.read(MAX_FILE_BYTES + 1)
+                finally:
+                    if fd >= 0:
+                        os.close(fd)
+            except OSError:
+                result.skipped_filtered += 1
+                continue
+            if len(data) > MAX_FILE_BYTES:
+                result.skipped_filtered += 1
+                continue
+            sha = hashlib.sha256(data).hexdigest()
+            if known.get(rel) == sha:
+                result.skipped_unchanged += 1
+                result.files.append(SourceFile(rel, sha, len(data)))
+                continue
+            if max_files is not None and fetched_count >= max_files:
+                continue
+            text = _decode(data)
+            if text is None:
+                result.skipped_filtered += 1
+                continue
+            result.files.append(SourceFile(rel, sha, len(data), text))
+            fetched_count += 1
+    finally:
+        for directory_fd, _, _, _ in stack:
+            os.close(directory_fd)
     return result
 
 
