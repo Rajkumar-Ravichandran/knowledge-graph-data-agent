@@ -97,6 +97,33 @@ def test_metric_context_rejects_non_metric(store):
         store.metric_context("tickets")
 
 
+def test_explain_path_reports_reverse_edges_and_bounded_absence(store):
+    reverse = store.explain_path("rr", "old-dip")
+    assert reverse["found"] is True
+    assert reverse["nodes"][-1]["id"] == "old-dip"
+    assert reverse["hops"] == [
+        {
+            "from": "resolution_rate",
+            "to": "old-dip",
+            "relationship": "ABOUT_METRIC",
+            "traversal": "reverse",
+            "declared_by": "log/findings/2025-06-01-old-dip.md",
+            "frontmatter_field": "metrics",
+        }
+    ]
+
+    limited = store.explain_path("rr", "emea", max_depth=2)
+    assert limited["found"] is False
+    assert "does not prove that no real-world dependency exists" in limited["claim_limit"]
+    same_node = store.explain_path("rr", "resolution")
+    assert same_node["found"] is True and same_node["hop_count"] == 0
+    assert [node["id"] for node in same_node["nodes"]] == ["resolution_rate"]
+
+    for invalid_depth in (True, 0, 9, "2"):
+        with pytest.raises(ValueError, match="max_depth"):
+            store.explain_path("rr", "emea", max_depth=invalid_depth)
+
+
 def test_metric_context_tool_keeps_legacy_full_response_and_supports_budget(store, kg):
     full = tools.call_tool(store, "kg_get_metric_context", {"metric": "rr"}, kg)
     assert "deferred" not in full
@@ -180,6 +207,7 @@ def test_tool_specs_are_valid_json_schema_objects(store):
         "kg_get_node",
         "kg_get_metric_context",
         "kg_neighbors",
+        "kg_explain_path",
         "kg_list_by_type",
         "kg_stats",
         "kg_stage_draft",
@@ -196,6 +224,26 @@ def test_call_tool_dispatch_and_errors(store, kg):
     assert "missing argument" in tools.call_tool(store, "kg_get_node", {}, kg)["error"]
     assert "unknown tool" in tools.call_tool(store, "kg_drop_all", {}, kg)["error"]
     assert "no node" in tools.call_tool(store, "kg_get_node", {"id": "ghost"}, kg)["error"]
+    path = tools.call_tool(
+        store,
+        "kg_explain_path",
+        {"source": "rr", "target": "emea", "max_depth": 3},
+        kg,
+    )
+    assert path["found"] is True
+    assert [hop["relationship"] for hop in path["hops"]] == ["USES_TABLE", "JOINS", "ON_TABLE"]
+    assert [hop["frontmatter_field"] for hop in path["hops"]] == ["table", "joins", "table"]
+    assert path["hops"][0]["declared_by"] == "core/metrics/resolution_rate.md"
+    assert "does not prove runtime warehouse lineage" in path["claim_limit"]
+    assert (
+        "max_depth' must be at most 8"
+        in tools.call_tool(
+            store,
+            "kg_explain_path",
+            {"source": "rr", "target": "emea", "max_depth": 9},
+            kg,
+        )["error"]
+    )
     assert "must be one of" in tools.call_tool(store, "kg_list_by_type", {"type": "x"}, kg)["error"]
     assert json.dumps(
         tools.call_tool(store, "kg_get_metric_context", {"metric": "rr"}, kg), default=str
@@ -578,6 +626,9 @@ def test_neo4j_store_matches_markdown_store(store):
     assert neo.metric_context("rr") == store.metric_context("rr")
     assert neo.search("rr")[0]["id"] == "resolution_rate"
     assert neo.get_node("tickets")["outgoing"] == store.get_node("tickets")["outgoing"]
+    assert neo.explain_path("rr", "emea", max_depth=3) == store.explain_path(
+        "rr", "emea", max_depth=3
+    )
     assert neo.migrated_at().startswith("2026-01-01")
     assert "kg_cypher" in {t["name"] for t in tools.available_tools(neo)}
 

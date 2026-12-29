@@ -70,6 +70,11 @@ LIST_EDGE_FIELDS: dict[str, str] = {
 }
 TABLE_FIELD_REL = {"metric": "USES_TABLE", "segment": "ON_TABLE", "dimension": "ON_TABLE"}
 RELATIONSHIPS = frozenset({*LIST_EDGE_FIELDS.values(), *TABLE_FIELD_REL.values(), "JOINS"})
+EDGE_SOURCE_FIELDS = {
+    **{relationship: field for field, relationship in LIST_EDGE_FIELDS.items()},
+    **{relationship: "table" for relationship in TABLE_FIELD_REL.values()},
+    "JOINS": "joins",
+}
 
 
 def default_kg_root() -> Path:
@@ -336,6 +341,118 @@ class BaseStore:
                     }
                 )
         return out
+
+    def explain_path(self, source: str, target: str, max_depth: int = 6) -> dict:
+        """Return one deterministic shortest path through declared KG relationships.
+
+        A path explains the graph's documented links. It does not establish that a warehouse
+        query follows those links or that a physical data dependency exists.
+        """
+        if isinstance(max_depth, bool) or not isinstance(max_depth, int) or not 1 <= max_depth <= 8:
+            raise ValueError("max_depth must be an integer from 1 to 8")
+        start = self.require(source)
+        end = self.require(target)
+
+        def node_ref(node: KGNode) -> dict[str, str]:
+            return {"id": node.id, "type": node.type, "title": node.title, "path": node.path}
+
+        if start.id == end.id:
+            return {
+                "found": True,
+                "source": node_ref(start),
+                "target": node_ref(end),
+                "nodes": [node_ref(start)],
+                "hops": [],
+                "hop_count": 0,
+                "max_depth": max_depth,
+                "claim_limit": (
+                    "Edges are declared in knowledge-graph frontmatter. A path does not prove "
+                    "runtime warehouse lineage or query execution."
+                ),
+            }
+
+        depth = {start.id: 0}
+        parent: dict[str, tuple[str, Edge, str]] = {}
+        queue = deque([start.id])
+        while queue and end.id not in depth:
+            current = queue.popleft()
+            if depth[current] >= max_depth:
+                continue
+            outgoing, incoming = self.edges_of(current)
+            choices = [(edge, edge.dst, "declared") for edge in outgoing] + [
+                (edge, edge.src, "reverse") for edge in incoming
+            ]
+            choices.sort(
+                key=lambda item: (
+                    item[0].rel == "RELATED_TO",
+                    item[0].rel,
+                    item[1],
+                    item[2],
+                    item[0].props,
+                )
+            )
+            for edge, neighbor, traversal in choices:
+                if neighbor in depth:
+                    continue
+                depth[neighbor] = depth[current] + 1
+                parent[neighbor] = (current, edge, traversal)
+                queue.append(neighbor)
+                if neighbor == end.id:
+                    break
+
+        if end.id not in depth:
+            return {
+                "found": False,
+                "source": node_ref(start),
+                "target": node_ref(end),
+                "max_depth": max_depth,
+                "claim_limit": (
+                    "No documented graph path was found within this depth. This does not prove "
+                    "that no real-world dependency exists."
+                ),
+            }
+
+        route: list[tuple[str, str, Edge, str]] = []
+        cursor = end.id
+        while cursor != start.id:
+            previous, edge, traversal = parent[cursor]
+            route.append((previous, cursor, edge, traversal))
+            cursor = previous
+        route.reverse()
+
+        nodes = [node_ref(start)]
+        hops = []
+        for from_id, to_id, edge, traversal in route:
+            declaring_node = self.get(edge.src)
+            node = self.get(to_id)
+            if declaring_node is None or node is None:
+                raise ValueError("graph changed while the path was being explained")
+            hops.append(
+                {
+                    "from": from_id,
+                    "to": to_id,
+                    "relationship": edge.rel,
+                    "traversal": traversal,
+                    "declared_by": declaring_node.path,
+                    "frontmatter_field": EDGE_SOURCE_FIELDS.get(edge.rel, "unknown"),
+                    **dict(edge.props),
+                }
+            )
+            nodes.append(node_ref(node))
+
+        return {
+            "found": True,
+            "source": node_ref(start),
+            "target": node_ref(end),
+            "nodes": nodes,
+            "hops": hops,
+            "hop_count": len(hops),
+            "max_depth": max_depth,
+            "claim_limit": (
+                "Edges are declared in knowledge-graph frontmatter. A path does not prove "
+                "runtime warehouse lineage or query execution."
+            ),
+        }
 
     def list_by_type(self, node_type: str) -> list[dict]:
         if node_type not in set(DIR_TO_TYPE.values()):
