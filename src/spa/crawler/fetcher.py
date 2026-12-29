@@ -11,6 +11,7 @@ injectable for tests.
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import os
 import re
@@ -82,6 +83,14 @@ GITHUB_RE = re.compile(r"^(?:https?://github\.com/)?([\w.-]+)/([\w.-]+?)(?:\.git
 
 class FetchError(RuntimeError):
     pass
+
+
+def _raise_if_descriptor_limit(exc: OSError) -> None:
+    if exc.errno in {errno.EMFILE, errno.ENFILE}:
+        raise FetchError(
+            "local crawl reached the operating-system file-descriptor limit; "
+            "the crawl did not complete"
+        ) from exc
 
 
 @dataclass
@@ -187,6 +196,7 @@ def fetch_local(
     try:
         root_fd = _open_directory_path_without_symlinks(root)
     except OSError as exc:
+        _raise_if_descriptor_limit(exc)
         raise FetchError(f"cannot open local source directory safely: {root}") from exc
     known = known or {}
     result = FetchResult(source=str(root), ref="local")
@@ -199,9 +209,10 @@ def fetch_local(
             try:
                 with os.scandir(directory_fd) as entries:
                     names = sorted(entry.name for entry in entries)
-            except OSError:
-                result.skipped_filtered += 1
+            except OSError as exc:
                 os.close(directory_fd)
+                _raise_if_descriptor_limit(exc)
+                result.skipped_filtered += 1
                 return
             stack.append((directory_fd, parent, names, 0))
 
@@ -232,9 +243,11 @@ def fetch_local(
                     if (opened.st_dev, opened.st_ino) != (discovered.st_dev, discovered.st_ino):
                         result.skipped_filtered += 1
                         continue
-                    push_directory(child_fd, rel)
+                    directory_fd_to_push = child_fd
                     child_fd = -1
-                except OSError:
+                    push_directory(directory_fd_to_push, rel)
+                except OSError as exc:
+                    _raise_if_descriptor_limit(exc)
                     result.skipped_filtered += 1
                 finally:
                     if child_fd >= 0:
@@ -277,7 +290,8 @@ def fetch_local(
                 finally:
                     if fd >= 0:
                         os.close(fd)
-            except OSError:
+            except OSError as exc:
+                _raise_if_descriptor_limit(exc)
                 result.skipped_filtered += 1
                 continue
             if len(data) > MAX_FILE_BYTES:
