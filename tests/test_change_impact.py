@@ -117,9 +117,7 @@ def test_change_impact_keeps_removed_table_dependencies_visible(tmp_path: Path):
     _git(root, "add", "pipeline.sql")
     _git(root, "commit", "-qm", "read contacts")
     base = _git(root, "rev-parse", "HEAD")
-    (root / "pipeline.sql").write_text(
-        "SELECT response_date FROM surveys;\n", encoding="utf-8"
-    )
+    (root / "pipeline.sql").write_text("SELECT response_date FROM surveys;\n", encoding="utf-8")
 
     report = analyze_change_impact(_graph(root), root, base)
 
@@ -201,9 +199,7 @@ def test_change_impact_cli_shows_removed_dependencies(tmp_path: Path, monkeypatc
     _git(root, "add", "pipeline.sql")
     _git(root, "commit", "-qm", "read contacts")
     base = _git(root, "rev-parse", "HEAD")
-    (root / "pipeline.sql").write_text(
-        "SELECT response_date FROM surveys;\n", encoding="utf-8"
-    )
+    (root / "pipeline.sql").write_text("SELECT response_date FROM surveys;\n", encoding="utf-8")
     monkeypatch.setattr("spa.kg.load_graph", lambda: _graph(root))
     monkeypatch.chdir(root)
 
