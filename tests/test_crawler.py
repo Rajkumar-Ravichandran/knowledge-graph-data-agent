@@ -523,6 +523,89 @@ def test_fetch_local_handles_deep_tree_without_python_recursion(tmp_path):
     assert [file.path for file in result.files] == [f"{'d/' * 120}query.sql"]
 
 
+def test_fetch_local_reports_descriptor_limit_instead_of_partial_success(tmp_path):
+    import os
+    import subprocess
+    import sys
+
+    if os.name != "posix":
+        pytest.skip("resource limits are POSIX-specific")
+    import resource
+
+    _, hard_limit = resource.getrlimit(resource.RLIMIT_NOFILE)
+    if hard_limit != resource.RLIM_INFINITY and hard_limit < 32:
+        pytest.skip("hard file-descriptor limit is too low for a reliable subprocess test")
+
+    root = tmp_path / "deep-source"
+    root.mkdir()
+    current = root
+    for _ in range(80):
+        current = current / "d"
+        current.mkdir()
+    (current / "query.sql").write_text("SELECT 1")
+
+    script = """
+import resource
+import sys
+from spa.crawler.fetcher import FetchError, fetch
+
+soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+limit = 32 if hard == resource.RLIM_INFINITY else min(32, hard)
+resource.setrlimit(resource.RLIMIT_NOFILE, (limit, hard))
+try:
+    fetch(sys.argv[1])
+except FetchError as exc:
+    print(exc)
+else:
+    raise SystemExit("crawler returned an incomplete result")
+"""
+    completed = subprocess.run(
+        [sys.executable, "-c", script, str(root)],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        check=False,
+        text=True,
+        timeout=10,
+    )
+
+    assert completed.returncode == 0, completed.stderr or completed.stdout
+    assert "file-descriptor limit" in completed.stdout
+    assert "crawl did not complete" in completed.stdout
+
+
+def test_fetch_local_closes_root_fd_when_initial_scan_hits_descriptor_limit(tmp_path, monkeypatch):
+    import errno
+    import os
+
+    import spa.crawler.fetcher as fetcher
+
+    root_fd = os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY)
+    opened_root_fds = []
+
+    def open_root_without_symlinks(_root):
+        descriptor = os.dup(root_fd)
+        opened_root_fds.append(descriptor)
+        return descriptor
+
+    def fail_scandir(_descriptor):
+        raise OSError(errno.EMFILE, "too many open files")
+
+    monkeypatch.setattr(
+        fetcher, "_open_directory_path_without_symlinks", open_root_without_symlinks
+    )
+    monkeypatch.setattr(fetcher.os, "scandir", fail_scandir)
+
+    try:
+        with pytest.raises(fetcher.FetchError, match="file-descriptor limit"):
+            fetcher.fetch_local(tmp_path)
+
+        assert len(opened_root_fds) == 1
+        with pytest.raises(OSError):
+            os.fstat(opened_root_fds[0])
+    finally:
+        os.close(root_fd)
+
+
 @pytest.mark.parametrize("max_files", [0, 1])
 def test_fetch_local_respects_zero_and_positive_file_limits(tmp_path, max_files):
     (tmp_path / "a.sql").write_text("SELECT 1 FROM a")
