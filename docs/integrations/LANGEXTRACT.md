@@ -19,6 +19,8 @@ The checker reads each JSONL record's `text`, `extractions`, `extraction_text`, 
 slice `text[start_pos:end_pos]` with `extraction_text`. It supports multiple annotated
 documents in one file. Null intervals count as ungrounded. They are allowed by default and
 fail only with `--require-all-grounded`.
+The input must be a regular file no larger than 100 MiB. Each JSONL record is limited to 25 MiB.
+The checker rejects symlinks and verifies file identity when it opens the file.
 
 The checker reads local files and does not send document text to a service. Its output does
 not include source text or extracted values. Keep the LangExtract export private when its

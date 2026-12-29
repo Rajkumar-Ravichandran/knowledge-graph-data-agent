@@ -12,6 +12,8 @@ from typing import Any
 from spa.errors import SpaError
 
 MAX_MINERU_JSON_BYTES = 100 * 1024 * 1024
+MAX_LANGEXTRACT_JSONL_BYTES = 100 * 1024 * 1024
+MAX_LANGEXTRACT_RECORD_BYTES = 25 * 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -221,14 +223,51 @@ def verify_langextract_jsonl(path: str | Path) -> LangExtractReport:
     never source text or extracted values.
     """
     source = Path(path)
-    if not source.is_file():
-        raise SpaError(f"no such LangExtract JSONL file: {source}")
 
     documents = extractions = grounded = ungrounded = 0
     findings: list[SpanFinding] = []
     try:
-        with source.open("r", encoding="utf-8") as stream:
-            for line_number, line in enumerate(stream, start=1):
+        discovered = source.lstat()
+        if not stat.S_ISREG(discovered.st_mode):
+            raise SpaError("LangExtract JSONL path must be a regular file")
+        descriptor = os.open(
+            source,
+            os.O_RDONLY
+            | getattr(os, "O_CLOEXEC", 0)
+            | getattr(os, "O_NOFOLLOW", 0),
+        )
+        with os.fdopen(descriptor, "rb") as stream:
+            opened = os.fstat(stream.fileno())
+            if not stat.S_ISREG(opened.st_mode) or (
+                opened.st_dev,
+                opened.st_ino,
+            ) != (discovered.st_dev, discovered.st_ino):
+                raise SpaError("LangExtract JSONL file changed while it was opened")
+            if opened.st_size > MAX_LANGEXTRACT_JSONL_BYTES:
+                raise SpaError(
+                    f"LangExtract JSONL exceeds {MAX_LANGEXTRACT_JSONL_BYTES} bytes"
+                )
+            total_bytes = 0
+            line_number = 0
+            while True:
+                raw_line = stream.readline(MAX_LANGEXTRACT_RECORD_BYTES + 1)
+                if not raw_line:
+                    break
+                line_number += 1
+                total_bytes += len(raw_line)
+                if len(raw_line) > MAX_LANGEXTRACT_RECORD_BYTES:
+                    raise SpaError(
+                        f"LangExtract JSONL record on line {line_number} exceeds "
+                        f"{MAX_LANGEXTRACT_RECORD_BYTES} bytes"
+                    )
+                if total_bytes > MAX_LANGEXTRACT_JSONL_BYTES:
+                    raise SpaError(
+                        f"LangExtract JSONL exceeds {MAX_LANGEXTRACT_JSONL_BYTES} bytes"
+                    )
+                try:
+                    line = raw_line.decode("utf-8")
+                except UnicodeDecodeError as exc:
+                    raise SpaError(f"{source} is not valid UTF-8 JSONL") from exc
                 if not line.strip():
                     continue
                 try:
@@ -331,8 +370,6 @@ def verify_langextract_jsonl(path: str | Path) -> LangExtractReport:
                         )
                         continue
                     grounded += 1
-    except UnicodeDecodeError as exc:
-        raise SpaError(f"{source} is not valid UTF-8 JSONL") from exc
     except OSError as exc:
         raise SpaError(f"cannot read {source}: {exc}") from exc
 

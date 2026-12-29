@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
 
+from spa import evidence
 from spa.cli import main
 from spa.errors import SpaError
 from spa.evidence import verify_langextract_jsonl
@@ -126,6 +128,42 @@ def test_rejects_missing_fields_malformed_json_and_empty_file(tmp_path: Path) ->
     empty.write_text("\n", encoding="utf-8")
     with pytest.raises(SpaError, match="no annotated documents"):
         verify_langextract_jsonl(empty)
+
+
+def test_rejects_langextract_input_over_total_size_limit(
+    tmp_path: Path, monkeypatch
+) -> None:
+    path = tmp_path / "oversized.jsonl"
+    path.write_bytes(b" " * 17)
+    monkeypatch.setattr(evidence, "MAX_LANGEXTRACT_JSONL_BYTES", 16)
+    monkeypatch.setattr(evidence, "MAX_LANGEXTRACT_RECORD_BYTES", 32)
+
+    with pytest.raises(SpaError, match="exceeds 16 bytes"):
+        verify_langextract_jsonl(path)
+
+
+def test_rejects_langextract_record_over_size_limit(
+    tmp_path: Path, monkeypatch
+) -> None:
+    path = tmp_path / "oversized-record.jsonl"
+    path.write_bytes(b" " * 17 + b"\n")
+    monkeypatch.setattr(evidence, "MAX_LANGEXTRACT_JSONL_BYTES", 32)
+    monkeypatch.setattr(evidence, "MAX_LANGEXTRACT_RECORD_BYTES", 16)
+
+    with pytest.raises(SpaError, match="record on line 1 exceeds 16 bytes"):
+        verify_langextract_jsonl(path)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="symlink behavior is POSIX-specific")
+def test_rejects_symlinked_langextract_jsonl_path(tmp_path: Path) -> None:
+    target = _write_jsonl(
+        tmp_path / "target.jsonl", [_document("text", [_extraction("text", 0, 4)])]
+    )
+    link = tmp_path / "linked.jsonl"
+    link.symlink_to(target)
+
+    with pytest.raises(SpaError, match="regular file"):
+        verify_langextract_jsonl(link)
 
 
 def test_cli_json_report_is_machine_readable(
