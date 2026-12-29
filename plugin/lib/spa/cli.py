@@ -275,6 +275,14 @@ def cmd_kg(a: argparse.Namespace) -> int:
                     print(f"    reads: {', '.join(item['source_tables'])}")
                 if item["target_tables"]:
                     print(f"    writes: {', '.join(item['target_tables'])}")
+                if item["added_source_tables"]:
+                    print(f"    added reads: {', '.join(item['added_source_tables'])}")
+                if item["removed_source_tables"]:
+                    print(f"    removed reads: {', '.join(item['removed_source_tables'])}")
+                if item["added_target_tables"]:
+                    print(f"    added writes: {', '.join(item['added_target_tables'])}")
+                if item["removed_target_tables"]:
+                    print(f"    removed writes: {', '.join(item['removed_target_tables'])}")
                 if item["potential_metrics"]:
                     print(f"    potential metrics: {', '.join(item['potential_metrics'])}")
                 if item["parse_fallbacks"]:

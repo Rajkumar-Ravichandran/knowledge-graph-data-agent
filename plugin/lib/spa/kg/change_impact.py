@@ -125,7 +125,8 @@ def _read_worktree_file(root: Path, relative: str) -> str:
     return data.decode("utf-8")
 
 
-def _read_deleted_file(root: Path, base: str, relative: str) -> str:
+def _read_base_file(root: Path, base: str, relative: str) -> str:
+    """Read a regular-size text blob from the selected Git base revision."""
     relative = _safe_tree_path(relative)
     try:
         object_id = subprocess.run(
@@ -143,10 +144,10 @@ def _read_deleted_file(root: Path, base: str, relative: str) -> str:
         )
     except subprocess.CalledProcessError as exc:
         detail = exc.stderr.decode("utf-8", errors="replace").strip()
-        raise OSError(f"cannot read deleted file from base: {detail}") from exc
+        raise OSError(f"cannot read file from base: {detail}") from exc
     data = result.stdout
     if len(data) > MAX_FILE_BYTES or b"\0" in data[:4096]:
-        raise OSError("deleted file is too large or is not text")
+        raise OSError("file from base is too large or is not text")
     return data.decode("utf-8")
 
 
@@ -236,9 +237,12 @@ def analyze_change_impact(graph: Graph, repo_root: Path, base: str) -> dict[str,
             continue
         try:
             content = (
-                _read_deleted_file(root, resolved_base, relative)
+                _read_base_file(root, resolved_base, relative)
                 if change_type == "D"
                 else _read_worktree_file(root, relative)
+            )
+            prior_content = (
+                _read_base_file(root, resolved_base, relative) if change_type == "M" else None
             )
         except (OSError, UnicodeError):
             skipped.append(
@@ -250,31 +254,62 @@ def analyze_change_impact(graph: Graph, repo_root: Path, base: str) -> dict[str,
             continue
 
         category = classify(relative, content)
-        if category not in {Category.SQL, Category.PYTHON_SQL}:
+        facts = (
+            extract(relative, content, category)
+            if category in {Category.SQL, Category.PYTHON_SQL}
+            else None
+        )
+        prior_category = classify(relative, prior_content) if prior_content is not None else None
+        prior_facts = (
+            extract(relative, prior_content, prior_category)
+            if prior_content is not None and prior_category in {Category.SQL, Category.PYTHON_SQL}
+            else None
+        )
+        current_sql = facts.sql if facts is not None else None
+        prior_sql = prior_facts.sql if prior_facts is not None else None
+        if current_sql is None and prior_sql is None:
             continue
-        facts = extract(relative, content, category)
-        if facts.sql is None:
-            continue
-        source_tables = sorted(set(facts.sql.source_tables))
-        target_tables = sorted(set(facts.sql.target_tables))
-        referenced = set(source_tables) | set(target_tables)
+        source_tables = sorted(set(current_sql.source_tables)) if current_sql else []
+        target_tables = sorted(set(current_sql.target_tables)) if current_sql else []
+        prior_source_tables = sorted(set(prior_sql.source_tables)) if prior_sql else []
+        prior_target_tables = sorted(set(prior_sql.target_tables)) if prior_sql else []
+        current_references = set(source_tables) | set(target_tables)
+        prior_references = set(prior_source_tables) | set(prior_target_tables)
+        referenced = current_references | prior_references
         affected_tables.update(referenced)
         matched_ids = {
             table_index[name.casefold()].id for name in referenced if name.casefold() in table_index
         }
         metrics = _metric_impacts(graph, referenced, table_index)
+        parse_fallbacks = (current_sql.parse_errors if current_sql else 0) + (
+            prior_sql.parse_errors if prior_sql else 0
+        )
         files.append(
             {
                 "path": relative,
                 "change_type": change_type,
                 "source_tables": source_tables,
                 "target_tables": target_tables,
+                "prior_source_tables": prior_source_tables,
+                "prior_target_tables": prior_target_tables,
+                "added_source_tables": sorted(set(source_tables) - set(prior_source_tables))
+                if prior_content is not None
+                else [],
+                "removed_source_tables": sorted(set(prior_source_tables) - set(source_tables))
+                if prior_content is not None
+                else [],
+                "added_target_tables": sorted(set(target_tables) - set(prior_target_tables))
+                if prior_content is not None
+                else [],
+                "removed_target_tables": sorted(set(prior_target_tables) - set(target_tables))
+                if prior_content is not None
+                else [],
                 "documented_tables": sorted(matched_ids),
                 "potential_metrics": [metric["id"] for metric in metrics],
-                "parse_fallbacks": facts.sql.parse_errors,
+                "parse_fallbacks": parse_fallbacks,
                 "lineage_note": (
                     "parser fallback used; table references may be incomplete"
-                    if facts.sql.parse_errors
+                    if parse_fallbacks
                     else "static SQL references only; dynamic or indirect lineage may be missing"
                 ),
             }
