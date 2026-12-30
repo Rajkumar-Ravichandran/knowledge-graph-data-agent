@@ -131,6 +131,7 @@ flowchart LR
 | L1 and L2 quality gates | `src/spa/judge.py`, `src/spa/judge_l2.py` | `spa judge <report> [--l2-review FILE]` |
 | Staged curation flow | `src/spa/kg/review.py`, `knowledge_graph/_staged/` | `spa kg review` |
 | Voice of customer: TF-IDF and hybrid local search, trending, friction points | `src/spa/voc/`, `scripts/voc_query.py` | `scripts/voc_setup.sh` |
+| Local TinyASR audio import into an isolated, searchable VOC corpus | `src/spa/voc/audio.py`, `spa voc transcribe` | `docs/integrations/TINYASR.md` |
 | Repository crawler that stages table and SQL-pattern drafts | `src/spa/crawler/`, `scripts/crawl_github.py` | `python scripts/crawl_github.py crawl <path>` |
 | Read-only change-impact report from modified SQL to documented tables and metrics | `src/spa/kg/change_impact.py` | `spa kg change-impact --base origin/main` |
 | Agent layer: routing core, 24 skills, 2 subagents, 5 commands, hooks | `AGENTS.md`, `skills/`, `agents/`, `commands/`, `hooks/` | open the repo in your agent |

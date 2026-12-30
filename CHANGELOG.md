@@ -6,6 +6,11 @@ All notable changes to this project are recorded here. The format follows
 
 ## Unreleased
 
+### Added
+
+- Add an optional, offline TinyASR CLI adapter that imports one local recording into a new
+  isolated DuckDB VOC corpus. Document model caching, privacy, review, and package licensing.
+
 ### Fixed
 
 - Updated `uv.lock` to include the declared BigQuery extra so `uv sync --locked` accepts
