@@ -40,6 +40,14 @@ def transcribe_local_audio(
     executable = shutil.which("tinyasr")
     if executable is None:
         raise RuntimeError("TinyASR CLI not found; install the tinyasr package first")
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(
+            dir=target.parent, prefix=".spa-voc-write-check-", delete=True
+        ):
+            pass
+    except OSError as exc:
+        raise RuntimeError("cannot use the destination folder for the VOC database") from exc
 
     try:
         result = runner(
@@ -62,7 +70,6 @@ def transcribe_local_audio(
     if not isinstance(transcript, str) or not transcript.strip():
         raise ValueError("TinyASR returned an empty transcript")
 
-    target.parent.mkdir(parents=True, exist_ok=True)
     temp_path: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(
@@ -85,6 +92,10 @@ def transcribe_local_audio(
             connection.close()
         # Hard-link creation is atomic and fails if another process created the target.
         os.link(temp_path, target)
+    except FileExistsError:
+        raise
+    except (OSError, duckdb.Error) as exc:
+        raise RuntimeError("could not write the VOC database") from exc
     finally:
         if temp_path is not None:
             temp_path.unlink(missing_ok=True)
