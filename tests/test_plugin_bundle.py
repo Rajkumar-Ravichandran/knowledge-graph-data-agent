@@ -208,6 +208,33 @@ def test_build_swaps_output_directory(tmp_path):
     assert not list(tmp_path.glob(".plugin-build-*"))
 
 
+def test_assemble_rejects_symlinked_tree_source(tmp_path, monkeypatch):
+    private_file = tmp_path / "private.txt"
+    private_file.write_text("PRIVATE_SENTINEL", encoding="utf-8")
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "skills-link").symlink_to(private_file)
+    monkeypatch.setattr(build_plugin, "TREES", (("skills-link", "skills", True),))
+    monkeypatch.setattr(build_plugin, "RUNTIME_SCRIPTS", ())
+
+    with pytest.raises(ValueError, match="source cannot contain symlinks"):
+        build_plugin.assemble(tmp_path / "bundle", repo)
+
+
+def test_assemble_rejects_symlink_inside_source_tree(tmp_path, monkeypatch):
+    private_file = tmp_path / "private.txt"
+    private_file.write_text("PRIVATE_SENTINEL", encoding="utf-8")
+    repo = tmp_path / "repo"
+    skills = repo / "skills"
+    skills.mkdir(parents=True)
+    (skills / "leak.md").symlink_to(private_file)
+    monkeypatch.setattr(build_plugin, "TREES", (("skills", "skills", True),))
+    monkeypatch.setattr(build_plugin, "RUNTIME_SCRIPTS", ())
+
+    with pytest.raises(ValueError, match="source cannot contain symlinks"):
+        build_plugin.assemble(tmp_path / "bundle", repo)
+
+
 def test_runtime_pyproject_mirrors_root_dependencies(bundle):
     out, _ = bundle
     with (REPO / "pyproject.toml").open("rb") as fh:

@@ -106,6 +106,8 @@ def _excluded(rel: str, prefixes: tuple[str, ...]) -> bool:
 def _iter_tree(src: Path, prefixes: tuple[str, ...]) -> list[tuple[Path, str]]:
     files = []
     for path in sorted(src.rglob("*")):
+        if path.is_symlink():
+            raise ValueError(f"plugin source cannot contain symlinks: {path}")
         if not path.is_file():
             continue
         rel = path.relative_to(src).as_posix()
@@ -364,6 +366,8 @@ def assemble(out: Path, repo: Path = REPO) -> dict:
 
     for src_rel, dest_rel, required in TREES:
         src = repo / src_rel
+        if src.is_symlink():
+            raise ValueError(f"plugin source cannot contain symlinks: {src}")
         if not src.exists():
             if required:
                 raise FileNotFoundError(f"required source missing: {src_rel}")
@@ -378,6 +382,8 @@ def assemble(out: Path, repo: Path = REPO) -> dict:
 
     for name in RUNTIME_SCRIPTS:
         src = repo / "scripts" / name
+        if src.is_symlink():
+            raise ValueError(f"plugin source cannot contain symlinks: {src}")
         if src.is_file():
             bundle.copy(src, f"scripts/{name}", f"scripts/{name}")
         else:
