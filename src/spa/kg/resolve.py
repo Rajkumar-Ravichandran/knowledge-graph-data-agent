@@ -572,7 +572,7 @@ def resolve(question: str, graph: Graph, as_of: dt.date | None = None) -> Resolu
         res.needs_clarification.append(
             f"`{node_id}` is deprecated in the knowledge graph; which current node is meant?"
         )
-    if not metrics and not unavailable:
+    if not metrics and not unavailable and not deprecated_hits:
         if tier == 1:
             res.needs_clarification.append(
                 "Which metric or term do you mean? The knowledge graph has no matching definition."

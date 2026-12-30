@@ -1048,3 +1048,23 @@ def test_deprecated_nodes_are_skipped_by_resolver_and_builder(tmp_path):
     with pytest.raises(ResolutionError, match="deprecated"):
         build_metric_sql(graph, "fcr_rate", "2025-08-01", "2025-08-31", by=["region"])
     build_metric_sql(graph, "fcr_rate", "2025-08-01", "2025-08-31", by=["channel"])
+
+
+def test_deprecated_definition_does_not_claim_the_term_is_unknown(tmp_path):
+    import shutil
+
+    from spa.kg.resolve import resolve
+    from tests.conftest import FIXTURE_KG
+
+    root = tmp_path / "knowledge_graph"
+    shutil.copytree(FIXTURE_KG, root)
+    target = root / "core/metrics/aht_minutes.md"
+    rel = target.relative_to(root).as_posix()
+    meta, body = parse_markdown(target.read_text())
+    review.stage(meta, body, rel, "deprecate", "test resolver behavior", root)
+    review.approve("aht_minutes", root)
+
+    result = resolve("What is AHT?", load_graph(root))
+    assert result.metrics == []
+    assert any("`aht_minutes` is deprecated" in item for item in result.needs_clarification)
+    assert not any("no matching definition" in item for item in result.needs_clarification)
