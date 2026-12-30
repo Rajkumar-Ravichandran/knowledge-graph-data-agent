@@ -140,6 +140,27 @@ def cmd_data(a: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_voc_transcribe(a: argparse.Namespace) -> int:
+    from datetime import date
+
+    from spa.voc.audio import transcribe_local_audio
+
+    try:
+        transcript = transcribe_local_audio(
+            a.audio,
+            a.out,
+            topic=a.topic,
+            contact_date=date.fromisoformat(a.date),
+            model=a.model,
+        )
+    except (FileNotFoundError, FileExistsError, RuntimeError, ValueError) as exc:
+        raise SpaError(str(exc)) from exc
+    print(f"Imported one draft transcript into {a.out}")
+    print("Review transcription accuracy before analysis.")
+    print(f"Transcript characters: {len(transcript)}")
+    return 0
+
+
 def cmd_kg(a: argparse.Namespace) -> int:
     from spa.kg import load_graph
 
@@ -786,6 +807,21 @@ def cmd_doctor(a: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="spa", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
+
+    voc = sub.add_parser("voc", help="voice-of-customer tools")
+    voc_sub = voc.add_subparsers(dest="voc_cmd", required=True)
+    transcribe = voc_sub.add_parser(
+        "transcribe",
+        help="transcribe local audio with TinyASR into a new, isolated VOC database",
+    )
+    transcribe.add_argument("audio", help="local audio file supported by TinyASR")
+    transcribe.add_argument("--out", required=True, help="new local DuckDB path")
+    transcribe.add_argument("--topic", required=True, help="VOC topic label for this recording")
+    transcribe.add_argument("--date", required=True, help="contact date in YYYY-MM-DD format")
+    transcribe.add_argument(
+        "--model", required=True, help="TinyASR model ID already cached locally"
+    )
+    transcribe.set_defaults(fn=cmd_voc_transcribe)
 
     d = sub.add_parser("data", help="demo warehouse")
     dsub = d.add_subparsers(dest="data_cmd", required=True)

@@ -5,7 +5,9 @@ from __future__ import annotations
 import importlib.util
 import json
 import re
+import subprocess
 import sys
+from datetime import date
 from pathlib import Path
 
 import duckdb
@@ -31,9 +33,74 @@ from spa.voc import (
     monitor_friction,
     topic_counts,
 )
+from spa.voc.audio import transcribe_local_audio
 from spa.voc.search import EmbeddingIndex, SearchHit, load_index, tokenize
 
 REPO = Path(__file__).resolve().parents[1]
+
+
+def test_local_audio_transcription_creates_searchable_isolated_database(tmp_path, monkeypatch):
+    source = tmp_path / "customer-call.wav"
+    source.write_bytes(b"local audio fixture")
+    output = tmp_path / "voice.duckdb"
+    monkeypatch.setattr("spa.voc.audio.shutil.which", lambda _: "/usr/local/bin/tinyasr")
+    calls = []
+
+    def fake_run(command, **kwargs):
+        calls.append((command, kwargs))
+        return subprocess.CompletedProcess(
+            command, 0, stdout=json.dumps({"text": "The refund took three weeks."}), stderr=""
+        )
+
+    text = transcribe_local_audio(
+        source,
+        output,
+        topic="billing",
+        contact_date=date(2026, 12, 1),
+        model="en",
+        runner=fake_run,
+    )
+
+    assert text == "The refund took three weeks."
+    assert "--offline" in calls[0][0]
+    assert calls[0][1]["capture_output"] is True
+    frame = load_transcripts(output)
+    assert frame.iloc[0]["topic"] == "billing"
+    assert frame.iloc[0]["contact_date"].date().isoformat() == "2026-12-01"
+    assert frame.iloc[0]["transcript"] == text
+    assert frame.iloc[0]["source_name"] == source.name
+    assert not output.with_suffix(".wav").exists()
+
+
+def test_local_audio_transcription_rejects_existing_target_and_bad_output(tmp_path, monkeypatch):
+    source = tmp_path / "customer-call.wav"
+    source.write_bytes(b"audio")
+    output = tmp_path / "existing.duckdb"
+    output.write_bytes(b"preserve")
+    monkeypatch.setattr("spa.voc.audio.shutil.which", lambda _: "/usr/local/bin/tinyasr")
+
+    with pytest.raises(FileExistsError):
+        transcribe_local_audio(
+            source,
+            output,
+            topic="billing",
+            contact_date=date(2026, 12, 1),
+            model="en",
+            runner=lambda *args, **kwargs: pytest.fail("must not transcribe before target check"),
+        )
+    assert output.read_bytes() == b"preserve"
+
+    with pytest.raises(ValueError, match="valid JSON"):
+        transcribe_local_audio(
+            source,
+            tmp_path / "bad.duckdb",
+            topic="billing",
+            contact_date=date(2026, 12, 1),
+            model="en",
+            runner=lambda command, **kwargs: subprocess.CompletedProcess(
+                command, 0, stdout="not json", stderr=""
+            ),
+        )
 
 
 def _load_script(name: str):
