@@ -12,7 +12,14 @@ import yaml
 from test_tools_kgfixture import make_kg
 
 from mcp_server import kgstore, staging, tools
-from mcp_server.kgstore import Edge, KGNode, MarkdownStore, section, typed_edges
+from mcp_server.kgstore import (
+    Edge,
+    KGNode,
+    MarkdownStore,
+    _sql_template,
+    section,
+    typed_edges,
+)
 
 
 @pytest.fixture()
@@ -90,6 +97,67 @@ def test_metric_context_has_everything_in_one_call(store):
     assert any("open data incident" in q for q in ctx["quirks"])
     sql = ctx["sql_template"]
     assert "NULLIF(COUNT(*), 0)" in sql and "t.is_test = FALSE" in sql and "FROM tickets t" in sql
+
+
+@pytest.mark.parametrize(
+    "date_column",
+    ["t.missing_date", "x.opened_on", "t..opened_on", "t.opened_on.extra"],
+)
+def test_metric_context_omits_sql_template_for_invalid_date_column(kg, date_column):
+    path = kg / "core/metrics/resolution_rate.md"
+    path.write_text(
+        path.read_text().replace("date_column: t.opened_on", f"date_column: {date_column}")
+    )
+
+    context = MarkdownStore(kg).metric_context("resolution_rate")
+
+    assert context["sql_template"] is None
+
+
+def test_metric_context_uses_declared_table_date_column_as_fallback(kg):
+    path = kg / "core/metrics/resolution_rate.md"
+    path.write_text(path.read_text().replace("date_column: t.opened_on\n", ""))
+
+    context = MarkdownStore(kg).metric_context("resolution_rate")
+
+    assert "opened_on BETWEEN :start_date AND :end_date" in context["sql_template"]
+
+
+def test_metric_context_omits_sql_template_for_undeclared_table_date_fallback(kg):
+    metric = kg / "core/metrics/resolution_rate.md"
+    table = kg / "core/tables/tickets.md"
+    metric.write_text(metric.read_text().replace("date_column: t.opened_on\n", ""))
+    table.write_text(
+        table.read_text().replace("date_column: opened_on", "date_column: missing_date")
+    )
+
+    context = MarkdownStore(kg).metric_context("resolution_rate")
+
+    assert context["sql_template"] is None
+
+
+def test_sql_template_accepts_list_form_declared_columns():
+    metric = KGNode(
+        "event_count",
+        "metric",
+        "Event count",
+        "",
+        {"numerator": "COUNT(*)", "date_column": "t.event_date"},
+        "",
+    )
+    table = KGNode(
+        "events",
+        "table",
+        "Events",
+        "",
+        {"full_name": "events", "alias": "t", "columns": ["event_date"]},
+        "",
+    )
+
+    sql = _sql_template(metric, table, [])
+
+    assert sql is not None
+    assert "t.event_date BETWEEN :start_date AND :end_date" in sql
 
 
 def test_metric_context_rejects_non_metric(store):

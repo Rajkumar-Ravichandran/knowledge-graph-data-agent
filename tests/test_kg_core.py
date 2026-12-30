@@ -295,6 +295,53 @@ def test_validator_checks_metric_enums_and_ranges(mini_kg):
     assert any("sideways" in m for m in msgs) and any("valid_range" in m for m in msgs)
 
 
+@pytest.mark.parametrize(
+    ("date_column", "message"),
+    [
+        ("e.missing_date", "`date_column` `e.missing_date` is not declared by table `events`"),
+        ("x.event_date", "`date_column` alias `x` does not match table `events` alias `e`"),
+        ("e..event_date", "`date_column` must be a column name, optionally `alias.column`"),
+    ],
+)
+def test_validator_rejects_invalid_metric_date_column(mini_kg, date_column, message):
+    path = mini_kg / "core/metrics/event_count.md"
+    path.write_text(
+        path.read_text().replace("date_column: e.event_date", f"date_column: {date_column}")
+    )
+
+    messages = [issue.message for issue in validate(mini_kg).errors()]
+
+    assert any(message in issue for issue in messages)
+
+
+def test_validator_rejects_table_date_column_missing_from_declared_columns(mini_kg):
+    path = mini_kg / "core/tables/events.md"
+    path.write_text(
+        path.read_text().replace("date_column: event_date", "date_column: missing_date")
+    )
+
+    messages = [issue.message for issue in validate(mini_kg).errors()]
+
+    assert any(
+        "`date_column` `missing_date` is not declared by table `events`" in message
+        for message in messages
+    )
+
+
+def test_validator_accepts_list_form_column_declarations(mini_kg):
+    path = mini_kg / "core/tables/events.md"
+    text = path.read_text()
+    text = text.replace(
+        "columns:\n  event_id: Primary key.\n  event_date: Date.\n  kind: a or b.\n  is_test: QA rows.",
+        "columns: [event_id, event_date, kind, is_test]",
+    )
+    path.write_text(text)
+
+    report = validate(mini_kg)
+
+    assert report.ok(), [str(issue) for issue in report.errors()]
+
+
 def test_validator_checks_types_of_semantic_references(mini_kg):
     write_node(
         mini_kg,
