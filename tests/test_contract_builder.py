@@ -193,6 +193,110 @@ def test_wrong_case_literal_warns_with_suggestion(graph):
     assert any("Did you mean 'chat'" in w for w in res.warnings)
 
 
+@pytest.mark.parametrize(
+    ("expression", "resolved_value"),
+    [
+        ("CAST('chta' AS VARCHAR)", "chta"),
+        ("TRY_CAST('chta' AS VARCHAR)", "chta"),
+        ("LOWER('CHTA')", "chta"),
+        ("UPPER('chta')", "CHTA"),
+    ],
+)
+def test_unknown_string_values_inside_common_expressions_warn(graph, expression, resolved_value):
+    res = check_contract(
+        f"SELECT COUNT(*) FROM contacts c WHERE c.is_test = FALSE AND c.channel = {expression}",
+        graph,
+    )
+
+    assert res.ok
+    assert any(
+        f"'{resolved_value}' is not a known value of channel" in warning for warning in res.warnings
+    )
+
+
+@pytest.mark.parametrize(
+    "expression",
+    ["CAST('chat' AS VARCHAR)", "TRY_CAST('chat' AS VARCHAR)", "LOWER('CHAT')"],
+)
+def test_known_string_values_inside_common_expressions_pass(graph, expression):
+    res = check_contract(
+        f"SELECT COUNT(*) FROM contacts c WHERE c.is_test = FALSE AND c.channel = {expression}",
+        graph,
+    )
+
+    assert res.ok
+    assert not any("is not a known value of channel" in warning for warning in res.warnings)
+
+
+def test_in_list_checks_string_expressions(graph):
+    res = check_contract(
+        "SELECT COUNT(*) FROM contacts c WHERE c.is_test = FALSE "
+        "AND c.channel IN (CAST('chta' AS VARCHAR), LOWER('CHAT'))",
+        graph,
+    )
+
+    assert res.ok
+    assert sum("is not a known value of channel" in warning for warning in res.warnings) == 1
+    assert any("'chta' is not a known value of channel" in warning for warning in res.warnings)
+
+
+def test_unsupported_string_expression_is_reported_as_unchecked(graph):
+    res = check_contract(
+        "SELECT COUNT(*) FROM contacts c WHERE c.is_test = FALSE "
+        "AND c.channel = COALESCE('chta', 'chat')",
+        graph,
+    )
+
+    assert res.ok
+    assert any(
+        "A string expression for channel could not be checked against its known values" in warning
+        for warning in res.warnings
+    )
+
+
+def test_unsupported_string_expression_in_in_list_is_reported_as_unchecked(graph):
+    res = check_contract(
+        "SELECT COUNT(*) FROM contacts c WHERE c.is_test = FALSE "
+        "AND c.channel IN (COALESCE('chta', 'chat'))",
+        graph,
+    )
+
+    assert res.ok
+    assert any(
+        "A string expression for channel could not be checked against its known values" in warning
+        for warning in res.warnings
+    )
+
+
+@pytest.mark.parametrize("dialect", ["duckdb", "postgres", "bigquery", "snowflake"])
+def test_string_cast_literals_are_checked_across_warehouse_dialects(graph, dialect):
+    res = check_contract(
+        "SELECT COUNT(*) FROM contacts c WHERE c.is_test = FALSE "
+        "AND c.channel = CAST('chta' AS VARCHAR)",
+        graph,
+        dialect=dialect,
+    )
+
+    assert res.ok
+    assert any("'chta' is not a known value of channel" in warning for warning in res.warnings)
+
+
+@pytest.mark.parametrize("dialect", ["postgres", "bigquery", "snowflake"])
+def test_fixed_width_char_cast_is_explicitly_unchecked(graph, dialect):
+    res = check_contract(
+        "SELECT COUNT(*) FROM contacts c WHERE c.is_test = FALSE "
+        "AND c.channel = CAST('chta' AS CHAR)",
+        graph,
+        dialect=dialect,
+    )
+
+    assert res.ok
+    assert any(
+        "A string expression for channel could not be checked against its known values" in warning
+        for warning in res.warnings
+    )
+
+
 def test_misspelled_column_warns_with_suggestion(graph):
     res = check_contract("SELECT c.topik FROM contacts c WHERE c.is_test = FALSE", graph)
     assert any(
