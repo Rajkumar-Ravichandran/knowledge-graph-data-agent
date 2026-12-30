@@ -103,6 +103,59 @@ def test_local_audio_transcription_rejects_existing_target_and_bad_output(tmp_pa
         )
 
 
+def test_local_audio_checks_destination_before_starting_tinyasr(tmp_path, monkeypatch):
+    source = tmp_path / "customer-call.wav"
+    source.write_bytes(b"audio")
+    output = tmp_path / "unusable" / "voice.duckdb"
+    monkeypatch.setattr("spa.voc.audio.shutil.which", lambda _: "/usr/local/bin/tinyasr")
+
+    def reject_destination(*args, **kwargs):
+        raise PermissionError("destination is not writable")
+
+    monkeypatch.setattr("spa.voc.audio.tempfile.NamedTemporaryFile", reject_destination)
+
+    with pytest.raises(RuntimeError, match="cannot use the destination folder"):
+        transcribe_local_audio(
+            source,
+            output,
+            topic="billing",
+            contact_date=date(2026, 12, 1),
+            model="en",
+            runner=lambda *args, **kwargs: pytest.fail(
+                "must validate destination before transcription"
+            ),
+        )
+
+    assert not output.exists()
+
+
+def test_local_audio_reports_database_write_failures_without_raw_error(tmp_path, monkeypatch):
+    source = tmp_path / "customer-call.wav"
+    source.write_bytes(b"audio")
+    output = tmp_path / "voice.duckdb"
+    monkeypatch.setattr("spa.voc.audio.shutil.which", lambda _: "/usr/local/bin/tinyasr")
+
+    def fail_database_connect(*_args, **_kwargs):
+        raise duckdb.IOException("private path detail")
+
+    monkeypatch.setattr("spa.voc.audio.duckdb.connect", fail_database_connect)
+
+    with pytest.raises(RuntimeError, match="could not write the VOC database") as error:
+        transcribe_local_audio(
+            source,
+            output,
+            topic="billing",
+            contact_date=date(2026, 12, 1),
+            model="en",
+            runner=lambda command, **kwargs: subprocess.CompletedProcess(
+                command, 0, stdout=json.dumps({"text": "A local transcript."}), stderr=""
+            ),
+        )
+
+    assert "private path detail" not in str(error.value)
+    assert not output.exists()
+
+
 def _load_script(name: str):
     spec = importlib.util.spec_from_file_location(name, REPO / "scripts" / f"{name}.py")
     mod = importlib.util.module_from_spec(spec)

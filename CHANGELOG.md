@@ -2,6 +2,7 @@
 
 ## 2026-12-30
 
+- Validate that a TinyASR VOC database destination is writable before starting transcription, and report database write failures as clear CLI errors.
 - Clarified that root-cause contribution shares across dimensions can overlap, and rendered joint drill-down labels with a clear separator. Documented the optional graph extra beside its setup command.
 
 All notable changes to this project are recorded here. The format follows
