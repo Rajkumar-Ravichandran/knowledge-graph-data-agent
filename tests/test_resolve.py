@@ -69,6 +69,15 @@ def test_definition_question_is_tier_1(graph):
     assert r.tier == 1 and r.metrics == ["aht_minutes"] and not r.needs_clarification
 
 
+def test_unknown_definition_question_needs_clarification(graph):
+    r = resolve("What is Zorbax?", graph)
+    assert r.tier == 1
+    assert r.metrics == []
+    assert r.needs_clarification == [
+        "Which metric or term do you mean? The knowledge graph has no matching definition."
+    ]
+
+
 def test_longest_alias_wins_and_is_not_rematched(graph):
     r = resolve("first contact resolution for enterprise customers in Q3 2025", graph)
     assert r.metrics == ["fcr_rate"] and r.segments == ["enterprise"]
