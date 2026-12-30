@@ -6,6 +6,11 @@ All notable changes to this project are recorded here. The format follows
 
 ## Unreleased
 
+### Fixed
+
+- Updated `uv.lock` to include the declared BigQuery extra so `uv sync --locked` accepts
+  the project dependency set.
+
 ### Changed
 
 - Remove the hosted SkillEvaluator workflow. Keep the catalog, matrix, and portfolio checks local.
