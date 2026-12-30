@@ -138,7 +138,7 @@ flowchart LR
 | Codex project skills generated from the shared skill sources | `.agents/skills/`, `scripts/build_codex_skills.py` | automatically discovered when Codex opens the repo |
 | Installable Codex plugin built from the shared skills and local runtime | `.agents/plugins/marketplace.json`, `plugins/knowledge-graph-data-agent/`, `scripts/build_codex_plugin.py` | add this repository's Codex marketplace, then install `knowledge-graph-data-agent` |
 | MCP server over the graph (markdown default, optional Neo4j) | `mcp_server/` | `python -m mcp_server --list-tools` |
-| Graph export and offline HTML view | `graph/` | `python graph/visualize.py --out ~/.spa/output/kg.html` |
+| Graph export and offline HTML view | `graph/` | Install with `pip install -e '.[graph]'`, then run `python graph/visualize.py --out ~/.spa/output/kg.html` |
 | Evals: golden SQL, trap queries, resolver and RCA suites | `eval/`, `src/spa/evals/` | `spa eval`, `spa eval-agent` |
 | Leak scanner for secrets, private names, and Unicode bidirectional controls | `scripts/scan_sensitive.py` | `spa scan` |
 | Local MinerU Middle JSON page/block provenance check | `src/spa/evidence.py`, `docs/integrations/MINERU.md` | `spa evidence verify-mineru FILE [--require-full-document] [--json]` |

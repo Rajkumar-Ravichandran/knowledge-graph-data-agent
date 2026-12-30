@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-30
+
+- Clarified that root-cause contribution shares across dimensions can overlap, and rendered joint drill-down labels with a clear separator. Documented the optional graph extra beside its setup command.
+
 All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).

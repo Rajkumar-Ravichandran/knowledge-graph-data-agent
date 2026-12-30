@@ -19,6 +19,9 @@ def test_rca_localises_the_vendor_channel_cell(fcr_rca):
     assert fcr_rca.cell is not None
     assert (fcr_rca.cell.dimension, fcr_rca.cell.slice) == ("vendorxchannel", "partner_b|chat")
     assert fcr_rca.drivers[0].dimension in {"vendor", "channel"}
+    report = fcr_rca.to_markdown()
+    assert "vendorxchannel = partner_b|chat (vendor × channel: partner_b × chat)" in report
+    assert "Shares can overlap; do not add them." in report
     assert all(q.count("c.is_test = FALSE") for q in fcr_rca.queries)
 
 
