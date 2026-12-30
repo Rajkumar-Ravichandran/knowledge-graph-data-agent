@@ -89,6 +89,9 @@ limit. Omitted nodes remain listed by exact ID under `deferred`; retrieve their 
 an error with the minimum safe size and no partial context. The limit counts rendered JSON
 characters, not model tokens. Omitting `max_chars` keeps the full response behavior.
 
+The SQL template is included only when the selected date column is declared by the source table.
+`spa kg validate` rejects missing columns and mismatched table aliases before they can be approved.
+
 On the included graph, the FCR context is 5,138 rendered characters. A 3,500-character pack
 for “chat contacts by vendor” uses 3,428 characters and retains the vendor dimension, a
 vendor/channel SQL pattern and the active chat finding. Other nodes remain listed under

@@ -583,12 +583,30 @@ class BaseStore:
         }
 
 
+def _declares_date_column(table: KGNode, date_column: object) -> bool:
+    if not isinstance(date_column, str) or not date_column:
+        return False
+    parts = date_column.split(".")
+    if len(parts) > 2 or any(not part for part in parts):
+        return False
+    if any(re.fullmatch(r"[A-Za-z_][A-Za-z0-9_$]*", part) is None for part in parts):
+        return False
+    if len(parts) == 2 and parts[0] != table.get("alias"):
+        return False
+    columns = table.get("columns")
+    if isinstance(columns, dict):
+        return parts[-1] in columns
+    return isinstance(columns, list) and parts[-1] in columns
+
+
 def _sql_template(metric: KGNode, table: KGNode | None, filters: list[str]) -> str | None:
     if table is None:
         return None
     num, den = metric.get("numerator"), metric.get("denominator")
     value = f"({num}) * 1.0 / NULLIF({den}, 0)" if den else str(num)
     date_col = metric.get("date_column") or table.get("date_column")
+    if not _declares_date_column(table, date_col):
+        return None
     where = [*filters, f"{date_col} BETWEEN :start_date AND :end_date"]
     return (
         f"SELECT {value} AS {metric.id}\n"
