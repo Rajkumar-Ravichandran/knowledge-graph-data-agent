@@ -166,6 +166,11 @@ reviewer can identify a gap in the knowledge graph. Sensitive paths and generate
 excluded. JSON includes `prior_source_tables`, `prior_target_tables`, and added/removed table
 fields for modified files.
 
+For commit reviews, you can also expose the graph's metric contracts to
+[Open Code Review](docs/integrations/OPEN_CODE_REVIEW.md) through a read-only MCP bundle. The graph
+adds domain evidence; the code review tool still needs to verify the changed code and report
+uncertainty when the graph does not define the rule.
+
 ## Hybrid transcript retrieval
 
 Voice-of-customer search can combine sparse TF-IDF and dense embedding ranks with reciprocal
