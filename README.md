@@ -134,7 +134,8 @@ flowchart LR
 | Local TinyASR audio import into an isolated, searchable VOC corpus | `src/spa/voc/audio.py`, `spa voc transcribe` | `docs/integrations/TINYASR.md` |
 | Repository crawler that stages table and SQL-pattern drafts | `src/spa/crawler/`, `scripts/crawl_github.py` | `python scripts/crawl_github.py crawl <path>` |
 | Read-only change-impact report from modified SQL to documented tables and metrics | `src/spa/kg/change_impact.py` | `spa kg change-impact --base origin/main` |
-| Agent layer: routing core, 24 skills, 2 subagents, 5 commands, hooks | `AGENTS.md`, `skills/`, `agents/`, `commands/`, `hooks/` | open the repo in your agent |
+| Agent layer: routing core, 25 skills, 2 subagents, 5 commands, hooks | `AGENTS.md`, `skills/`, `agents/`, `commands/`, `hooks/` | open the repo in your agent |
+| Pinned static skill-security audit with exact reviewed findings and incomplete-scan failure | `scripts/audit_agent_skills.py`, `security/` | [`make skill-security`](docs/integrations/SKILL_SECURITY.md) |
 | Codex project skills generated from the shared skill sources | `.agents/skills/`, `scripts/build_codex_skills.py` | automatically discovered when Codex opens the repo |
 | Installable Codex plugin built from the shared skills and local runtime | `.agents/plugins/marketplace.json`, `plugins/knowledge-graph-data-agent/`, `scripts/build_codex_plugin.py` | add this repository's Codex marketplace, then install `knowledge-graph-data-agent` |
 | MCP server over the graph (markdown default, optional Neo4j) | `mcp_server/` | `python -m mcp_server --list-tools` |
@@ -392,6 +393,7 @@ tools that do not read `pyproject.toml`.
    plugin (`.venv/bin/python scripts/build_plugin.py`). Rebuild the Claude plugin for changes
    to commands, hooks, `src/spa/`, the graph or `AGENTS.md`.
 3. Run `make check`. It must pass, and `spa scan` must report 0 findings.
+   Run `make skill-security` to scan every source skill with the pinned static SkillSpector gate.
 4. Add a line to [CHANGELOG.md](CHANGELOG.md) under "Unreleased", and open a pull request.
 
 Knowledge graph changes follow the same path: edit or approve nodes, run

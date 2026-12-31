@@ -1,0 +1,18 @@
+# Exact-fingerprint exceptions for the KGA source skill manifests.
+# Review each reason before changing this file. Wildcard rules are not allowed.
+version: 2
+scanner_version: 2.14.0
+rules: []
+fingerprints:
+  - hash: sha256:e38d10e9719a8e93b89484e78968563526d918f5170aac76c99112a70a4f0657
+    rule_id: EA2
+    file: SKILL.md
+    reason: >-
+      Reviewed context finding. This phrase describes report clarity; the skill requires user
+      confirmation before modelling.
+  - hash: sha256:7639c20d8f2d77f3575a51833b346b46b9459a68d626d6d602703558f974d800
+    rule_id: EA2
+    file: SKILL.md
+    reason: >-
+      Reviewed context finding. The surrounding text requires an affirmative user response
+      before model runs.

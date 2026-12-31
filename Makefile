@@ -1,7 +1,7 @@
 PYTHON ?= python3.15
 PY ?= .venv/bin/python
 
-.PHONY: setup data lint test kg scan eval plugin-parity codex-skills codex-plugin codex-plugin-check publish-check skillevaluator-catalog skillevaluator-compose autofa-compose discover-stack-sketch check
+.PHONY: setup data lint test kg scan eval plugin-parity skill-security codex-skills codex-plugin codex-plugin-check publish-check skillevaluator-catalog skillevaluator-compose autofa-compose discover-stack-sketch check
 
 setup:
 	@"$(PYTHON)" -c 'import sys; raise SystemExit(0 if (3, 13) <= sys.version_info[:2] < (3, 16) else 1)' || { echo "error: setup needs Python 3.13–3.15 (set PYTHON=...)" >&2; exit 1; }
@@ -39,6 +39,9 @@ eval: data
 
 plugin-parity:
 	$(PY) scripts/check_plugin_parity.py --strict
+
+skill-security:
+	$(PY) scripts/audit_agent_skills.py
 
 codex-skills:
 	$(PY) scripts/build_codex_skills.py --check
