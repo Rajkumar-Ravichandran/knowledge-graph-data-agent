@@ -302,6 +302,14 @@ draft and can change. The exporter reports joins that it cannot represent as por
 relationships; it keeps their original definitions in the KGA extension. Review the output before
 you give it to another tool.
 
+`spa kg import-ossie ./service.ossie.yaml` stages supported datasets and metrics for normal
+human review. Import accepts simple field-to-column mappings and metrics that include KGA formula
+extensions. It rejects computed fields, model-level metrics, duplicate YAML keys, and name
+conflicts before it writes drafts. Relationships are listed as warnings for manual addition after
+table approval because staged tables are not yet visible to each other's validation. Imported
+definitions are never approved automatically. Ossie `0.3.0.dev0` remains a draft standard, so
+review the source and every generated draft before approval.
+
 Run `spa <command> --help` for every flag.
 
 `spa quality drift` reads two local CSV cohorts and compares only the explicitly selected
