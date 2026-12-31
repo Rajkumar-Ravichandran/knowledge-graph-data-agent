@@ -150,6 +150,16 @@ class RCAResult:
             f"({d.explained * 100:.0f}% of the change, {d.mechanism} effect)."
         )
 
+    def _display_cell(self, cell: Driver) -> str:
+        dimensions = cell.dimension.split("x")
+        known = {driver.dimension for driver in self.drivers}
+        is_joint = len(dimensions) > 1 and all(part in known for part in dimensions)
+        dimension = " × ".join(dimensions) if is_joint else cell.dimension
+        slices = cell.slice.split("|")
+        if is_joint and len(slices) == len(dimensions):
+            return f"{cell.dimension} = {cell.slice} ({dimension}: {' × '.join(slices)})"
+        return f"{cell.dimension} = {cell.slice}"
+
     def _empty_markdown(self, where: str) -> str:
         windows = " and ".join(self.empty_windows)
         caveats = [*self.caveats, "Check the window and filters; the warehouse returned nothing."]
@@ -186,7 +196,7 @@ class RCAResult:
             answer = (
                 f"{self.metric} went {self.direction} from {self.fmt(self.base_value)} to "
                 f"{self.fmt(self.cur_value)} ({where}). The change is concentrated in "
-                f"{self.cell.dimension} = {self.cell.slice}, which explains "
+                f"{self._display_cell(self.cell)}, which explains "
                 f"{self.cell.explained * 100:.0f}% of it through a {self.cell.mechanism} effect."
             )
         else:
@@ -224,9 +234,14 @@ class RCAResult:
         if self.cell:
             lines += [
                 "",
-                f"- Joint drill-down: {self.cell.dimension} = {self.cell.slice} "
+                f"- Joint drill-down: {self._display_cell(self.cell)} "
                 f"contributes {self.fmt(self.cell.contribution, delta=True)} "
                 f"({self.cell.explained * 100:.0f}% of the change).",
+            ]
+        if self.drivers:
+            lines += [
+                "",
+                "Each dimension is decomposed independently. Shares can overlap; do not add them.",
             ]
         lines += [
             "",

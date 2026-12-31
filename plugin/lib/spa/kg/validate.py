@@ -125,6 +125,30 @@ def table_field_errors(meta: dict, dialect: str | None = None) -> list[str]:
     return out
 
 
+def _declared_column_names(table: Node) -> set[str]:
+    columns = table.get("columns")
+    if isinstance(columns, dict):
+        return {str(name) for name in columns}
+    if isinstance(columns, list):
+        return {str(name) for name in columns}
+    return set()
+
+
+def _date_column_error(value: object, table: Node, *, field: str) -> str | None:
+    if not isinstance(value, str) or not value:
+        return None
+    parts = value.split(".")
+    if len(parts) == 2 and parts[0] != table.get("alias"):
+        return (
+            f"`{field}` alias `{parts[0]}` does not match table `{table.id}` "
+            f"alias `{table.get('alias')}`"
+        )
+    name = parts[-1]
+    if name not in _declared_column_names(table):
+        return f"`{field}` `{value}` is not declared by table `{table.id}`"
+    return None
+
+
 def check_node(
     node: Node,
     graph: Graph,
@@ -190,6 +214,9 @@ def check_node(
         target = graph.get(str(meta["table"]))
         if target is None or target.type != "table":
             err(f"`table` `{meta['table']}` is not a table node")
+        elif node.type == "metric":
+            if problem := _date_column_error(meta.get("date_column"), target, field="date_column"):
+                err(problem)
     if node.type == "metric":
         rng = meta.get("valid_range")
         numeric = (
@@ -203,6 +230,8 @@ def check_node(
         for problem in table_field_errors(meta, dialect):
             err(problem)
     if node.type == "table":
+        if problem := _date_column_error(meta.get("date_column"), node, field="date_column"):
+            err(problem)
         for j in meta.get("joins") or []:
             if not isinstance(j, dict) or "table" not in j or "condition" not in j:
                 err("each join needs `table` and `condition` (not `on`: YAML reads it as true)")

@@ -13,6 +13,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+bigquery = [
+    "google-cloud-bigquery>=3.25",
+]
 causal-ml = [
     "econml>=0.15",
 ]

@@ -572,8 +572,13 @@ def resolve(question: str, graph: Graph, as_of: dt.date | None = None) -> Resolu
         res.needs_clarification.append(
             f"`{node_id}` is deprecated in the knowledge graph; which current node is meant?"
         )
-    if not metrics and tier != 1 and not unavailable:
-        res.needs_clarification.append("Which metric? None of the words matched a metric node.")
+    if not metrics and not unavailable and not deprecated_hits:
+        if tier == 1:
+            res.needs_clarification.append(
+                "Which metric or term do you mean? The knowledge graph has no matching definition."
+            )
+        else:
+            res.needs_clarification.append("Which metric? None of the words matched a metric node.")
     if tier >= 2 and metrics and not start and not date_problems:
         res.needs_clarification.append("Which period? No date range was given.")
     if tier == 2 and len(metrics) > 1:
