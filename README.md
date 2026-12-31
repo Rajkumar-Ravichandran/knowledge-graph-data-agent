@@ -145,6 +145,14 @@ flowchart LR
 | Plugin bundle built from the sources | `scripts/build_plugin.py`, `plugin/` | `python scripts/build_plugin.py` |
 | Environment check | `src/spa/doctor.py` | `spa doctor` |
 
+### Measure the effect of a skill
+
+The repository includes a paired, offline comparison of the SQL skill on 14 fixed prompts.
+In one run with `qwen3.5:4b`, the pass rate was 21.4% without the skill and 42.9% with it
+(3 wins, 0 losses, 11 ties). This is a small descriptive result. It does not establish an
+effect for other models or workloads. Read the [run record](eval/results/skill-ablation-qwen3.5-4b-2026-12-17.md)
+and the [evaluation method and repeat instructions](eval/README.md).
+
 ## Review SQL changes against metric lineage
 
 `spa kg change-impact` compares the current working tree with a local Git base reference. It
