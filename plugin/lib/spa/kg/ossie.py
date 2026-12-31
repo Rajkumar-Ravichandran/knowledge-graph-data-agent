@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import os
 import re
 from pathlib import Path
@@ -12,7 +13,7 @@ import yaml
 from sqlglot import exp
 
 from spa.errors import SpaError
-from spa.kg.loader import Graph, Node
+from spa.kg.loader import Graph, Node, load_graph
 
 OSSIE_VERSION = "0.3.0.dev0"
 KGA_EXTENSION = "Rajkumar-Ravichandran/knowledge-graph-data-agent"
@@ -350,4 +351,244 @@ def export_ossie(graph: Graph, output_path: str | Path) -> dict[str, Any]:
         "relationship_count": len(document["relationships"]),
         "warning_count": len(warnings),
         "warnings": warnings,
+    }
+
+
+def _unique_yaml_load(text: str) -> Any:
+    """Load YAML while rejecting duplicate keys instead of silently taking the last value."""
+
+    class UniqueLoader(yaml.SafeLoader):
+        pass
+
+    def mapping(loader: yaml.SafeLoader, node: yaml.MappingNode, deep: bool = False) -> dict:
+        result = {}
+        for key_node, value_node in node.value:
+            key = loader.construct_object(key_node, deep=deep)
+            if key in result:
+                raise yaml.constructor.ConstructorError(
+                    "while constructing a mapping",
+                    node.start_mark,
+                    f"found duplicate key {key!r}",
+                    key_node.start_mark,
+                )
+            result[key] = loader.construct_object(value_node, deep=deep)
+        return result
+
+    UniqueLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, mapping)
+    return yaml.load(text, Loader=UniqueLoader)
+
+
+def _extension_data(item: dict[str, Any], vendor: str) -> dict[str, Any]:
+    extensions = item.get("nonportable_extensions", [])
+    if not isinstance(extensions, list):
+        return {}
+    for extension in extensions:
+        if (
+            isinstance(extension, dict)
+            and extension.get("vendor_name") == vendor
+            and isinstance(extension.get("data"), dict)
+        ):
+            return extension["data"]
+    return {}
+
+
+def _safe_id(value: object, label: str) -> str:
+    if not isinstance(value, str) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", value):
+        raise SpaError(f"{label} must be a lowercase KGA node id: {value!r}")
+    return value
+
+
+def import_ossie_drafts(input_path: str | Path, root: str | Path | None = None) -> dict[str, Any]:
+    """Stage lossless table and KGA metric imports for human review.
+
+    Computed fields and model-scoped metrics cannot map to KGA table columns or metrics
+    without changing their meaning. Relationships are reported for manual review because
+    the current approval flow cannot validate a set of mutually dependent staged tables.
+    """
+    from spa.kg import review
+
+    source = Path(input_path).expanduser()
+    try:
+        document = _unique_yaml_load(source.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, TypeError, yaml.YAMLError) as exc:
+        raise SpaError(f"cannot read OSSIE model: {exc}") from exc
+    if not isinstance(document, dict) or document.get("version") != OSSIE_VERSION:
+        raise SpaError(f"OSSIE import supports version {OSSIE_VERSION!r} only")
+    datasets = document.get("datasets")
+    if not isinstance(datasets, list) or not datasets:
+        raise SpaError("OSSIE model must contain a non-empty datasets list")
+    if document.get("metrics"):
+        raise SpaError("model-scoped OSSIE metrics need manual KGA modeling; nothing was staged")
+
+    graph = load_graph(root)
+    existing_ids = set(graph.nodes)
+    existing_ids.update(draft.id for draft in review.list_drafts(root))
+    prepared: list[tuple[dict[str, Any], str, str]] = []
+    ids: set[str] = set()
+    warnings: list[str] = []
+    if document.get("ai_context"):
+        warnings.append("model ai_context was not mapped to KGA fields")
+    model_extensions = document.get("nonportable_extensions", [])
+    if model_extensions and not _extension_data(document, KGA_EXTENSION):
+        warnings.append("model non-KGA extensions were not interpreted")
+    for dataset in datasets:
+        if not isinstance(dataset, dict):
+            raise SpaError("each OSSIE dataset must be a mapping; nothing was staged")
+        node_id = _safe_id(dataset.get("name"), "dataset name")
+        if node_id in ids or node_id in existing_ids:
+            raise SpaError(f"dataset id {node_id!r} already exists; nothing was staged")
+        ids.add(node_id)
+        table_source = dataset.get("source")
+        if not isinstance(table_source, str) or not re.fullmatch(
+            r"[A-Za-z_][A-Za-z0-9_$]*(?:\.[A-Za-z_][A-Za-z0-9_$]*)*", table_source
+        ):
+            raise SpaError(
+                f"dataset {node_id!r} needs a simple qualified table source; nothing was staged"
+            )
+        fields = dataset.get("fields")
+        if not isinstance(fields, list) or not fields:
+            raise SpaError(f"dataset {node_id!r} needs fields; nothing was staged")
+        columns: dict[str, str] = {}
+        for field in fields:
+            if not isinstance(field, dict):
+                raise SpaError(f"dataset {node_id!r} has a malformed field; nothing was staged")
+            field_name = field.get("name")
+            expression = field.get("expression")
+            sql = expression.get("sql") if isinstance(expression, dict) else None
+            if (
+                not isinstance(field_name, str)
+                or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", field_name)
+                or sql != field_name
+            ):
+                raise SpaError(
+                    f"dataset {node_id!r} has a computed or invalid field; nothing was staged"
+                )
+            if any(existing.casefold() == field_name.casefold() for existing in columns):
+                raise SpaError(f"dataset {node_id!r} repeats field {field_name!r}")
+            description = field.get("description", "")
+            columns[field_name] = description if isinstance(description, str) else ""
+        extension = _extension_data(dataset, KGA_EXTENSION)
+        primary_key = dataset.get("primary_key", [])
+        if not isinstance(primary_key, list) or any(
+            not isinstance(key, str) or key not in columns for key in primary_key
+        ):
+            raise SpaError(f"dataset {node_id!r} has an invalid primary_key; nothing was staged")
+        if len({key.casefold() for key in primary_key}) != len(primary_key):
+            raise SpaError(f"dataset {node_id!r} repeats a primary_key field")
+        meta: dict[str, Any] = {
+            "id": node_id,
+            "title": str(dataset.get("description") or node_id),
+            "type": "table",
+            "last_verified": dt.date.today().isoformat(),
+            "related": [],
+            "full_name": table_source,
+            "alias": re.sub(r"[^a-z0-9]", "", node_id)[:3] or "tbl",
+            "grain": "one row per " + ", ".join(primary_key)
+            if primary_key
+            else "review imported row grain",
+            "columns": columns,
+            "mandatory_filters": [],
+            "known_literals": {},
+            "joins": [],
+        }
+        for key in (
+            "alias",
+            "grain",
+            "date_column",
+            "mandatory_filters",
+            "known_literals",
+            "joins",
+            "refresh",
+            "freshness_column",
+            "related",
+        ):
+            if key in extension:
+                meta[key] = extension[key]
+        raw_extensions = dataset.get("nonportable_extensions", [])
+        if raw_extensions and not extension:
+            warnings.append(f"dataset {node_id}: non-KGA extensions were not interpreted")
+        if dataset.get("ai_context"):
+            warnings.append(f"dataset {node_id}: ai_context was not mapped to KGA fields")
+        for field in fields:
+            dimension = field.get("dimension")
+            if isinstance(dimension, dict) and dimension.get("is_time") is True:
+                meta.setdefault("date_column", field["name"])
+            if field.get("ai_context") or field.get("label") or field.get("display_name"):
+                warnings.append(
+                    f"dataset {node_id}: some field presentation metadata was not mapped"
+                )
+        body = f"## Purpose\n\n{dataset.get('description') or 'Imported semantic dataset.'}\n\n"
+        body += (
+            "## Caveats\n\n- Review source, grain, filters, and field meanings before approval.\n"
+        )
+        prepared.append((meta, body, f"core/tables/{node_id}.md"))
+
+        metrics = dataset.get("metrics", [])
+        if not isinstance(metrics, list):
+            raise SpaError(f"dataset {node_id!r} metrics must be a list; nothing was staged")
+        for metric in metrics:
+            if not isinstance(metric, dict):
+                raise SpaError(f"dataset {node_id!r} has a malformed metric; nothing was staged")
+            metric_id = _safe_id(metric.get("name"), "metric name")
+            if metric_id in ids or metric_id in existing_ids:
+                raise SpaError(f"metric id {metric_id!r} already exists; nothing was staged")
+            ids.add(metric_id)
+            metric_ext = _extension_data(metric, KGA_EXTENSION)
+            if not isinstance(metric_ext.get("numerator"), str):
+                raise SpaError(
+                    f"metric {metric_id!r} lacks KGA formula metadata; nothing was staged"
+                )
+            metric_meta = {
+                "id": metric_id,
+                "title": str(metric.get("description") or metric_id),
+                "type": "metric",
+                "last_verified": dt.date.today().isoformat(),
+                "related": [],
+                "table": node_id,
+            }
+            for key in (
+                "numerator",
+                "denominator",
+                "volume",
+                "unit",
+                "direction",
+                "valid_range",
+                "typical_range",
+                "min_volume",
+                "date_column",
+                "related",
+            ):
+                if key in metric_ext:
+                    metric_meta[key] = metric_ext[key]
+            metric_body = (
+                f"## Definition\n\n{metric.get('description') or 'Imported metric; review its formula.'}\n\n"
+                "## Caveats\n\n- Review formula, unit, filters, and date behavior before approval.\n"
+            )
+            prepared.append((metric_meta, metric_body, f"core/metrics/{metric_id}.md"))
+    relationships = document.get("relationships", [])
+    if not isinstance(relationships, list):
+        raise SpaError("OSSIE relationships must be a list; nothing was staged")
+    if relationships:
+        warnings.append(
+            f"{len(relationships)} relationship(s) were not staged; add them after the table drafts are approved"
+        )
+
+    staged: list[str] = []
+    try:
+        for meta, body, target in prepared:
+            path = review.stage(
+                meta,
+                body,
+                target,
+                "new",
+                f"Imported from Apache OSSIE model {document.get('name', source.stem)}; requires human review",
+                root,
+            )
+            staged.append(str(path))
+    except (OSError, ValueError) as exc:
+        raise SpaError(f"OSSIE import stopped while staging drafts: {exc}") from exc
+    return {
+        "staged_count": len(staged),
+        "paths": staged,
+        "warnings": sorted(set(warnings)),
     }
