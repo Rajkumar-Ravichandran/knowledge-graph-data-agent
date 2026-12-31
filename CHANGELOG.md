@@ -2,6 +2,7 @@
 
 ## 2026-12-31
 
+- Clarified that the 70 SkillSpector reference caveats include package paths and runtime placeholders.
 - Added an optional SkillSpector 2.14.0 static gate for all 25 source skills. It fails on
   incomplete scans and new findings, and records two exact, reviewed context findings.
 - Corrected the documented skill count from 24 to 25.
