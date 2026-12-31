@@ -13,6 +13,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+EVAL_ROOT = Path(__file__).resolve().parent
+if str(EVAL_ROOT) not in sys.path:
+    sys.path.insert(0, str(EVAL_ROOT))
+
+from subprocess_env import isolated_python_env  # noqa: E402
 
 from eval.build_autofa_discover_export import build_autofa_export  # noqa: E402
 from eval.build_skillevaluator_discover_summary import (  # noqa: E402
@@ -74,10 +79,7 @@ def main(argv: list[str] | None = None) -> int:
         print("TraceBench missing; artifacts only", file=sys.stderr)
         return 0
 
-    env = os.environ.copy()
-    env["PYTHONPATH"] = str(tracebench_src) + (
-        os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else ""
-    )
+    env = isolated_python_env(tracebench_src)
 
     def _import(cmd: list[str], out_path: Path) -> int:
         proc = subprocess.run(

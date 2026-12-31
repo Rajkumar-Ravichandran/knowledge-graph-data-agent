@@ -11,6 +11,11 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+EVAL_ROOT = Path(__file__).resolve().parent
+if str(EVAL_ROOT) not in sys.path:
+    sys.path.insert(0, str(EVAL_ROOT))
+
+from subprocess_env import isolated_python_env  # noqa: E402
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -27,10 +32,7 @@ def main(argv: list[str] | None = None) -> int:
         print("TraceBench sibling missing; cannot run autofa-discover-import", file=sys.stderr)
         return 2
 
-    env = os.environ.copy()
-    env["PYTHONPATH"] = str(tracebench_src) + (
-        os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else ""
-    )
+    env = isolated_python_env(tracebench_src)
     proc = subprocess.run(
         [
             sys.executable,

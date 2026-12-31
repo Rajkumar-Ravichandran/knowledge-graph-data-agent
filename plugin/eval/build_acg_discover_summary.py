@@ -12,6 +12,12 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+EVAL_ROOT = Path(__file__).resolve().parent
+if str(EVAL_ROOT) not in sys.path:
+    sys.path.insert(0, str(EVAL_ROOT))
+
+from subprocess_env import isolated_python_env  # noqa: E402
+
 
 def _summary_via_import(db: Path, *, portfolio: bool) -> dict[str, Any]:
     from acg.discover_export import summary_from_portfolio_db, summary_from_sketch_db
@@ -25,15 +31,14 @@ def _summary_via_acg_repo(db: Path, acg_repo: Path, *, portfolio: bool) -> dict[
     script = acg_repo / "eval" / "build_portfolio_discover_summary.py"
     if not script.is_file():
         raise FileNotFoundError(f"missing {script}")
-    env = os.environ.copy()
     src = acg_repo / "src"
-    env["PYTHONPATH"] = str(src) + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
     cmd = [sys.executable, str(script), "--db", str(db)]
     if portfolio:
         cmd.append("--portfolio")
     proc = subprocess.run(
         cmd,
         cwd=acg_repo,
+        env=isolated_python_env(src),
         capture_output=True,
         text=True,
         check=False,

@@ -65,7 +65,7 @@
       "source": "eval/__init__.py"
     },
     "eval/build_acg_discover_summary.py": {
-      "sha256": "79d77c51ef5622c382876c2c7638b17fed52f47a34decc9a68f3cd1cd1b2bfd2",
+      "sha256": "ccc3438e6769d953afe1b6eb4ad1d318239bbc61f68fff38196b5d1e04c944af",
       "source": "eval/build_acg_discover_summary.py"
     },
     "eval/build_autofa_discover_export.py": {
@@ -89,15 +89,15 @@
       "source": "eval/build_skillevaluator_discover_summary.py"
     },
     "eval/compose_autofa_discover.py": {
-      "sha256": "50e372899b6aae3ca7216907b957cccea95e25db923de3fd1177193cbceed604",
+      "sha256": "44c52cb944afe7a193155955bc9eb06211cc3e63343e76892c65635ef472e882",
       "source": "eval/compose_autofa_discover.py"
     },
     "eval/compose_skillevaluator_discover.py": {
-      "sha256": "ddca2b9f054c21b0cf6ac068ca76cd541ccfa3de3164c6c5dba2333e5427bc54",
+      "sha256": "349c6bad6c9839e9ca6cbc16a4945eb5afd2e60fc8d6b4d60045a4da130871f5",
       "source": "eval/compose_skillevaluator_discover.py"
     },
     "eval/compose_tier1_discover_stack.py": {
-      "sha256": "c0054a20e061341f3cc0d88e2de249272b627032ce19e6baf65b6dc9e0bc88ac",
+      "sha256": "049728d5d4f4d15a5bca409775416d438e2916c2455389d5c92574206a6113a0",
       "source": "eval/compose_tier1_discover_stack.py"
     },
     "eval/context_budget_golden.json": {
@@ -139,6 +139,10 @@
     "eval/skillevaluator_report_row.py": {
       "sha256": "a5fc1962158e1d26e224a3f78b419d5b72ab52feee11b11ab5dfc485b4f067e2",
       "source": "eval/skillevaluator_report_row.py"
+    },
+    "eval/subprocess_env.py": {
+      "sha256": "1c4cca22c1ccb04ac7c3b4f13740a3f1e176e61310b846c2970f034a2e9d03e5",
+      "source": "eval/subprocess_env.py"
     },
     "hooks/guard_mutating_sql.py": {
       "sha256": "631e489f6670f6a3150d9c55d4e91e4c6add866feb76293758c0d1c2b0769059",
