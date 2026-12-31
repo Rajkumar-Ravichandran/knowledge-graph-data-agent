@@ -17,10 +17,10 @@ The gate fails when:
 - either reviewed finding is missing, changes, or creates an extra suppression;
 - the baseline or scanner version changes without a reviewed update.
 
-The command also reports nonfatal inspection-ledger caveats. The current scan reports 70
-references to files outside each skill folder. Those files exist elsewhere in the full plugin.
-The scanner records each reference as a caveat. The gate does not hide or count it as fully
-resolved.
+The command also reports nonfatal inspection-ledger caveats. The 2026-12-31 scan reported 70
+references outside each skill folder. Some point to project files elsewhere in the package;
+others are runtime placeholders such as `$SPA_HOME`. The scanner records each reference as
+a caveat. The gate does not hide or count it as resolved.
 
 The baseline in `security/skillspector-baseline-2.14.0.yaml` contains two exact
 fingerprints. SkillSpector flags “without asking” in the judge skill's description of report
