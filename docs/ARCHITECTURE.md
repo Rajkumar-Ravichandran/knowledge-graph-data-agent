@@ -136,7 +136,7 @@ the queue.
 ### 7. Agent layer
 
 `AGENTS.md` is the routing core every agent reads: tiers, skills, and the operational
-policies above stated as rules. `skills/` holds one `SKILL.md` per capability (24 of them:
+policies above stated as rules. `skills/` holds one `SKILL.md` per capability (25 of them:
 resolver, SQL, metrics, RCA, orchestration, judge, contribute, statistics, causal, VOC,
 business review and more). `hooks/` blocks mutating SQL at the tool-call level, a second
 line of defence behind the guard, and injects the routing core at session start. `agents/`

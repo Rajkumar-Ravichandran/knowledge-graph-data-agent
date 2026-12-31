@@ -14,7 +14,7 @@ plugin), not the internal business domain or infrastructure.
 | Tier 4 Modeling Brief (code gate) | `ModelingBrief` in `spa.analytics.causal` |
 | Causal DAG + workflow | `causal-dag`, `causal-analysis-workflow`, `causal-method-selector` |
 | Estimators | DiD, event study, staggered DiD, PSM, IV, DML, sensitivity (RV, E-value) |
-| Skills / orchestration | 24 skills, analyst + specialist subagents |
+| Skills / orchestration | 25 skills, analyst + specialist subagents |
 | VOC (Mode A/C style) | `skills/voc`, transcript store |
 | Plugin bundle + parity validation | `scripts/build_plugin.py`, `check_plugin_parity.py` |
 

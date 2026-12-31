@@ -2,6 +2,9 @@
 
 ## 2026-12-31
 
+- Added an optional SkillSpector 2.14.0 static gate for all 25 source skills. It fails on
+  incomplete scans and new findings, and records two exact, reviewed context findings.
+- Corrected the documented skill count from 24 to 25.
 - Added a top-level README summary and links for the paired local SQL-skill ablation, with its sample size and limits.
 - Added a read-only Open Code Review integration guide that supplies bundled metric contracts through an allowlisted MCP connection.
 - Documented the unpatched LightGBM advisory in the optional EconML extra and the affected model-loading use case.
