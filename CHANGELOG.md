@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-31
+
+- Documented the unpatched LightGBM advisory in the optional EconML extra and the affected model-loading use case.
+
 ## 2026-12-30
 
 - Validate that a TinyASR VOC database destination is writable before starting transcription, and report database write failures as clear CLI errors.

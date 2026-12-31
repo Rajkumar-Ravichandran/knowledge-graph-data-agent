@@ -51,6 +51,23 @@ consumer needs the exact query text and does not evaluate spreadsheet formulas.
   cache directory is owner-only and each result file is owner-readable/writable. Run
   `spa cache clear` when you finish with sensitive data.
 
+## Optional EconML and LightGBM dependency
+
+The `causal-ml` extra installs EconML, which depends on LightGBM 4.7.0 in the current lock
+file. GitHub reports CVE-2026-92786 for LightGBM versions through 4.7.0. A crafted text model
+can cause an out-of-bounds access when a process loads it; SHAP contribution prediction is one
+affected path. The advisory does not list a fixed release.
+
+This extra is not part of the default install. KGA does not directly load LightGBM text model
+files or request SHAP contribution predictions. If you install `causal-ml`, do not load
+LightGBM model files from untrusted sources or request SHAP contributions for those files.
+The upstream parser fix is still in review. Recheck the advisory before using this optional
+extra with externally supplied models.
+
+References: [GitHub advisory GHSA-fhjh-xqqj-cjf5](https://github.com/advisories/GHSA-fhjh-xqqj-cjf5),
+[LightGBM issue #7357](https://github.com/lightgbm-org/LightGBM/issues/7357), and the
+[upstream model-parser work](https://github.com/lightgbm-org/LightGBM/pull/7583).
+
 ## Local crawler source handling
 
 The local repository crawler resolves the explicitly selected source root, then does not follow
