@@ -4,6 +4,7 @@
 
 - Documented the unpatched LightGBM advisory in the optional EconML extra and the affected model-loading use case.
 - Applied the project formatter to four existing files so Ruff's format check passes.
+- Updated an RCA judge attack test to target the current joint-dimension output and avoid a stale text pattern.
 
 ## 2026-12-30
 
