@@ -688,6 +688,12 @@ def test_judge_cli_round7_attacks(spa_env, capsys, tmp_path):
         assert main(["judge", str(path), "--require-evidence"]) == 0, path
     capsys.readouterr()
     p_text = re.search(r"p = \d\.\d{4}", fmd).group(0)
+    invalid_dimension = re.sub(r"vendorxchannel = [^\s(]+", "vendor = partner_a", fmd, count=1)
+    table_prefix, table_marker, driver_table = fmd.partition("| dimension | top slice |")
+    assert table_marker
+    invalid_top_slice = (
+        table_prefix + table_marker + driver_table.replace("partner_b|chat", "partner_a|email", 1)
+    )
     attacks = [
         (aht, amd, amd.replace("from 8.54 to 8.36", "from 854 to 836", 1)),
         (fcr, fmd, fmd.replace("71.1%", "0.711%", 1)),
@@ -707,8 +713,8 @@ def test_judge_cli_round7_attacks(spa_env, capsys, tmp_path):
                 "No root cause is reported.", "The decline is concentrated in vendor = partner_b."
             ),
         ),
-        (fcr, fmd, re.sub(r"= \S+\|\S+, which", "= 'partner_a', which", fmd, count=1)),
-        (fcr, fmd, fmd.replace("| vendor | partner_b |", "vendor | partner_a |")),
+        (fcr, fmd, invalid_dimension),
+        (fcr, fmd, invalid_top_slice),
         (fcr, fmd, re.sub(r"\((2025-07-21) to (2025-08-03)", r"(\1 – \2", fmd, count=1)),
         (fcr, fmd, "# fcr_rate rose to 71.1%\n\n" + fmd),
     ]

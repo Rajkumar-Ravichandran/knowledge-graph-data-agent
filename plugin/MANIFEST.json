@@ -53,7 +53,7 @@
       "source": "config/palette.yaml"
     },
     "config/warehouse.yaml": {
-      "sha256": "15de49fc6342b53fb0d14c57a26bb03443a0a101bedf89cfc6ec040d5be713e7",
+      "sha256": "7ae65151ecda534ea98e124783cf756be621520aeb30fa5812aeb1a7df4659ca",
       "source": "config/warehouse.yaml"
     },
     "eval/README.md": {
@@ -941,7 +941,7 @@
       "source": "src/spa/analytics/stats.py"
     },
     "lib/spa/cli.py": {
-      "sha256": "1375c6e83cb6bc694b3b27b34180ecc35b287d15caf187b565cb4f8c22017f9d",
+      "sha256": "dd7f8c141c78212dea52aceb4787162d2d49a7b125dd8eb2c0d306b9065b74d1",
       "source": "src/spa/cli.py"
     },
     "lib/spa/crawler/__init__.py": {
@@ -985,7 +985,7 @@
       "source": "src/spa/data/transcripts.py"
     },
     "lib/spa/doctor.py": {
-      "sha256": "52a6beba07c6169bca2a8bf1c0125e01750a83ff28e182aa150c88abebdf4369",
+      "sha256": "70de93be5911e186f6cf8db4df1b6ed26455a7b78fcc470156dc57716aa81009",
       "source": "src/spa/doctor.py"
     },
     "lib/spa/errors.py": {
@@ -1017,7 +1017,7 @@
       "source": "src/spa/evals/skill_ablation.py"
     },
     "lib/spa/evidence.py": {
-      "sha256": "9242e31ac57624be3e776102969f324f61f07d260953828597dba61580b5ef5c",
+      "sha256": "7da13c85ae55b98c8ae8391af2eaad875ff2713b0b4117c5f95e9883b65c4953",
       "source": "src/spa/evidence.py"
     },
     "lib/spa/integrations/__init__.py": {
@@ -1073,7 +1073,7 @@
       "source": "src/spa/kg/provenance.py"
     },
     "lib/spa/kg/resolve.py": {
-      "sha256": "74ca46991286f6ab2b5b977bb04fe1efb4683e1b7c5f4df7e39208af7dc68d87",
+      "sha256": "f2e525411913e3e9a8798b01a1784a966881571a534bb0eaccc1469c731264b7",
       "source": "src/spa/kg/resolve.py"
     },
     "lib/spa/kg/review.py": {
@@ -1085,7 +1085,7 @@
       "source": "src/spa/kg/taxonomy.py"
     },
     "lib/spa/kg/validate.py": {
-      "sha256": "ccbbd6bd9315756bc4209d8bd4e66fdbaf55b6578614c0884dc375f48dc1731f",
+      "sha256": "f232086b48a10fedd8202b2245b656f0aa09ea7e0fc2ed4df7f1ef3e66939868",
       "source": "src/spa/kg/validate.py"
     },
     "lib/spa/logging_config.py": {
@@ -1101,7 +1101,7 @@
       "source": "src/spa/periods.py"
     },
     "lib/spa/rca.py": {
-      "sha256": "c11bb358d48f4df3a26bff6872cbb0e4240b18865932e1f140ef725c137cd232",
+      "sha256": "a0e376238cf1eb2a56f51fa6634d932219a9f1936c48aebe89f97ee18a7bf2cf",
       "source": "src/spa/rca.py"
     },
     "lib/spa/registry.py": {
@@ -1121,7 +1121,7 @@
       "source": "src/spa/sql/__init__.py"
     },
     "lib/spa/sql/backends.py": {
-      "sha256": "d669ab889e50bb4d2f152303a892e2bf93fbd7de64b9575fa0da0490ecfd34c1",
+      "sha256": "ac0e2df36122f6abf12e7181524ea119d8924c675e1e7bad4225f5c21bc58d51",
       "source": "src/spa/sql/backends.py"
     },
     "lib/spa/sql/builder.py": {
@@ -1133,7 +1133,7 @@
       "source": "src/spa/sql/cache.py"
     },
     "lib/spa/sql/contract.py": {
-      "sha256": "85e409e01ce024be9048ec64f0b4a2ec31d5957184745b66142643ed1db805ed",
+      "sha256": "06bafc8ed9535a3f04114152c9a38db19e7a8c9528f755ce262402a987a3622a",
       "source": "src/spa/sql/contract.py"
     },
     "lib/spa/sql/duckdb_safe.py": {
@@ -1176,6 +1176,10 @@
       "sha256": "efc3d338545c181a7b35b343bad98722383ebca516cf72fd6d8f8da7c76acad9",
       "source": "src/spa/voc/__init__.py"
     },
+    "lib/spa/voc/audio.py": {
+      "sha256": "1ac22430da9c93f9b9ec4930e99864cb311aa9508edf8ff45a4b36fe9ac301f5",
+      "source": "src/spa/voc/audio.py"
+    },
     "lib/spa/voc/friction.py": {
       "sha256": "9f0cda8628b1a40a6ca21263ed174ae246f012cef9af1c158abbed14bb08bbef",
       "source": "src/spa/voc/friction.py"
@@ -1209,7 +1213,7 @@
       "source": "scripts/pr_review_sweep.py"
     },
     "scripts/pyproject.toml": {
-      "sha256": "95bc40a4a5be7e0f2c396f1313a8096b46f973c7a0f4ad05c2d0f07d2b983eff",
+      "sha256": "cc436f3a8ce5cfa8610ca5fa8612b778bffc0d7eae0aa9223078b267619df7c1",
       "source": "generated"
     },
     "scripts/scan_sensitive.py": {

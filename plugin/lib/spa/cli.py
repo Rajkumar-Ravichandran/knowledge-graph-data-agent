@@ -140,6 +140,27 @@ def cmd_data(a: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_voc_transcribe(a: argparse.Namespace) -> int:
+    from datetime import date
+
+    from spa.voc.audio import transcribe_local_audio
+
+    try:
+        transcript = transcribe_local_audio(
+            a.audio,
+            a.out,
+            topic=a.topic,
+            contact_date=date.fromisoformat(a.date),
+            model=a.model,
+        )
+    except (FileNotFoundError, FileExistsError, RuntimeError, ValueError) as exc:
+        raise SpaError(str(exc)) from exc
+    print(f"Imported one draft transcript into {a.out}")
+    print("Review transcription accuracy before analysis.")
+    print(f"Transcript characters: {len(transcript)}")
+    return 0
+
+
 def cmd_kg(a: argparse.Namespace) -> int:
     from spa.kg import load_graph
 
@@ -397,7 +418,30 @@ def cmd_kg(a: argparse.Namespace) -> int:
 
 
 def cmd_evidence(a: argparse.Namespace) -> int:
-    from spa.evidence import verify_langextract_jsonl
+    from spa.evidence import verify_langextract_jsonl, verify_mineru_middle_json
+
+    if a.evidence_cmd == "verify-mineru":
+        report = verify_mineru_middle_json(a.path, require_full_document=a.require_full_document)
+        payload = report.to_dict()
+        if a.json:
+            print(json.dumps(payload, indent=2, sort_keys=True))
+        else:
+            state = "OK" if report.ok else "FAIL"
+            print(
+                f"MinerU Middle JSON {report.schema_version}: {report.pages} page(s), "
+                f"{report.blocks} block(s); full document: {report.full_document}; "
+                f"{len(report.findings)} finding(s): {state}"
+            )
+            for finding in report.findings:
+                location = []
+                if finding.page_idx is not None:
+                    location.append(f"page {finding.page_idx}")
+                if finding.block_index is not None:
+                    location.append(f"block {finding.block_index}")
+                print(f"  {finding.code}" + (f" ({', '.join(location)})" if location else ""))
+            if a.require_full_document and report.full_document is not True:
+                print("  full document required; MinerU did not confirm a full-document parse")
+        return 0 if report.ok else 1
 
     report = verify_langextract_jsonl(a.path)
     payload = report.to_dict()
@@ -764,6 +808,21 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="spa", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
 
+    voc = sub.add_parser("voc", help="voice-of-customer tools")
+    voc_sub = voc.add_subparsers(dest="voc_cmd", required=True)
+    transcribe = voc_sub.add_parser(
+        "transcribe",
+        help="transcribe local audio with TinyASR into a new, isolated VOC database",
+    )
+    transcribe.add_argument("audio", help="local audio file supported by TinyASR")
+    transcribe.add_argument("--out", required=True, help="new local DuckDB path")
+    transcribe.add_argument("--topic", required=True, help="VOC topic label for this recording")
+    transcribe.add_argument("--date", required=True, help="contact date in YYYY-MM-DD format")
+    transcribe.add_argument(
+        "--model", required=True, help="TinyASR model ID already cached locally"
+    )
+    transcribe.set_defaults(fn=cmd_voc_transcribe)
+
     d = sub.add_parser("data", help="demo warehouse")
     dsub = d.add_subparsers(dest="data_cmd", required=True)
     g = dsub.add_parser("generate", help="write the synthetic Acme Support warehouse")
@@ -890,6 +949,19 @@ def build_parser() -> argparse.ArgumentParser:
     )
     langextract.add_argument("--json", action="store_true", help="print a JSON report")
     langextract.set_defaults(fn=cmd_evidence)
+
+    mineru = evidence_sub.add_parser(
+        "verify-mineru",
+        help="check page and block identity in MinerU Middle JSON 2.1",
+    )
+    mineru.add_argument("path", help="local MinerU Middle JSON file")
+    mineru.add_argument(
+        "--require-full-document",
+        action="store_true",
+        help="fail unless MinerU marks the parse as a full document",
+    )
+    mineru.add_argument("--json", action="store_true", help="print a JSON report")
+    mineru.set_defaults(fn=cmd_evidence)
 
     q = sub.add_parser("sql", help="run one read-only query through the contract")
     q.add_argument("query", nargs="?", help="the query (or - for stdin)")

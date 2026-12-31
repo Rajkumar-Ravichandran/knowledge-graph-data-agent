@@ -15,8 +15,9 @@ Checked per SELECT scope (every subquery, CTE body and UNION branch is its own s
 - Fail closed: every table in the query must be read by a SELECT scope the checker can see
   (so constructs it cannot analyse are rejected), and a documented table's alias may not
   rename its columns.
-- String literals compared with a column that has `known_literals` must be a known value
-  (warning, with a case-insensitive suggestion).
+- String literals compared with a column that has `known_literals` are checked against the
+  known values. Supported casts and case functions are resolved; unknown values and string
+  expressions that cannot be resolved produce warnings.
 - A column qualified with a documented table's alias (`c.chanel`) must be one of that table's
   documented columns (warning, with a spelling suggestion).
 """
@@ -354,28 +355,65 @@ def _literal_checks(
     case_sensitive_quoted_identifiers: bool = False,
 ) -> list[str]:
     warnings = []
-    pairs: list[tuple[exp.Column, exp.Literal]] = []
+    pairs: list[tuple[exp.Column, str | None]] = []
     for cmp in tree.find_all(exp.EQ, exp.NEQ):
         left, right = cmp.left, cmp.right
-        if isinstance(left, exp.Column) and isinstance(right, exp.Literal) and right.is_string:
-            pairs.append((left, right))
-        elif isinstance(right, exp.Column) and isinstance(left, exp.Literal) and left.is_string:
-            pairs.append((right, left))
+        if isinstance(left, exp.Column):
+            value = _string_literal_value(right)
+            if value is not None or _contains_string_literal(right):
+                pairs.append((left, value))
+        elif isinstance(right, exp.Column):
+            value = _string_literal_value(left)
+            if value is not None or _contains_string_literal(left):
+                pairs.append((right, value))
     for in_ in tree.find_all(exp.In):
         if isinstance(in_.this, exp.Column):
             for v in in_.expressions:
-                if isinstance(v, exp.Literal) and v.is_string:
-                    pairs.append((in_.this, v))
-    for col, lit in pairs:
+                value = _string_literal_value(v)
+                if value is not None or _contains_string_literal(v):
+                    pairs.append((in_.this, value))
+    for col, value in pairs:
         name, quoted = _identifier_value(col.this)
         key = _identifier_key(name, quoted, case_sensitive_quoted_identifiers)
         allowed = literals.get(key)
-        if not allowed or lit.this in allowed:
+        if not allowed:
             continue
-        match = next((a for a in allowed if _fold(a) == _fold(lit.this)), None)
+        if value is None:
+            warnings.append(
+                f"A string expression for {col.name} could not be checked against its known values."
+            )
+            continue
+        if value in allowed:
+            continue
+        match = next((a for a in allowed if _fold(a) == _fold(value)), None)
         hint = f" Did you mean '{match}'?" if match else f" Known values: {', '.join(allowed)}."
-        warnings.append(f"'{lit.this}' is not a known value of {col.name}.{hint}")
+        warnings.append(f"'{value}' is not a known value of {col.name}.{hint}")
     return warnings
+
+
+def _string_literal_value(expression: exp.Expression) -> str | None:
+    """Resolve a string literal through safe casts and common case functions."""
+    if isinstance(expression, exp.Literal) and expression.is_string:
+        return expression.this
+    if isinstance(expression, (exp.Cast, exp.TryCast)):
+        target = expression.args.get("to")
+        if (
+            isinstance(target, exp.DataType)
+            and target.this in {exp.DataType.Type.TEXT, exp.DataType.Type.VARCHAR}
+            and not target.expressions
+        ):
+            return _string_literal_value(expression.this)
+    if isinstance(expression, exp.Lower):
+        value = _string_literal_value(expression.this)
+        return value.lower() if value is not None and value.isascii() else None
+    if isinstance(expression, exp.Upper):
+        value = _string_literal_value(expression.this)
+        return value.upper() if value is not None and value.isascii() else None
+    return None
+
+
+def _contains_string_literal(expression: exp.Expression) -> bool:
+    return any(literal.is_string for literal in expression.find_all(exp.Literal))
 
 
 def _column_checks(

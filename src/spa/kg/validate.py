@@ -215,9 +215,7 @@ def check_node(
         if target is None or target.type != "table":
             err(f"`table` `{meta['table']}` is not a table node")
         elif node.type == "metric":
-            if problem := _date_column_error(
-                meta.get("date_column"), target, field="date_column"
-            ):
+            if problem := _date_column_error(meta.get("date_column"), target, field="date_column"):
                 err(problem)
     if node.type == "metric":
         rng = meta.get("valid_range")
@@ -232,9 +230,7 @@ def check_node(
         for problem in table_field_errors(meta, dialect):
             err(problem)
     if node.type == "table":
-        if problem := _date_column_error(
-            meta.get("date_column"), node, field="date_column"
-        ):
+        if problem := _date_column_error(meta.get("date_column"), node, field="date_column"):
             err(problem)
         for j in meta.get("joins") or []:
             if not isinstance(j, dict) or "table" not in j or "condition" not in j:

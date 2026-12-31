@@ -9,6 +9,7 @@ placeholders expanded from the environment, so credentials never live in the rep
 
 from __future__ import annotations
 
+import math
 import os
 import re
 import threading
@@ -225,6 +226,111 @@ class PostgresBackend:
 
 
 @dataclass
+class BigQueryBackend:
+    """BigQuery adapter with a billed-bytes cap and bounded pandas results."""
+
+    project: str = ""
+    dataset: str = ""
+    maximum_bytes_billed: int = 1_000_000_000
+    timeout_s: float = 60.0
+    name: str = "bigquery"
+    dialect: str = "bigquery"
+
+    def query(self, sql: str) -> pd.DataFrame:
+        if not isinstance(self.project, str) or not self.project.strip():
+            raise BackendNotConfigured(
+                "BigQuery project is not configured. Set bigquery.project in "
+                "config/warehouse.yaml using a ${BIGQUERY_PROJECT} environment placeholder."
+            )
+        if (
+            isinstance(self.maximum_bytes_billed, bool)
+            or not isinstance(self.maximum_bytes_billed, int)
+            or self.maximum_bytes_billed < 1
+        ):
+            raise BackendNotConfigured("bigquery.maximum_bytes_billed must be a positive integer.")
+        if (
+            isinstance(self.timeout_s, bool)
+            or not isinstance(self.timeout_s, (int, float))
+            or not math.isfinite(self.timeout_s)
+            or self.timeout_s <= 0
+        ):
+            raise BackendNotConfigured("bigquery.timeout_s must be a positive number.")
+
+        try:
+            from google.cloud import bigquery
+        except ImportError as exc:
+            raise BackendNotConfigured(
+                "BigQuery support is optional. Install it with `pip install '.[bigquery]'`."
+            ) from exc
+
+        client = None
+        try:
+            client = bigquery.Client(project=self.project.strip())
+            default_dataset = (
+                bigquery.DatasetReference(self.project.strip(), self.dataset)
+                if self.dataset
+                else None
+            )
+            job_config = bigquery.QueryJobConfig(
+                maximum_bytes_billed=self.maximum_bytes_billed,
+                default_dataset=default_dataset,
+                job_timeout_ms=int(self.timeout_s * 1_000),
+            )
+            job = client.query(sql, job_config=job_config)
+            rows = job.result(
+                timeout=self.timeout_s,
+                page_size=1_000,
+                max_results=MAX_RESULT_ROWS + 1,
+            )
+            columns = [field.name for field in rows.schema]
+            chunks: list[pd.DataFrame] = []
+            batch: list[list[Any]] = []
+            row_count = 0
+            result_bytes = 0
+            for row in rows:
+                batch.append(list(row))
+                if len(batch) == 1_000:
+                    frame = pd.DataFrame.from_records(batch, columns=columns)
+                    row_count, result_bytes = self._check_chunk(frame, row_count, result_bytes)
+                    chunks.append(frame)
+                    batch.clear()
+            if batch:
+                frame = pd.DataFrame.from_records(batch, columns=columns)
+                row_count, result_bytes = self._check_chunk(frame, row_count, result_bytes)
+                chunks.append(frame)
+            if not chunks:
+                return pd.DataFrame(columns=columns)
+            result = pd.concat(chunks, ignore_index=True) if len(chunks) > 1 else chunks[0]
+            if result_size_bytes(result) > MAX_RESULT_BYTES:
+                raise QueryResultTooLarge(
+                    f"Query result exceeds the {MAX_RESULT_BYTES:,}-byte limit. "
+                    "Filter or aggregate the query, or shorten large text columns."
+                )
+            return result
+        except TimeoutError as exc:
+            raise QueryTimeout(f"BigQuery query exceeded {self.timeout_s:.0f}s.") from exc
+        finally:
+            if client is not None:
+                client.close()
+
+    @staticmethod
+    def _check_chunk(frame: pd.DataFrame, row_count: int, result_bytes: int) -> tuple[int, int]:
+        row_count += len(frame)
+        if row_count > MAX_RESULT_ROWS:
+            raise QueryResultTooLarge(
+                f"Query result exceeds the {MAX_RESULT_ROWS:,}-row limit. "
+                "Filter or aggregate the query before retrying."
+            )
+        result_bytes += result_size_bytes(frame)
+        if result_bytes > MAX_RESULT_BYTES:
+            raise QueryResultTooLarge(
+                f"Query result exceeds the {MAX_RESULT_BYTES:,}-byte limit. "
+                "Filter or aggregate the query, or shorten large text columns."
+            )
+        return row_count, result_bytes
+
+
+@dataclass
 class StubBackend:
     """Placeholder for a real warehouse. Raises with what is missing and what to implement."""
 
@@ -249,9 +355,8 @@ class StubBackend:
 _STUBS = {
     "databricks": ("databricks", "databricks-sql-connector"),
     "snowflake": ("snowflake", "snowflake-connector-python"),
-    "bigquery": ("bigquery", "google-cloud-bigquery"),
 }
-BACKENDS = ("duckdb", "postgres", *_STUBS)
+BACKENDS = ("duckdb", "postgres", "bigquery", *_STUBS)
 _REGISTERED: dict[str, Any] = {}
 
 
@@ -278,6 +383,8 @@ def configured_dialect(name: str | None = None, config: dict[str, Any] | None = 
         dialect = "duckdb"
     elif name == "postgres":
         dialect = "postgres"
+    elif name == "bigquery":
+        dialect = "bigquery"
     elif name in _STUBS:
         dialect = _STUBS[name][0]
     else:
@@ -317,6 +424,13 @@ def get_backend(name: str | None = None, config: dict[str, Any] | None = None) -
             dsn=str(settings.get("dsn") or ""),
             statement_timeout_ms=settings.get("statement_timeout_ms", 60_000),
             connect_timeout_s=settings.get("connect_timeout_s", 10),
+        )
+    if name == "bigquery":
+        return BigQueryBackend(
+            project=str(settings.get("project") or ""),
+            dataset=str(settings.get("dataset") or ""),
+            maximum_bytes_billed=settings.get("maximum_bytes_billed", 1_000_000_000),
+            timeout_s=settings.get("timeout_s", 60),
         )
     if name in _STUBS:
         dialect, client = _STUBS[name]

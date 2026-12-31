@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-31
+
+- Documented the unpatched LightGBM advisory in the optional EconML extra and the affected model-loading use case.
+- Applied the project formatter to four existing files so Ruff's format check passes.
+- Updated an RCA judge attack test to target the current joint-dimension output and avoid a stale text pattern.
+- Regenerated the 334-file installable plugin and 323-file Codex plugin bundles from source, including TinyASR, MinerU, BigQuery, and other current changes.
+
 ## 2026-12-30
 
 - Validate that a TinyASR VOC database destination is writable before starting transcription, and report database write failures as clear CLI errors.

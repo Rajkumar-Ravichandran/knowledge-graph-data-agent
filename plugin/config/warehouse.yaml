@@ -7,7 +7,7 @@ duckdb:
   path: ${SPA_DEMO_DB}
   timeout_s: 60
 
-# The adapters below are optional. PostgreSQL is built in. Other adapters are stubs.
+# The adapters below are optional. PostgreSQL and BigQuery are implemented.
 databricks:
   server_hostname: ${DATABRICKS_SERVER_HOSTNAME}
   http_path: ${DATABRICKS_HTTP_PATH}
@@ -23,6 +23,8 @@ snowflake:
 bigquery:
   project: ${BIGQUERY_PROJECT}
   dataset: ${BIGQUERY_DATASET}
+  maximum_bytes_billed: 1000000000
+  timeout_s: 60
 
 postgres:
   dsn: ${POSTGRES_DSN}

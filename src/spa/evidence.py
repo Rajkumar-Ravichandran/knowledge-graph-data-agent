@@ -109,9 +109,7 @@ def verify_mineru_middle_json(
             raise SpaError("MinerU Middle JSON path must be a regular file")
         descriptor = os.open(
             source,
-            os.O_RDONLY
-            | getattr(os, "O_CLOEXEC", 0)
-            | getattr(os, "O_NOFOLLOW", 0),
+            os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0),
         )
         with os.fdopen(descriptor, "rb") as stream:
             opened = os.fstat(stream.fileno())
@@ -121,9 +119,7 @@ def verify_mineru_middle_json(
             ) != (discovered.st_dev, discovered.st_ino):
                 raise SpaError("MinerU Middle JSON file changed while it was opened")
             if opened.st_size > MAX_MINERU_JSON_BYTES:
-                raise SpaError(
-                    f"MinerU Middle JSON exceeds {MAX_MINERU_JSON_BYTES} bytes"
-                )
+                raise SpaError(f"MinerU Middle JSON exceeds {MAX_MINERU_JSON_BYTES} bytes")
             raw = stream.read(MAX_MINERU_JSON_BYTES + 1)
         if len(raw) > MAX_MINERU_JSON_BYTES:
             raise SpaError(f"MinerU Middle JSON exceeds {MAX_MINERU_JSON_BYTES} bytes")
@@ -232,9 +228,7 @@ def verify_langextract_jsonl(path: str | Path) -> LangExtractReport:
             raise SpaError("LangExtract JSONL path must be a regular file")
         descriptor = os.open(
             source,
-            os.O_RDONLY
-            | getattr(os, "O_CLOEXEC", 0)
-            | getattr(os, "O_NOFOLLOW", 0),
+            os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0),
         )
         with os.fdopen(descriptor, "rb") as stream:
             opened = os.fstat(stream.fileno())
@@ -244,9 +238,7 @@ def verify_langextract_jsonl(path: str | Path) -> LangExtractReport:
             ) != (discovered.st_dev, discovered.st_ino):
                 raise SpaError("LangExtract JSONL file changed while it was opened")
             if opened.st_size > MAX_LANGEXTRACT_JSONL_BYTES:
-                raise SpaError(
-                    f"LangExtract JSONL exceeds {MAX_LANGEXTRACT_JSONL_BYTES} bytes"
-                )
+                raise SpaError(f"LangExtract JSONL exceeds {MAX_LANGEXTRACT_JSONL_BYTES} bytes")
             total_bytes = 0
             line_number = 0
             while True:
@@ -261,9 +253,7 @@ def verify_langextract_jsonl(path: str | Path) -> LangExtractReport:
                         f"{MAX_LANGEXTRACT_RECORD_BYTES} bytes"
                     )
                 if total_bytes > MAX_LANGEXTRACT_JSONL_BYTES:
-                    raise SpaError(
-                        f"LangExtract JSONL exceeds {MAX_LANGEXTRACT_JSONL_BYTES} bytes"
-                    )
+                    raise SpaError(f"LangExtract JSONL exceeds {MAX_LANGEXTRACT_JSONL_BYTES} bytes")
                 try:
                     line = raw_line.decode("utf-8")
                 except UnicodeDecodeError as exc:
