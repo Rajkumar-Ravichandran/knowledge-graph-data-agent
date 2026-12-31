@@ -182,6 +182,13 @@ def cmd_kg(a: argparse.Namespace) -> int:
         print(json.dumps(result, indent=2, sort_keys=True))
         print("Imported definitions are staged for review. Approve each draft only after review.")
         return 0
+    if a.kg_cmd == "import-ossie-relationships":
+        from spa.kg.ossie import import_ossie_relationship_drafts
+
+        result = import_ossie_relationship_drafts(a.file)
+        print(json.dumps(result, indent=2, sort_keys=True))
+        print("Imported joins are staged for review. Approve each draft only after review.")
+        return 0
     if a.kg_cmd == "pack":
         from spa.kg.bundle import pack_knowledge_graph
         from spa.paths import KG_ROOT
@@ -849,6 +856,11 @@ def build_parser() -> argparse.ArgumentParser:
         "import-ossie", help="stage supported Apache Ossie definitions for human review"
     )
     import_ossie.add_argument("file", help="local Apache Ossie YAML model")
+    import_ossie_relationships = ksub.add_parser(
+        "import-ossie-relationships",
+        help="stage Apache Ossie table relationships after table approval",
+    )
+    import_ossie_relationships.add_argument("file", help="local Apache Ossie YAML model")
     v = ksub.add_parser("validate", help="validate nodes against SCHEMA.md")
     v.add_argument("--strict", action="store_true", help="warnings fail too (except staleness)")
     v.add_argument(

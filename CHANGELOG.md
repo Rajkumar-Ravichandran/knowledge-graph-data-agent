@@ -2,10 +2,11 @@
 
 ## 2026-12-31
 
+- Added a second-pass OSSIE relationship importer. It stages equality joins as KGA table-update drafts after the referenced tables are approved, checks every referenced field and source, and reports relationship names and cardinality that KGA cannot preserve.
 - Added an offline Apache Ossie import command that stages supported datasets and KGA metric
   definitions for review. It rejects duplicate YAML keys, computed fields, model-level metrics,
-  and identifier conflicts. Relationships remain explicit manual follow-up because staged target
-  tables are not available during the current per-node approval checks.
+  and identifier conflicts. Relationships require a second pass after referenced table approval
+  because per-node validation cannot resolve staged targets.
 - Regenerated both installable plugin bundles so the command is available in each distribution.
 - Restrict discover-helper subprocess environments to basic operating-system settings and the explicit import root. Do not pass unrelated caller credentials to sibling checkouts.
 - Pin each approved SkillSpector suppression to its finding, source location, fingerprint, and review reason; a matching count alone no longer passes the gate.

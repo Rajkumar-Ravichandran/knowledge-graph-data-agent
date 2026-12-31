@@ -305,10 +305,20 @@ you give it to another tool.
 `spa kg import-ossie ./service.ossie.yaml` stages supported datasets and metrics for normal
 human review. Import accepts simple field-to-column mappings and metrics that include KGA formula
 extensions. It rejects computed fields, model-level metrics, duplicate YAML keys, and name
-conflicts before it writes drafts. Relationships are listed as warnings for manual addition after
-table approval because staged tables are not yet visible to each other's validation. Imported
-definitions are never approved automatically. Ossie `0.3.0.dev0` remains a draft standard, so
-review the source and every generated draft before approval.
+conflicts before it writes drafts. It lists relationships as warnings because staged tables are
+not yet visible to each other's validation. After all referenced table drafts are approved, stage
+their relationships as table-update drafts:
+
+```sh
+spa kg import-ossie-relationships ./service.ossie.yaml
+```
+
+This second pass accepts equality joins between simple fields on approved KGA tables whose source
+names match the OSSIE datasets. It rejects missing tables, fields, aliases, duplicate keys, and
+computed fields before it writes drafts. KGA stores joins as conditions, not OSSIE relationship
+names or cardinality; export infers cardinality from the declared table grain. Review each staged
+update and its join condition before approval. Neither command approves definitions automatically.
+Ossie `0.3.0.dev0` remains a draft standard, so review the source and every generated draft.
 
 Run `spa <command> --help` for every flag.
 

@@ -14,7 +14,9 @@ from spa.kg.ossie import (
     build_ossie_document,
     export_ossie,
     import_ossie_drafts,
+    import_ossie_relationship_drafts,
 )
+from spa.kg.review import approve, check_draft, find_draft, render, stage
 from spa.paths import KG_ROOT
 
 
@@ -229,6 +231,294 @@ def test_import_warns_that_relationships_need_manual_review(tmp_path: Path) -> N
 
     assert result["staged_count"] == 1
     assert "1 relationship(s) were not staged" in result["warnings"][0]
+
+
+def _approved_join_table(
+    root: Path,
+    node_id: str,
+    alias: str,
+    columns: dict[str, str],
+    grain: str,
+    joins: list[dict[str, str]] | None = None,
+) -> None:
+    path = root / "core" / "tables" / f"{node_id}.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    meta = {
+        "id": node_id,
+        "title": node_id.title(),
+        "type": "table",
+        "last_verified": "2026-12-31",
+        "related": [],
+        "full_name": f"warehouse.{node_id}",
+        "alias": alias,
+        "grain": grain,
+        "date_column": "event_date",
+        "columns": columns,
+        "mandatory_filters": [],
+        "known_literals": {},
+        "joins": joins or [],
+    }
+    path.write_text(render(meta, "## Purpose\n\nSynthetic table fixture.\n"), encoding="utf-8")
+
+
+def _relationship_model() -> dict:
+    return {
+        "version": OSSIE_VERSION,
+        "name": "support",
+        "datasets": [
+            {
+                "name": "contacts",
+                "source": "warehouse.contacts",
+                "fields": [
+                    {"name": "contact_id", "expression": {"sql": "contact_id"}},
+                    {"name": "agent_id", "expression": {"sql": "agent_id"}},
+                ],
+            },
+            {
+                "name": "agents",
+                "source": "warehouse.agents",
+                "fields": [
+                    {"name": "agent_id", "expression": {"sql": "agent_id"}},
+                ],
+            },
+        ],
+        "relationships": [
+            {
+                "name": "contacts_to_agents",
+                "from": "contacts",
+                "to": "agents",
+                "from_columns": ["agent_id"],
+                "to_columns": ["agent_id"],
+                "cardinality": "ManyToOne",
+            }
+        ],
+    }
+
+
+def test_relationship_import_stages_reviewed_join_after_tables_exist(tmp_path: Path) -> None:
+    source = tmp_path / "relationship.yaml"
+    source.write_text(yaml.safe_dump(_relationship_model()), encoding="utf-8")
+    root = tmp_path / "knowledge_graph"
+    _approved_join_table(
+        root,
+        "contacts",
+        "c",
+        {
+            "contact_id": "Contact key",
+            "agent_id": "Agent key",
+            "event_date": "Event date",
+        },
+        "one row per contact_id",
+    )
+    _approved_join_table(
+        root,
+        "agents",
+        "a",
+        {"agent_id": "Agent key", "event_date": "Event date"},
+        "one row per agent_id",
+    )
+
+    result = import_ossie_relationship_drafts(source, root)
+
+    assert result["staged_count"] == 1
+    assert result["relationship_count"] == 1
+    assert result["new_join_count"] == 1
+    assert "cardinality" in result["warnings"][0]
+    draft = find_draft("contacts", root)
+    assert draft.change_type == "update"
+    assert check_draft(draft, root) == []
+    assert draft.node_meta()["joins"] == [
+        {"table": "agents", "condition": "c.agent_id = a.agent_id"}
+    ]
+
+    approve("contacts", root)
+    graph = load_graph(root)
+    assert graph.require("contacts", "table").get("joins") == draft.node_meta()["joins"]
+
+    repeated = import_ossie_relationship_drafts(source, root)
+    assert repeated["staged_count"] == 0
+    assert repeated["already_present_count"] == 1
+
+    reverse_model = _relationship_model()
+    reverse_model["relationships"][0]["from"] = "agents"
+    reverse_model["relationships"][0]["to"] = "contacts"
+    reverse_source = tmp_path / "reverse-relationship.yaml"
+    reverse_source.write_text(yaml.safe_dump(reverse_model), encoding="utf-8")
+    reversed_existing = import_ossie_relationship_drafts(reverse_source, root)
+    assert reversed_existing["staged_count"] == 0
+    assert reversed_existing["already_present_count"] == 1
+
+
+def test_relationship_import_rejects_unapproved_targets_without_staging(tmp_path: Path) -> None:
+    source = tmp_path / "relationship.yaml"
+    source.write_text(yaml.safe_dump(_relationship_model()), encoding="utf-8")
+    root = tmp_path / "knowledge_graph"
+    _approved_join_table(
+        root,
+        "contacts",
+        "c",
+        {
+            "contact_id": "Contact key",
+            "agent_id": "Agent key",
+            "event_date": "Event date",
+        },
+        "one row per contact_id",
+    )
+
+    with pytest.raises(SpaError, match="agents.*approved in KGA"):
+        import_ossie_relationship_drafts(source, root)
+    assert not (root / "_staged").exists()
+
+
+def test_relationship_import_stages_composite_equality_join(tmp_path: Path) -> None:
+    source = tmp_path / "relationship.yaml"
+    model = _relationship_model()
+    model["relationships"][0]["from_columns"] = ["contact_id", "agent_id"]
+    model["relationships"][0]["to_columns"] = ["contact_id", "agent_id"]
+    model["datasets"][1]["fields"].insert(
+        0, {"name": "contact_id", "expression": {"sql": "contact_id"}}
+    )
+    source.write_text(yaml.safe_dump(model), encoding="utf-8")
+    root = tmp_path / "knowledge_graph"
+    _approved_join_table(
+        root,
+        "contacts",
+        "c",
+        {
+            "contact_id": "Contact key",
+            "agent_id": "Agent key",
+            "event_date": "Event date",
+        },
+        "one row per contact_id",
+    )
+    _approved_join_table(
+        root,
+        "agents",
+        "a",
+        {
+            "contact_id": "Contact key",
+            "agent_id": "Agent key",
+            "event_date": "Event date",
+        },
+        "one row per agent_id",
+    )
+
+    result = import_ossie_relationship_drafts(source, root)
+
+    assert result["new_join_count"] == 1
+    assert find_draft("contacts", root).node_meta()["joins"] == [
+        {
+            "table": "agents",
+            "condition": "c.contact_id = a.contact_id AND c.agent_id = a.agent_id",
+        }
+    ]
+
+
+def test_relationship_import_detects_existing_join_on_reverse_table(tmp_path: Path) -> None:
+    source = tmp_path / "relationship.yaml"
+    source.write_text(yaml.safe_dump(_relationship_model()), encoding="utf-8")
+    root = tmp_path / "knowledge_graph"
+    _approved_join_table(
+        root,
+        "contacts",
+        "c",
+        {
+            "contact_id": "Contact key",
+            "agent_id": "Agent key",
+            "event_date": "Event date",
+        },
+        "one row per contact_id",
+    )
+    _approved_join_table(
+        root,
+        "agents",
+        "a",
+        {"agent_id": "Agent key", "event_date": "Event date"},
+        "one row per agent_id",
+        joins=[{"table": "contacts", "condition": "a.agent_id = c.agent_id"}],
+    )
+
+    result = import_ossie_relationship_drafts(source, root)
+
+    assert result["staged_count"] == 0
+    assert result["already_present_count"] == 1
+    assert not (root / "_staged").exists()
+
+
+def test_relationship_import_refuses_an_existing_pending_table_update(tmp_path: Path) -> None:
+    source = tmp_path / "relationship.yaml"
+    source.write_text(yaml.safe_dump(_relationship_model()), encoding="utf-8")
+    root = tmp_path / "knowledge_graph"
+    _approved_join_table(
+        root,
+        "contacts",
+        "c",
+        {
+            "contact_id": "Contact key",
+            "agent_id": "Agent key",
+            "event_date": "Event date",
+        },
+        "one row per contact_id",
+    )
+    _approved_join_table(
+        root,
+        "agents",
+        "a",
+        {"agent_id": "Agent key", "event_date": "Event date"},
+        "one row per agent_id",
+    )
+    update = load_graph(root).require("contacts", "table")
+    stage(
+        dict(update.meta),
+        update.body,
+        update.path.relative_to(root).as_posix(),
+        "update",
+        "Existing independent review",
+        root,
+    )
+
+    with pytest.raises(SpaError, match="table drafts are pending: contacts"):
+        import_ossie_relationship_drafts(source, root)
+    assert len(list((root / "_staged" / "tables").glob("*.md"))) == 1
+
+
+@pytest.mark.parametrize(
+    ("field_name", "error"),
+    [
+        ("missing_id", "undeclared simple field"),
+        ("agent_id; DROP TABLE contacts", "unsafe field name"),
+    ],
+)
+def test_relationship_import_rejects_invalid_fields_before_staging(
+    tmp_path: Path, field_name: str, error: str
+) -> None:
+    source = tmp_path / "relationship.yaml"
+    model = _relationship_model()
+    model["relationships"][0]["from_columns"] = [field_name]
+    source.write_text(yaml.safe_dump(model), encoding="utf-8")
+    root = tmp_path / "knowledge_graph"
+    _approved_join_table(
+        root,
+        "contacts",
+        "c",
+        {
+            "contact_id": "Contact key",
+            "agent_id": "Agent key",
+            "event_date": "Event date",
+        },
+        "one row per contact_id",
+    )
+    _approved_join_table(
+        root,
+        "agents",
+        "a",
+        {"agent_id": "Agent key", "event_date": "Event date"},
+        "one row per agent_id",
+    )
+
+    with pytest.raises(SpaError, match=error):
+        import_ossie_relationship_drafts(source, root)
+    assert not (root / "_staged").exists()
 
 
 def test_unsupported_join_is_warned_and_preserved_in_extension() -> None:
