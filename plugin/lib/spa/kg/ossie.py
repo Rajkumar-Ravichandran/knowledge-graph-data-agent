@@ -592,3 +592,214 @@ def import_ossie_drafts(input_path: str | Path, root: str | Path | None = None) 
         "paths": staged,
         "warnings": sorted(set(warnings)),
     }
+
+
+def import_ossie_relationship_drafts(
+    input_path: str | Path, root: str | Path | None = None
+) -> dict[str, Any]:
+    """Stage OSSIE relationships as KGA table-join updates after tables are approved."""
+    from spa.kg import review
+
+    source = Path(input_path).expanduser()
+    try:
+        document = _unique_yaml_load(source.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, TypeError, yaml.YAMLError) as exc:
+        raise SpaError(f"cannot read OSSIE model: {exc}") from exc
+    if not isinstance(document, dict) or document.get("version") != OSSIE_VERSION:
+        raise SpaError(f"OSSIE import supports version {OSSIE_VERSION!r} only")
+    datasets = document.get("datasets")
+    relationships = document.get("relationships")
+    if not isinstance(datasets, list) or not datasets:
+        raise SpaError("OSSIE model must contain a non-empty datasets list")
+    if not isinstance(relationships, list) or not relationships:
+        raise SpaError("OSSIE model must contain a non-empty relationships list")
+
+    graph = load_graph(root)
+    if graph.errors:
+        raise SpaError("cannot import relationships into an invalid knowledge graph")
+
+    datasets_by_id: dict[str, dict[str, Any]] = {}
+    for dataset in datasets:
+        if not isinstance(dataset, dict):
+            raise SpaError("each OSSIE dataset must be a mapping; nothing was staged")
+        dataset_id = _safe_id(dataset.get("name"), "dataset name")
+        if dataset_id in datasets_by_id:
+            raise SpaError(f"OSSIE dataset id {dataset_id!r} is repeated; nothing was staged")
+        datasets_by_id[dataset_id] = dataset
+
+    def approved_table(dataset_id: str) -> Node:
+        dataset = datasets_by_id.get(dataset_id)
+        if dataset is None:
+            raise SpaError(f"relationship references unknown OSSIE dataset {dataset_id!r}")
+        table = graph.get(dataset_id)
+        if table is None or table.type != "table":
+            raise SpaError(
+                f"relationship table {dataset_id!r} must be approved in KGA first; nothing was staged"
+            )
+        if dataset.get("source") != table.get("full_name"):
+            raise SpaError(
+                f"OSSIE dataset {dataset_id!r} source does not match its approved KGA table"
+            )
+        return table
+
+    def simple_fields(dataset_id: str) -> set[str]:
+        dataset = datasets_by_id[dataset_id]
+        fields = dataset.get("fields")
+        if not isinstance(fields, list):
+            raise SpaError(f"OSSIE dataset {dataset_id!r} needs a fields list; nothing was staged")
+        names: set[str] = set()
+        for field in fields:
+            if not isinstance(field, dict):
+                raise SpaError(f"OSSIE dataset {dataset_id!r} has a malformed field")
+            name = field.get("name")
+            expression = field.get("expression")
+            sql = expression.get("sql") if isinstance(expression, dict) else None
+            if (
+                not isinstance(name, str)
+                or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name)
+                or sql != name
+            ):
+                raise SpaError(
+                    f"OSSIE dataset {dataset_id!r} has a computed or invalid field; "
+                    "nothing was staged"
+                )
+            if name.casefold() in {value.casefold() for value in names}:
+                raise SpaError(f"OSSIE dataset {dataset_id!r} repeats field {name!r}")
+            names.add(name)
+        return names
+
+    updates: dict[str, dict[str, Any]] = {}
+    new_count = 0
+    already_present_count = 0
+    relationship_names: set[str] = set()
+    relationship_keys: set[tuple[str, str, tuple[tuple[str, str], ...]]] = set()
+    for relationship in relationships:
+        if not isinstance(relationship, dict):
+            raise SpaError("each OSSIE relationship must be a mapping; nothing was staged")
+        relationship_id = relationship.get("name")
+        if not isinstance(relationship_id, str) or not relationship_id.strip():
+            raise SpaError("OSSIE relationship name must be a non-empty string")
+        if len(relationship_id) > 200:
+            raise SpaError("OSSIE relationship name is longer than 200 characters")
+        if relationship_id.casefold() in relationship_names:
+            raise SpaError(f"OSSIE relationship name {relationship_id!r} is repeated")
+        relationship_names.add(relationship_id.casefold())
+
+        from_id = _safe_id(relationship.get("from"), "relationship from")
+        to_id = _safe_id(relationship.get("to"), "relationship to")
+        if from_id == to_id:
+            raise SpaError(f"relationship {relationship_id!r} cannot join a table to itself")
+        from_table = approved_table(from_id)
+        to_table = approved_table(to_id)
+        from_fields = simple_fields(from_id)
+        to_fields = simple_fields(to_id)
+        from_columns = relationship.get("from_columns")
+        to_columns = relationship.get("to_columns")
+        if (
+            not isinstance(from_columns, list)
+            or not isinstance(to_columns, list)
+            or not from_columns
+            or len(from_columns) != len(to_columns)
+        ):
+            raise SpaError(
+                f"relationship {relationship_id!r} needs non-empty, equally sized column lists"
+            )
+
+        normalized_pairs: list[tuple[str, str]] = []
+        for from_column, to_column in zip(from_columns, to_columns, strict=True):
+            if any(
+                not isinstance(column, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", column)
+                for column in (from_column, to_column)
+            ):
+                raise SpaError(
+                    f"relationship {relationship_id!r} has an unsafe field name; nothing was staged"
+                )
+            from_table_columns = from_table.get("columns")
+            to_table_columns = to_table.get("columns")
+            if (
+                from_column not in from_fields
+                or to_column not in to_fields
+                or not isinstance(from_table_columns, dict)
+                or from_column not in from_table_columns
+                or not isinstance(to_table_columns, dict)
+                or to_column not in to_table_columns
+            ):
+                raise SpaError(
+                    f"relationship {relationship_id!r} references an undeclared simple field"
+                )
+            normalized_pairs.append((from_column, to_column))
+        if len({left.casefold() for left, _ in normalized_pairs}) != len(normalized_pairs) or len(
+            {right.casefold() for _, right in normalized_pairs}
+        ) != len(normalized_pairs):
+            raise SpaError(f"relationship {relationship_id!r} repeats a join column")
+
+        cardinality = relationship.get("cardinality")
+        if cardinality is not None and (
+            not isinstance(cardinality, str)
+            or cardinality not in {"ManyToOne", "OneToMany", "OneToOne"}
+        ):
+            raise SpaError(f"relationship {relationship_id!r} has unsupported cardinality")
+        signature = (from_id, to_id, tuple(normalized_pairs))
+        if signature in relationship_keys:
+            raise SpaError(f"relationship {relationship_id!r} duplicates an existing join")
+        relationship_keys.add(signature)
+
+        from_alias = from_table.get("alias")
+        to_alias = to_table.get("alias")
+        if any(
+            not isinstance(alias, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", alias)
+            for alias in (from_alias, to_alias)
+        ):
+            raise SpaError(
+                f"relationship {relationship_id!r} needs safe aliases on both approved tables"
+            )
+        condition = " AND ".join(
+            f"{from_alias}.{left} = {to_alias}.{right}" for left, right in normalized_pairs
+        )
+        existing_joins = updates.get(from_id, from_table.meta).get("joins") or []
+        if not isinstance(existing_joins, list):
+            raise SpaError(f"KGA table {from_id!r} has an invalid joins list")
+        if any(
+            isinstance(join, dict)
+            and join.get("table") == to_id
+            and join.get("condition") == condition
+            for join in existing_joins
+        ):
+            already_present_count += 1
+            continue
+        table_meta = updates.setdefault(from_id, dict(from_table.meta))
+        table_meta["joins"] = [*existing_joins, {"table": to_id, "condition": condition}]
+        new_count += 1
+
+    pending = {draft.id for draft in review.list_drafts(root)}
+    conflict = sorted(pending & set(updates))
+    if conflict:
+        raise SpaError(
+            "cannot stage relationship updates while table drafts are pending: "
+            + ", ".join(conflict)
+        )
+
+    warnings = [
+        "OSSIE relationship names and cardinality are not stored in KGA; KGA export infers cardinality from declared table grain."
+    ]
+    staged: list[str] = []
+    for table_id, meta in sorted(updates.items()):
+        table = graph.require(table_id, "table")
+        target = table.path.relative_to(graph.root).as_posix()
+        path = review.stage(
+            meta,
+            table.body,
+            target,
+            "update",
+            f"Imported equality joins from Apache OSSIE model {document.get('name', source.stem)}; review before approval",
+            root,
+        )
+        staged.append(str(path))
+    return {
+        "staged_count": len(staged),
+        "paths": staged,
+        "relationship_count": len(relationships),
+        "new_join_count": new_count,
+        "already_present_count": already_present_count,
+        "warnings": warnings if relationships else [],
+    }
