@@ -28,7 +28,32 @@ EXPECTED_BASELINE = {
         "SKILL.md",
     ),
 }
-EXPECTED_SUPPRESSIONS = {"judge": 1, "stats": 1}
+EXPECTED_SUPPRESSED_FINDINGS = {
+    "judge": (
+        {
+            "id": "EA2",
+            "finding": "without asking",
+            "location": {"file": "SKILL.md", "start_line": 48, "start_column": 52},
+            "match_fingerprint": "8dc77d3dce9ba1f2672e813265a1b1a0c8594866ef38a4e978bf4f4451795465",
+            "suppression_reason": (
+                "Reviewed context finding. This phrase describes report clarity; the skill "
+                "requires user confirmation before modelling."
+            ),
+        },
+    ),
+    "stats": (
+        {
+            "id": "EA2",
+            "finding": "No confirmation",
+            "location": {"file": "SKILL.md", "start_line": 26, "start_column": 31},
+            "match_fingerprint": "afca04afeb75db76cbddc1ffb2a73598f31d2d03b5941c69a9de6af31da2733a",
+            "suppression_reason": (
+                "Reviewed context finding. The surrounding text requires an affirmative user "
+                "response before model runs."
+            ),
+        },
+    ),
+}
 
 
 class AuditError(RuntimeError):
@@ -160,12 +185,39 @@ def validate_report(report: dict[str, Any], skill_name: str) -> tuple[int, int]:
         raise AuditError(f"{skill_name}: scanner did not return a SAFE recommendation")
 
     actual_suppressed = report.get("suppressed_count")
-    expected_suppressed = EXPECTED_SUPPRESSIONS.get(skill_name, 0)
-    if actual_suppressed != expected_suppressed or actual_suppressed != len(suppressed):
+    expected_findings = EXPECTED_SUPPRESSED_FINDINGS.get(skill_name, ())
+    expected_suppressed = len(expected_findings)
+    if (
+        type(actual_suppressed) is not int
+        or actual_suppressed != expected_suppressed
+        or actual_suppressed != len(suppressed)
+    ):
         raise AuditError(
             f"{skill_name}: expected {expected_suppressed} reviewed suppression(s), "
             f"found {actual_suppressed!r}"
         )
+    actual_findings = []
+    for item in suppressed:
+        if not isinstance(item, dict):
+            raise AuditError(f"{skill_name}: suppressed finding is not an object")
+        location = item.get("location")
+        if not isinstance(location, dict):
+            raise AuditError(f"{skill_name}: suppressed finding has no location object")
+        actual_findings.append(
+            {
+                "id": item.get("id"),
+                "finding": item.get("finding"),
+                "location": {
+                    "file": location.get("file"),
+                    "start_line": location.get("start_line"),
+                    "start_column": location.get("start_column"),
+                },
+                "match_fingerprint": item.get("match_fingerprint"),
+                "suppression_reason": item.get("suppression_reason"),
+            }
+        )
+    if actual_findings != list(expected_findings):
+        raise AuditError(f"{skill_name}: suppressed findings differ from the reviewed exact set")
     return actual_suppressed, len(ledger)
 
 

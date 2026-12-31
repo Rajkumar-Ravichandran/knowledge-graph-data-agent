@@ -25,7 +25,10 @@ def _load(name: str):
 audit = _load("audit_agent_skills")
 
 
-def _report(*, complete: bool = True, coverage: float = 100.0, issues=None, suppressed=0):
+def _report(
+    *, complete: bool = True, coverage: float = 100.0, issues=None, suppressed_records=None
+):
+    suppressed_records = [] if suppressed_records is None else suppressed_records
     return {
         "execution_successful": True,
         "analysis_completeness": {
@@ -37,8 +40,8 @@ def _report(*, complete: bool = True, coverage: float = 100.0, issues=None, supp
         },
         "risk_assessment": {"recommendation": "SAFE"},
         "issues": [] if issues is None else issues,
-        "suppressed_count": suppressed,
-        "suppressed": [{} for _ in range(suppressed)],
+        "suppressed_count": len(suppressed_records),
+        "suppressed": suppressed_records,
     }
 
 
@@ -100,8 +103,25 @@ def test_report_requires_the_expected_exact_suppressions():
     with pytest.raises(audit.AuditError, match="expected 1 reviewed suppression"):
         audit.validate_report(_report(), "judge")
 
-    assert audit.validate_report(_report(suppressed=1), "judge") == (1, 0)
+    judge = audit.EXPECTED_SUPPRESSED_FINDINGS["judge"]
+    assert audit.validate_report(_report(suppressed_records=list(judge)), "judge") == (1, 0)
     assert audit.validate_report(_report(), "account-health") == (0, 0)
+
+
+def test_report_rejects_a_same_count_suppression_with_changed_identity():
+    finding = dict(audit.EXPECTED_SUPPRESSED_FINDINGS["judge"][0])
+    finding["finding"] = "different finding"
+
+    with pytest.raises(audit.AuditError, match="differ from the reviewed exact set"):
+        audit.validate_report(_report(suppressed_records=[finding]), "judge")
+
+
+def test_report_rejects_boolean_suppression_count():
+    report = _report(suppressed_records=list(audit.EXPECTED_SUPPRESSED_FINDINGS["judge"]))
+    report["suppressed_count"] = True
+
+    with pytest.raises(audit.AuditError, match="expected 1 reviewed suppression"):
+        audit.validate_report(report, "judge")
 
 
 def test_report_keeps_nonfatal_inspection_caveats_visible():
@@ -151,7 +171,13 @@ def test_audit_scans_every_skill_with_a_fail_closed_command(monkeypatch):
         skill_name = Path(command[command.index("scan") + 1]).name
         report_path = Path(command[command.index("--output") + 1])
         report_path.write_text(
-            json.dumps(_report(suppressed=audit.EXPECTED_SUPPRESSIONS.get(skill_name, 0))),
+            json.dumps(
+                _report(
+                    suppressed_records=list(
+                        audit.EXPECTED_SUPPRESSED_FINDINGS.get(skill_name, ())
+                    )
+                )
+            ),
             encoding="utf-8",
         )
         return SimpleNamespace(returncode=0, stdout="", stderr="")
