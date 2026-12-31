@@ -130,9 +130,7 @@ def test_rejects_missing_fields_malformed_json_and_empty_file(tmp_path: Path) ->
         verify_langextract_jsonl(empty)
 
 
-def test_rejects_langextract_input_over_total_size_limit(
-    tmp_path: Path, monkeypatch
-) -> None:
+def test_rejects_langextract_input_over_total_size_limit(tmp_path: Path, monkeypatch) -> None:
     path = tmp_path / "oversized.jsonl"
     path.write_bytes(b" " * 17)
     monkeypatch.setattr(evidence, "MAX_LANGEXTRACT_JSONL_BYTES", 16)
@@ -142,9 +140,7 @@ def test_rejects_langextract_input_over_total_size_limit(
         verify_langextract_jsonl(path)
 
 
-def test_rejects_langextract_record_over_size_limit(
-    tmp_path: Path, monkeypatch
-) -> None:
+def test_rejects_langextract_record_over_size_limit(tmp_path: Path, monkeypatch) -> None:
     path = tmp_path / "oversized-record.jsonl"
     path.write_bytes(b" " * 17 + b"\n")
     monkeypatch.setattr(evidence, "MAX_LANGEXTRACT_JSONL_BYTES", 32)

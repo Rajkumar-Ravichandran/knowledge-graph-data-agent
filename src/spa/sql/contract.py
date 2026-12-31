@@ -380,8 +380,7 @@ def _literal_checks(
             continue
         if value is None:
             warnings.append(
-                f"A string expression for {col.name} could not be checked "
-                "against its known values."
+                f"A string expression for {col.name} could not be checked against its known values."
             )
             continue
         if value in allowed:
