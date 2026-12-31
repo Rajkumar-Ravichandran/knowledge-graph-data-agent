@@ -2,6 +2,7 @@
 
 ## 2026-12-31
 
+- Added a top-level README summary and links for the paired local SQL-skill ablation, with its sample size and limits.
 - Added a read-only Open Code Review integration guide that supplies bundled metric contracts through an allowlisted MCP connection.
 - Documented the unpatched LightGBM advisory in the optional EconML extra and the affected model-loading use case.
 - Applied the project formatter to four existing files so Ruff's format check passes.
