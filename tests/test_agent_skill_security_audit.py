@@ -173,9 +173,7 @@ def test_audit_scans_every_skill_with_a_fail_closed_command(monkeypatch):
         report_path.write_text(
             json.dumps(
                 _report(
-                    suppressed_records=list(
-                        audit.EXPECTED_SUPPRESSED_FINDINGS.get(skill_name, ())
-                    )
+                    suppressed_records=list(audit.EXPECTED_SUPPRESSED_FINDINGS.get(skill_name, ()))
                 )
             ),
             encoding="utf-8",

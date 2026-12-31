@@ -13,6 +13,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+EVAL_ROOT = Path(__file__).resolve().parent
+if str(EVAL_ROOT) not in sys.path:
+    sys.path.insert(0, str(EVAL_ROOT))
+
+from subprocess_env import isolated_python_env  # noqa: E402
 
 from eval.build_skillevaluator_discover_summary import (  # noqa: E402
     _load_rows,
@@ -66,10 +71,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
 
-    env = os.environ.copy()
-    env["PYTHONPATH"] = str(tracebench_src) + (
-        os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else ""
-    )
+    env = isolated_python_env(tracebench_src)
     proc = subprocess.run(
         [
             sys.executable,
