@@ -6,6 +6,7 @@
   definitions for review. It rejects duplicate YAML keys, computed fields, model-level metrics,
   and identifier conflicts. Relationships remain explicit manual follow-up because staged target
   tables are not available during the current per-node approval checks.
+- Regenerated both installable plugin bundles so the command is available in each distribution.
 - Restrict discover-helper subprocess environments to basic operating-system settings and the explicit import root. Do not pass unrelated caller credentials to sibling checkouts.
 - Pin each approved SkillSpector suppression to its finding, source location, fingerprint, and review reason; a matching count alone no longer passes the gate.
 - Clarified that the 70 SkillSpector reference caveats include package paths and runtime placeholders.
