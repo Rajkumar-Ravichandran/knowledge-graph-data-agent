@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+- Correct the Make target reference so the documented setup default matches Python 3.15.
+
 - Include bounded printable MinerU source type, producer version, parse tier, and parse mode in local parse-audit reports when supplied by Middle JSON. This supports run comparison without exposing document content or adding a MinerU dependency.
 - Rebuild the generated plugin and Codex plugin bundles from current sources. Installed copies now include UTC relative-date handling, committed knowledge-graph history, and the updated MinerU audit fields.
 - Resolve implicit relative date windows against the UTC calendar date so host timezone does not change query boundaries.

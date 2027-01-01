@@ -385,7 +385,7 @@ the repository.
 
 | Target | Runs |
 |---|---|
-| `make setup` | Create `.venv` with `$(PYTHON)` (default `python3`) and install `.[dev]` |
+| `make setup` | Create `.venv` with `$(PYTHON)` (default `python3.15`) and install `.[dev]` |
 | `make data` | `spa data generate` |
 | `make lint` | `ruff check .` and `ruff format --check .` |
 | `make test` | `pytest -q` |
