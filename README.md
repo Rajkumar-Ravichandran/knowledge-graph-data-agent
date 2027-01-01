@@ -256,6 +256,7 @@ The demo domain is an example, not a dependency. To point the template at your o
 | `spa kg export-ossie --out FILE` | Export tables, metrics and supported joins as a local Apache Ossie YAML model |
 | `spa kg resolve "<question>" [--json] [--out FILE]` | The mandatory gate: map a question to nodes, tier, window, caveats |
 | `spa kg provenance [--details] [--fail-missing]` / `spa kg source-impact <source-id> [--json]` | Audit citation coverage / list live nodes that cite a source before it changes |
+| `spa kg history <node-id> [--as-of YYYY-MM-DD] [--json]` | Inspect committed node versions and source IDs, or select the latest recorded version on a date |
 | `spa evidence verify-langextract FILE [--require-all-grounded] [--json]` | Check LangExtract JSONL character intervals against the source text embedded in each local record |
 | `spa evidence verify-mineru FILE [--require-full-document] [--json]` | Check MinerU Middle JSON page and block provenance; optionally require a full-document parse |
 | `spa kg change-impact --base REF [--json]` | Parse changed SQL and Python-with-SQL files and list documented metrics that may depend on their tables |
@@ -273,6 +274,12 @@ The demo domain is an example, not a dependency. To point the template at your o
 | `spa cache clear` | Delete cached query results and schemas |
 | `spa new-domain <name>` | Scaffold `knowledge_graph/domains/<name>/` |
 | `spa doctor [--json]` | Check the local setup and print a fix for each problem |
+
+`spa kg history` reads committed Git versions for one current node path. It shows commit
+metadata, the recorded `last_verified` value, source IDs, and a content digest. It does not
+print old node text or change files. `--as-of` selects the latest recorded commit on or before
+the requested date. A commit date is not proof of when a business fact became true, and the
+command does not follow file renames.
 
 ### Portable knowledge graph snapshots
 
