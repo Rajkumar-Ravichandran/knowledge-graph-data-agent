@@ -203,6 +203,11 @@ def _claim(text: str, phrases: list[str]) -> tuple[bool, str, int]:
 _COMPARE = re.compile(r"\b(vs\.?|versus|compared\s+(to|with)|against)\b", re.I)
 
 
+def _utc_today() -> dt.date:
+    """Return the UTC calendar date for relative-period defaults."""
+    return dt.datetime.now(dt.UTC).date()
+
+
 def _month_end(y: int, mon: int) -> dt.date:
     return dt.date(y + (mon == 12), mon % 12 + 1, 1) - dt.timedelta(days=1)
 
@@ -226,7 +231,7 @@ def _windows(
     """Every period named in the text, in order: (position, start, end); plus problems."""
     found: list[tuple[int, str, str]] = []
     problems: list[str] = []
-    reference = as_of or dt.date.today()
+    reference = as_of or _utc_today()
     isos = []
     for m in _ISO.finditer(text):
         try:

@@ -909,7 +909,7 @@
       "source": "src/spa/analytics/stats.py"
     },
     "lib/spa/cli.py": {
-      "sha256": "43ffe406ad707f4b5e169676ae3fac1eac3c0a31bb2f9d84eafb4d69ea4b7de6",
+      "sha256": "e8a79a0b0b4970d15bb864cb4e9a7bb30a14727f073e115aa74f1dec925f0bcc",
       "source": "src/spa/cli.py"
     },
     "lib/spa/crawler/__init__.py": {
@@ -985,7 +985,7 @@
       "source": "src/spa/evals/skill_ablation.py"
     },
     "lib/spa/evidence.py": {
-      "sha256": "7da13c85ae55b98c8ae8391af2eaad875ff2713b0b4117c5f95e9883b65c4953",
+      "sha256": "6aa5d138999a8e9982719405029826f762326ea53115d076938447813fe81876",
       "source": "src/spa/evidence.py"
     },
     "lib/spa/integrations/__init__.py": {
@@ -1024,6 +1024,10 @@
       "sha256": "9a7fb72576899658738617b8d8dc0da7c609860a8890e55dc57c72f347b0198e",
       "source": "src/spa/kg/freshness.py"
     },
+    "lib/spa/kg/history.py": {
+      "sha256": "c1d3d5a7086235ce35ef544a88f8162396a94db3c7918edcf38d7482da3239f3",
+      "source": "src/spa/kg/history.py"
+    },
     "lib/spa/kg/index.py": {
       "sha256": "452935cc44f9ddb6ee5898e5de7c86a93d4b28281d5e6c36d9e57cfab2cbf6ca",
       "source": "src/spa/kg/index.py"
@@ -1041,7 +1045,7 @@
       "source": "src/spa/kg/provenance.py"
     },
     "lib/spa/kg/resolve.py": {
-      "sha256": "f2e525411913e3e9a8798b01a1784a966881571a534bb0eaccc1469c731264b7",
+      "sha256": "9f08c035642dd868a137f964da95fd08f7947af91cc9171db88d24b4386a3295",
       "source": "src/spa/kg/resolve.py"
     },
     "lib/spa/kg/review.py": {

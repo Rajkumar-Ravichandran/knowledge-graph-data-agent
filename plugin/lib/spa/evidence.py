@@ -14,6 +14,7 @@ from spa.errors import SpaError
 MAX_MINERU_JSON_BYTES = 100 * 1024 * 1024
 MAX_LANGEXTRACT_JSONL_BYTES = 100 * 1024 * 1024
 MAX_LANGEXTRACT_RECORD_BYTES = 25 * 1024 * 1024
+MAX_MINERU_PROVENANCE_LENGTH = 128
 
 
 @dataclass(frozen=True)
@@ -69,7 +70,10 @@ class MinerUReport:
 
     schema: str
     schema_version: str
+    file_suffix: str | None
     producer_version: str | None
+    tier: str | None
+    parse_mode: str | None
     full_document: bool | None
     pages: int
     blocks: int
@@ -84,7 +88,10 @@ class MinerUReport:
         return {
             "schema": self.schema,
             "schema_version": self.schema_version,
+            "file_suffix": self.file_suffix,
             "producer_version": self.producer_version,
+            "tier": self.tier,
+            "parse_mode": self.parse_mode,
             "full_document": self.full_document,
             "full_document_required": self.full_document_required,
             "pages": self.pages,
@@ -92,6 +99,16 @@ class MinerUReport:
             "ok": self.ok,
             "findings": [asdict(finding) for finding in self.findings],
         }
+
+
+def _safe_provenance_string(value: Any) -> str | None:
+    """Return bounded printable metadata without terminal control characters."""
+    if not isinstance(value, str):
+        return None
+    value = value.strip()
+    if not value or len(value) > MAX_MINERU_PROVENANCE_LENGTH or not value.isprintable():
+        return None
+    return value
 
 
 def verify_mineru_middle_json(
@@ -195,15 +212,27 @@ def verify_mineru_middle_json(
         findings.append(MinerUFinding("invalid_full_document_flag"))
         full_document = None
     metadata = payload.get("metadata")
+    file_suffix = _safe_provenance_string(
+        metadata.get("file_suffix") if isinstance(metadata, dict) else None
+    )
     producer = metadata.get("producer") if isinstance(metadata, dict) else None
-    producer_version = producer.get("version") if isinstance(producer, dict) else None
-    if not isinstance(producer_version, str):
-        producer_version = None
+    producer_version = _safe_provenance_string(
+        producer.get("version") if isinstance(producer, dict) else None
+    )
+    extensions = payload.get("extensions")
+    mineru = extensions.get("mineru") if isinstance(extensions, dict) else None
+    tier = _safe_provenance_string(mineru.get("tier") if isinstance(mineru, dict) else None)
+    parse_mode = _safe_provenance_string(
+        mineru.get("parse_mode") if isinstance(mineru, dict) else None
+    )
 
     return MinerUReport(
         schema=schema,
         schema_version=version,
+        file_suffix=file_suffix,
         producer_version=producer_version,
+        tier=tier,
+        parse_mode=parse_mode,
         full_document=full_document,
         pages=page_count,
         blocks=block_count,

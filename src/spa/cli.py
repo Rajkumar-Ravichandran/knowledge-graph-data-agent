@@ -483,9 +483,16 @@ def cmd_evidence(a: argparse.Namespace) -> int:
             print(json.dumps(payload, indent=2, sort_keys=True))
         else:
             state = "OK" if report.ok else "FAIL"
+            provenance = [
+                f"source: {report.file_suffix or 'not reported'}",
+                f"producer: {report.producer_version or 'not reported'}",
+                f"tier: {report.tier or 'not reported'}",
+                f"parse mode: {report.parse_mode or 'not reported'}",
+            ]
             print(
                 f"MinerU Middle JSON {report.schema_version}: {report.pages} page(s), "
-                f"{report.blocks} block(s); full document: {report.full_document}; "
+                f"{report.blocks} block(s); {'; '.join(provenance)}; "
+                f"full document: {report.full_document}; "
                 f"{len(report.findings)} finding(s): {state}"
             )
             for finding in report.findings:
