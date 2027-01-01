@@ -296,16 +296,20 @@ supported equality joins, including composite keys, to the Apache Ossie YAML mod
 file must not already exist. Grain metadata in the form `one row per key_a and key_b` or
 `one row per key_a, key_b` exports as a composite primary key.
 The exporter uses no model, API key, network connection or inference step. It records KGA filters,
-join rules and metric checks in a KGA vendor extension. A consumer that ignores this extension
+join rules and metric checks in a KGA vendor extension. Declared alternate unique keys export as
+Ossie `unique_keys` and help determine relationship cardinality. A consumer that ignores this extension
 does not enforce those KGA safeguards. The export targets Ossie core spec `0.3.0.dev0`, which is a
 draft and can change. The exporter reports joins that it cannot represent as portable
 relationships; it keeps their original definitions in the KGA extension. Review the output before
 you give it to another tool.
 
 `spa kg import-ossie ./service.ossie.yaml` stages supported datasets and metrics for normal
-human review. Import accepts simple field-to-column mappings and metrics that include KGA formula
-extensions. It rejects computed fields, model-level metrics, duplicate YAML keys, and name
-conflicts before it writes drafts. It lists relationships as warnings because staged tables are
+human review. Import accepts simple field-to-column mappings, alternate unique keys, and metrics
+that include KGA formula extensions. It rejects computed fields, model-level metrics, duplicate YAML keys, name
+conflicts, and extensions that KGA cannot preserve before it writes drafts. Warnings identify
+other field metadata that KGA does not preserve. If a staging write fails, it removes drafts
+written by that import batch. It lists
+relationships as warnings because staged tables are
 not yet visible to each other's validation. After all referenced table drafts are approved, stage
 their relationships as table-update drafts:
 
@@ -316,7 +320,8 @@ spa kg import-ossie-relationships ./service.ossie.yaml
 This second pass accepts equality joins between simple fields on approved KGA tables whose source
 names match the OSSIE datasets. It rejects missing tables, fields, aliases, duplicate keys, and
 computed fields before it writes drafts. KGA stores joins as conditions, not OSSIE relationship
-names or cardinality; export infers cardinality from the declared table grain. Review each staged
+names or cardinality; export infers cardinality from the declared table grain and alternate unique
+keys. Review each staged
 update and its join condition before approval. Neither command approves definitions automatically.
 Ossie `0.3.0.dev0` remains a draft standard, so review the source and every generated draft.
 

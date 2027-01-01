@@ -1,5 +1,11 @@
 # Changelog
 
+## 2027-01-01
+
+- Preserve OSSIE alternate unique keys on import and export, and use declared unique keys when the exporter infers relationship cardinality.
+- Reject nonportable extensions that the OSSIE importer cannot preserve, and report other unsupported field metadata.
+- Roll back drafts from an OSSIE import batch when a later staging write fails.
+
 ## 2026-12-31
 
 - Added a second-pass OSSIE relationship importer. It stages equality joins as KGA table-update drafts after the referenced tables are approved, checks every referenced field and source, and reports relationship names and cardinality that KGA cannot preserve.

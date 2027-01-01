@@ -232,6 +232,34 @@ def check_node(
     if node.type == "table":
         if problem := _date_column_error(meta.get("date_column"), node, field="date_column"):
             err(problem)
+        unique_keys = meta.get("unique_keys")
+        if unique_keys is not None:
+            columns = meta.get("columns")
+            declared = (
+                {str(name).casefold() for name in columns} if isinstance(columns, dict) else set()
+            )
+            if not isinstance(unique_keys, list):
+                err("`unique_keys` must be a list of non-empty column lists")
+            else:
+                seen_keys: set[frozenset[str]] = set()
+                for index, key in enumerate(unique_keys, start=1):
+                    if not isinstance(key, list) or not key:
+                        err(f"`unique_keys[{index}]` must be a non-empty list of column names")
+                        continue
+                    if any(not isinstance(name, str) for name in key):
+                        err(f"`unique_keys[{index}]` contains an undeclared or invalid column")
+                        continue
+                    names = [name.casefold() for name in key]
+                    if any(name not in declared for name in names):
+                        err(f"`unique_keys[{index}]` contains an undeclared or invalid column")
+                        continue
+                    if len(set(names)) != len(names):
+                        err(f"`unique_keys[{index}]` repeats a column")
+                        continue
+                    signature = frozenset(names)
+                    if signature in seen_keys:
+                        warn(f"`unique_keys[{index}]` duplicates another unique key")
+                    seen_keys.add(signature)
         for j in meta.get("joins") or []:
             if not isinstance(j, dict) or "table" not in j or "condition" not in j:
                 err("each join needs `table` and `condition` (not `on`: YAML reads it as true)")
