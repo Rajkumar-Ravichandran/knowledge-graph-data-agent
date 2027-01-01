@@ -278,7 +278,8 @@ The demo domain is an example, not a dependency. To point the template at your o
 `spa kg history` reads committed Git versions for one current node path. It shows commit
 metadata, the recorded `last_verified` value, source IDs, and a content digest. It does not
 print old node text or change files. `--as-of` selects the latest recorded commit on or before
-the requested date. A commit date is not proof of when a business fact became true, and the
+the requested date, using UTC day boundaries so the result does not depend on the machine's
+timezone. A commit date is not proof of when a business fact became true, and the
 command does not follow file renames.
 
 ### Portable knowledge graph snapshots
