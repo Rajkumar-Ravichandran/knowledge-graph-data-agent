@@ -2,6 +2,7 @@
 
 ## 2027-01-01
 
+- Resolve implicit relative date windows against the UTC calendar date so host timezone does not change query boundaries.
 - Add read-only `spa kg history` to inspect committed versions of a knowledge-graph node, including source IDs and `last_verified` metadata. Add an as-of commit lookup, bounded output, JSON support, and tests. The command does not expose prior node text or treat Git dates as business-effective dates.
 - Make `spa kg history --as-of` use explicit UTC day boundaries so the same query returns the same snapshot on machines in different timezones.
 - Skill-ablation reports now include a separate prompt-and-seed bootstrap interval when the run has at least 10 prompts and 10 seeds. The report keeps the seed-only interval and explains the limits of both estimates.

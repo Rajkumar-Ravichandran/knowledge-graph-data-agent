@@ -64,6 +64,14 @@ def test_relative_periods_resolve_against_reference_date(text, window):
     assert _dates(text, as_of=dt.date(2026, 1, 1)) == window
 
 
+def test_implicit_relative_period_uses_utc_reference_date(monkeypatch):
+    from spa.kg import resolve as resolver
+
+    monkeypatch.setattr(resolver, "_utc_today", lambda: dt.date(2026, 1, 1))
+
+    assert resolver._dates("last 7 days") == ("2025-12-26", "2026-01-01")
+
+
 def test_definition_question_is_tier_1(graph):
     r = resolve("What is AHT?", graph)
     assert r.tier == 1 and r.metrics == ["aht_minutes"] and not r.needs_clarification
