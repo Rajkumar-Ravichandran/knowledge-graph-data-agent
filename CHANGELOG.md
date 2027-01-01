@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+- Skill-ablation reports now include a separate prompt-and-seed bootstrap interval when the run has at least 10 prompts and 10 seeds. The report keeps the seed-only interval and explains the limits of both estimates.
+
 - Rebuilt both generated agent bundles after OSSIE importer changes. Their packaged importer and validator now match the reviewed source files.
 - Preserve OSSIE alternate unique keys on import and export, and use declared unique keys when the exporter infers relationship cardinality.
 - Reject nonportable extensions that the OSSIE importer cannot preserve, and report other unsupported field metadata.
