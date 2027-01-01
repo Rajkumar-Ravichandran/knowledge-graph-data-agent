@@ -8,6 +8,7 @@ import os
 import shutil
 import sys
 import tempfile
+from datetime import date
 from pathlib import Path
 
 from spa.errors import SpaError
@@ -290,6 +291,47 @@ def cmd_kg(a: argparse.Namespace) -> int:
                 print(f"  {node.id} ({node.type}; verified {verified}) — {node.path}")
             if not nodes:
                 print("  No live nodes cite this source.")
+        return 0
+    if a.kg_cmd == "history":
+        from spa.kg.history import node_history
+
+        graph = load_graph()
+        node = graph.require(a.node_id)
+        as_of = None
+        if a.as_of:
+            try:
+                as_of = date.fromisoformat(a.as_of)
+            except ValueError as exc:
+                raise SpaError("--as-of must use YYYY-MM-DD format") from exc
+        report = node_history(node.path, as_of=as_of, limit=a.limit)
+        if a.json:
+            print(json.dumps(report, indent=2, sort_keys=True))
+            return 0
+        if as_of:
+            snapshot = report["snapshot"]
+            if snapshot is None:
+                print(f"No committed version of {a.node_id} exists on or before {as_of}.")
+            else:
+                print(f"{a.node_id} as of {as_of}: {snapshot['commit'][:12]}")
+                print(f"  Committed: {snapshot['committed_at']}")
+                print(f"  Change: {snapshot['subject']}")
+                print(f"  Last verified: {snapshot.get('last_verified') or 'not recorded'}")
+                sources = snapshot.get("source_ids") or []
+                print(f"  Source IDs: {', '.join(sources) if sources else 'none recorded'}")
+        else:
+            print(f"Committed versions for {a.node_id} ({report['node_path']}):")
+            for item in report["history"]:
+                sources = item.get("source_ids") or []
+                print(f"  {item['committed_at']}  {item['commit'][:12]}  {item['subject']}")
+                print(
+                    f"    last_verified={item.get('last_verified') or 'not recorded'}; "
+                    f"sources={','.join(sources) if sources else 'none'}"
+                )
+            if not report["history"]:
+                print("  No committed versions found.")
+            if report["history_truncated"]:
+                print(f"  Showing the newest {a.limit} versions; use --limit to show more.")
+        print(f"Note: {report['limitation']}")
         return 0
     if a.kg_cmd == "change-impact":
         from spa.kg.change_impact import analyze_change_impact
@@ -900,6 +942,19 @@ def build_parser() -> argparse.ArgumentParser:
     source_impact.add_argument(
         "--json", action="store_true", help="print a machine-readable report"
     )
+    history = ksub.add_parser(
+        "history", help="inspect committed versions and source IDs for one KG node"
+    )
+    history.add_argument("node_id", help="current knowledge-graph node ID")
+    history.add_argument(
+        "--as-of",
+        metavar="YYYY-MM-DD",
+        help="show the latest committed version on or before this date",
+    )
+    history.add_argument(
+        "--limit", type=_positive_int, default=20, help="maximum versions to list (1-100)"
+    )
+    history.add_argument("--json", action="store_true", help="print a machine-readable report")
     change_impact = ksub.add_parser(
         "change-impact",
         help="map changed SQL files to documented tables and potential metric impact",
