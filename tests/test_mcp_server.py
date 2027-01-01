@@ -6,6 +6,7 @@ import datetime as dt
 import json
 import os
 import time
+from unittest.mock import patch
 
 import pytest
 import yaml
@@ -515,7 +516,6 @@ def test_stage_update_defaults_to_live_path(store, kg):
 
 
 def test_build_server_registers_every_tool(store, kg):
-    pytest.importorskip("mcp")
     from mcp_server import server as srv
 
     registered = {}
@@ -535,21 +535,32 @@ def test_build_server_registers_every_tool(store, kg):
     srv._sdk_server_class = lambda: FakeSDK
     try:
         srv.build_server(store, kg)
+        assert set(registered) == {t["name"] for t in tools.available_tools(store)}
+        out = json.loads(registered["kg_get_metric_context"][0](metric="rr"))
+        assert out["metric"]["id"] == "resolution_rate"
+        bounded = json.loads(
+            registered["kg_get_metric_context"][0](
+                metric="rr", query="customer support channels", max_chars=100000
+            )
+        )
+        assert bounded["budget"]["max_chars"] == 100000
+        assert bounded["budget"]["query_aware"] is True
+        assert (
+            json.loads(registered["kg_search"][0](query="rr", type=None))[0]["id"]
+            == "resolution_rate"
+        )
+        path = json.loads(
+            registered["kg_explain_path"][0](source="resolution_rate", target="tickets")
+        )
+        assert path["found"] is True
+
+        store.read_only = True
+        registered.clear()
+        srv.build_server(store, kg)
+        assert "kg_stage_draft" not in registered
+        assert set(registered) == {t["name"] for t in tools.available_tools(store)}
     finally:
         srv._sdk_server_class = srv_cls
-    assert set(registered) == {t["name"] for t in tools.available_tools(store)}
-    out = json.loads(registered["kg_get_metric_context"][0](metric="rr"))
-    assert out["metric"]["id"] == "resolution_rate"
-    bounded = json.loads(
-        registered["kg_get_metric_context"][0](
-            metric="rr", query="customer support channels", max_chars=100000
-        )
-    )
-    assert bounded["budget"]["max_chars"] == 100000
-    assert bounded["budget"]["query_aware"] is True
-    assert (
-        json.loads(registered["kg_search"][0](query="rr", type=None))[0]["id"] == "resolution_rate"
-    )
 
 
 def test_real_sdk_server_builds(store, kg):
@@ -564,6 +575,30 @@ def test_list_tools_cli_needs_no_sdk(capsys):
 
     assert main(["--list-tools"]) == 0
     assert "kg_get_metric_context" in capsys.readouterr().out
+    assert main(["--list-tools", "--read-only"]) == 0
+    readonly_tools = json.loads(capsys.readouterr().out)
+    assert "kg_stage_draft" not in {tool["name"] for tool in readonly_tools}
+
+
+def test_read_only_cli_mode_hides_draft_tool_and_rejects_writes(store, kg):
+    from mcp_server import server
+
+    with (
+        patch.object(server, "make_store", return_value=store),
+        patch.object(server, "build_server") as build_server,
+    ):
+        build_server.return_value.run.return_value = None
+        assert server.main(["--read-only", "--kg-root", str(kg)]) == 0
+
+    assert store.read_only is True
+    assert "kg_stage_draft" not in {item["name"] for item in tools.available_tools(store)}
+    result = tools.call_tool(
+        store,
+        "kg_stage_draft",
+        {"type": "finding", "id": "blocked", "body": "draft", "evidence": "test"},
+        kg,
+    )
+    assert result == {"error": "this knowledge graph is read-only"}
 
 
 def test_verified_bundle_store_is_read_only_and_exposes_digest(kg, tmp_path):
@@ -586,7 +621,7 @@ def test_verified_bundle_store_is_read_only_and_exposes_digest(kg, tmp_path):
             "kg_stage_draft",
             {"type": "finding", "id": "new_finding", "body": "draft", "evidence": "test"},
             store.root,
-        ) == {"error": "this knowledge graph is a read-only bundle snapshot"}
+        ) == {"error": "this knowledge graph is read-only"}
         assert store.search("resolution rate")[0]["id"] == "resolution_rate"
     finally:
         store.close()

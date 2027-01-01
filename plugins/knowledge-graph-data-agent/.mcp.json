@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "spa_kg": {
+      "command": "bash",
+      "args": [
+        "./scripts/spa-mcp"
+      ],
+      "cwd": "."
+    }
+  }
+}

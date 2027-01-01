@@ -136,6 +136,10 @@ def build_server(store: BaseStore, kg_root: Path):
         return run("kg_neighbors", id=id, depth=depth, relationship=relationship)
 
     @register
+    def kg_explain_path(source: str, target: str, max_depth: int = 6) -> str:
+        return run("kg_explain_path", source=source, target=target, max_depth=max_depth)
+
+    @register
     def kg_list_by_type(type: str) -> str:
         return run("kg_list_by_type", type=type)
 
@@ -149,26 +153,28 @@ def build_server(store: BaseStore, kg_root: Path):
         def kg_bundle_info() -> str:
             return run("kg_bundle_info")
 
-    @register
-    def kg_stage_draft(
-        type: str,
-        id: str,
-        body: str,
-        evidence: str,
-        fields: dict[str, Any] | None = None,
-        change_type: str = "new",
-        target_node: str | None = None,
-    ) -> str:
-        return run(
-            "kg_stage_draft",
-            type=type,
-            id=id,
-            body=body,
-            evidence=evidence,
-            fields=fields,
-            change_type=change_type,
-            target_node=target_node,
-        )
+    if "kg_stage_draft" in descriptions:
+
+        @register
+        def kg_stage_draft(
+            type: str,
+            id: str,
+            body: str,
+            evidence: str,
+            fields: dict[str, Any] | None = None,
+            change_type: str = "new",
+            target_node: str | None = None,
+        ) -> str:
+            return run(
+                "kg_stage_draft",
+                type=type,
+                id=id,
+                body=body,
+                evidence=evidence,
+                fields=fields,
+                change_type=change_type,
+                target_node=target_node,
+            )
 
     if "kg_cypher" in descriptions:
 
@@ -188,6 +194,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--kg-root", type=Path, default=None, help="default: $SPA_KG_ROOT or ./knowledge_graph"
     )
+    ap.add_argument(
+        "--read-only",
+        action="store_true",
+        help="hide draft-writing tools and reject draft writes for this session",
+    )
     ap.add_argument("--list-tools", action="store_true", help="print tool specs as JSON and exit")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, stream=sys.stderr, format="%(name)s %(message)s")
@@ -195,7 +206,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.bundle and args.backend != "markdown":
         ap.error("--bundle cannot be combined with --backend neo4j")
     if args.list_tools:
-        print(json.dumps(TOOL_SPECS, indent=1))
+        listed = [
+            spec for spec in TOOL_SPECS if not args.read_only or spec["name"] != "kg_stage_draft"
+        ]
+        print(json.dumps(listed, indent=1))
         return 0
     if args.bundle:
         store = BundleStore(args.bundle)
@@ -207,7 +221,14 @@ def main(argv: list[str] | None = None) -> int:
     else:
         kg_root = Path(args.kg_root or default_kg_root())
         store = make_store(args.backend, kg_root)
-        log.info("serving %s backend over %s", store.backend, kg_root)
+        if args.read_only:
+            store.read_only = True
+        log.info(
+            "serving %s backend over %s%s",
+            store.backend,
+            kg_root,
+            " (read-only)" if args.read_only else "",
+        )
     try:
         build_server(store, kg_root).run("stdio")
     finally:

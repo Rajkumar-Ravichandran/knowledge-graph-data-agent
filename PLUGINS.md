@@ -26,10 +26,12 @@ Add this GitHub repository as a Codex plugin marketplace, then install
 Run `python scripts/build_codex_plugin.py` to build the package, or add
 `python scripts/build_codex_plugin.py --check` to a local review before you publish changes.
 
-The plugin exposes skills only. It does not start the MCP server or connect to a cloud API.
-It includes the synthetic Acme Support knowledge graph. It does not include customer data,
-credentials or a production database. Some optional skills can use external services when
-you configure and invoke them.
+The plugin includes the synthetic Acme Support knowledge graph and starts its MCP server
+locally in read-only mode. It does not connect to a cloud API. The server exposes graph
+search, metric context, node, relationship, and graph-stat tools. It hides draft-writing
+tools and does not include customer data, credentials, or a production database. First MCP
+startup installs the optional MCP SDK into the plugin's managed Python environment. The
+plugin requires a local executor; hosted threads do not run its MCP server.
 
 ## Recommended companions
 

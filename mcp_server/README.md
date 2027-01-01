@@ -20,8 +20,12 @@ Markdown is the system of record. The Neo4j graph is a disposable cache rebuilt 
 ```bash
 pip install mcp                               # the MCP Python SDK (1.x or 2.x)
 python -m mcp_server                          # markdown backend, stdio transport
+python -m mcp_server --read-only              # hide and reject staged-draft writes
 python -m mcp_server --list-tools             # print tool specs (no SDK needed)
 ```
+
+`--read-only` removes `kg_stage_draft` from tool discovery and rejects direct calls to it. The
+Codex plugin always starts the bundled synthetic graph with this flag.
 
 Register it with your MCP client. `.mcp.json.example` at the repo root has a ready entry:
 

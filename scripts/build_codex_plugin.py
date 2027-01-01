@@ -19,6 +19,15 @@ PLUGIN_NAME = "knowledge-graph-data-agent"
 GENERATOR = "scripts/build_codex_plugin.py"
 MANIFEST_NAME = "MANIFEST.json"
 MARKETPLACE = REPO / ".agents" / "plugins" / "marketplace.json"
+MCP_SERVER_FILES = (
+    "mcp_server/__init__.py",
+    "mcp_server/__main__.py",
+    "mcp_server/context_pack.py",
+    "mcp_server/kgstore.py",
+    "mcp_server/server.py",
+    "mcp_server/staging.py",
+    "mcp_server/tools.py",
+)
 
 sys.path.insert(0, str(REPO / "scripts"))
 import build_plugin  # noqa: E402
@@ -104,13 +113,16 @@ Add this GitHub repository as a Codex plugin marketplace. Then install
 
 ## Local use and limits
 
-- The plugin exposes skills. It does not start an MCP server or connect to a cloud API.
+- The plugin starts a local, read-only MCP server over its bundled synthetic knowledge graph.
+- The server hides draft-writing tools. It does not connect to a cloud API.
+- The plugin requires a local executor. Hosted threads do not run its local MCP server.
 - The bundle includes a synthetic Acme Support knowledge graph for offline practice.
 - No API key is needed for the bundled example. Some optional skills can use external
   services only when you configure and invoke them.
 - The plugin does not include a production database, credentials, or customer data.
 - Review each skill before use. Skills can run local commands when the user requests them.
 - The first CLI use may install the declared Python runtime dependencies.
+- First MCP startup also installs the optional `mcp` dependency into the managed local Python environment.
 
 The package is generated from `skills/`, `agents/`, `knowledge_graph/`, `src/spa/`, and
 the approved runtime scripts. Do not edit this directory by hand. Run
@@ -142,7 +154,33 @@ def assemble(out: Path, repo: Path = REPO) -> dict[str, Any]:
             shutil.copy2(source, destination)
             copied_sources[relative] = entry["source"]
 
+    for relative in (*MCP_SERVER_FILES, "scripts/spa-mcp"):
+        source = repo / relative
+        if source.is_symlink() or not source.is_file():
+            raise ValueError(f"required MCP source is missing or unsafe: {relative}")
+        destination = out / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, destination)
+        if relative == "scripts/spa-mcp":
+            destination.chmod(0o755)
+        copied_sources[relative] = relative
+
+    mcp_config = {
+        "mcpServers": {
+            "spa_kg": {
+                "command": "bash",
+                "args": ["./scripts/spa-mcp"],
+                "cwd": ".",
+            }
+        }
+    }
+    mcp_path = out / ".mcp.json"
+    mcp_path.write_text(json.dumps(mcp_config, indent=2) + "\n", encoding="utf-8")
+    copied_sources[".mcp.json"] = "generated"
+
     metadata = _plugin_metadata(repo)
+    metadata["mcpServers"] = "./.mcp.json"
+    metadata["requires_local_executor"] = True
     metadata_path = out / ".codex-plugin" / "plugin.json"
     metadata_path.parent.mkdir(parents=True, exist_ok=True)
     metadata_path.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")

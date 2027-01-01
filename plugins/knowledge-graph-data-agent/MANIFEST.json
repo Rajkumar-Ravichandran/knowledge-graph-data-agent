@@ -5,7 +5,11 @@
   "version": "0.1.0",
   "files": {
     ".codex-plugin/plugin.json": {
-      "sha256": "afad91a111f3928bddd06ae7249e1d830879f1df5ea336bfc16bb081c38d7f0e",
+      "sha256": "42f2ecf903cb863ec4bb1233a9650644a71553d7a2c930397408eb401224bbb4",
+      "source": "generated"
+    },
+    ".mcp.json": {
+      "sha256": "2f4a6f80a818825ea3d64d93328c76ea2fd6c25c6e6e047e24364bffafdf8e66",
       "source": "generated"
     },
     "AGENTS.md": {
@@ -13,7 +17,7 @@
       "source": "AGENTS.md"
     },
     "README.md": {
-      "sha256": "3c95ba60f8cbd976289a580ef5d30da86609318e36c475774918f34ee8182a97",
+      "sha256": "cfd4ef192d65484f8a2cf0c70361ffb13c8a2c1f437903bba6aa427e8612ec31",
       "source": "generated"
     },
     "agents/analyst.md": {
@@ -1160,6 +1164,34 @@
       "sha256": "7cc730713eb1494c69ae7c40719fd11728fe09da3b553aa53b7ccb8ada041632",
       "source": "src/spa/voc/trending.py"
     },
+    "mcp_server/__init__.py": {
+      "sha256": "673b7e8673b5cdae3ac2153772429ab3bb040fb2cb4a3afb2106293b110bae18",
+      "source": "mcp_server/__init__.py"
+    },
+    "mcp_server/__main__.py": {
+      "sha256": "b247096c88f27ebcfa9809b921d6b5799f819c9805a1cb3e5a94a5da056ff9c3",
+      "source": "mcp_server/__main__.py"
+    },
+    "mcp_server/context_pack.py": {
+      "sha256": "6d8fdeb12b31730d558f6e2192957fa0762670c34d94f4e97db1c0d6f2a83575",
+      "source": "mcp_server/context_pack.py"
+    },
+    "mcp_server/kgstore.py": {
+      "sha256": "1f007227c4f318587d687b6fd86da55da96199321d993ca43e4423685e43c995",
+      "source": "mcp_server/kgstore.py"
+    },
+    "mcp_server/server.py": {
+      "sha256": "535b8cbc4412883b013f8809df6733ebc8a7459be557cc4972c0d1ef9a74db27",
+      "source": "mcp_server/server.py"
+    },
+    "mcp_server/staging.py": {
+      "sha256": "bd97393e255f2af19d88c9be6cd4c8b872e257322bd2def70b385a72d098226f",
+      "source": "mcp_server/staging.py"
+    },
+    "mcp_server/tools.py": {
+      "sha256": "15239459ecc8d07e25e97e143ab32c425c60951b12b1b34e26247a023f7f8fc3",
+      "source": "mcp_server/tools.py"
+    },
     "scripts/check_freshness.py": {
       "sha256": "35db7e817e7d4a828cfe6777b649b7df25e30647a1cabd640f1e7f5bfec05230",
       "source": "scripts/check_freshness.py"
@@ -1187,6 +1219,10 @@
     "scripts/spa": {
       "sha256": "b01e72d5bbcf7e87c78a48c4f8e83728d5bd91b97a0df5d7594e9714a4f68581",
       "source": "generated"
+    },
+    "scripts/spa-mcp": {
+      "sha256": "dee470bf91cf5a2f5c95bae15e99e053a3d91046d11ff7f30ea084e03a3a2ad4",
+      "source": "scripts/spa-mcp"
     },
     "scripts/spa-python": {
       "sha256": "02853c0d82d6ae65cceaa6f5ed7d12aa5028a8a6a33300782fc9b0e7d73d44dc",

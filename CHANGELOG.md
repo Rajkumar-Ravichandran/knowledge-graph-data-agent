@@ -29,6 +29,7 @@
 - Applied the project formatter to four existing files so Ruff's format check passes.
 - Updated an RCA judge attack test to target the current joint-dimension output and avoid a stale text pattern.
 - Regenerated the 334-file installable plugin and 323-file Codex plugin bundles from source, including TinyASR, MinerU, BigQuery, and other current changes.
+- Bundle a local read-only MCP server with the Codex plugin. Keep draft-writing tools disabled, require a local executor, verify the packaged launcher, and document the first-run MCP SDK install.
 
 ## 2026-12-30
 

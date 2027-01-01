@@ -211,7 +211,7 @@ def call_tool(store: BaseStore, name: str, args: Any, kg_root: Path) -> Any:
     spec = next((t for t in available_tools(store) if t["name"] == name), None)
     if spec is None:
         if name == "kg_stage_draft" and getattr(store, "read_only", False):
-            return {"error": "this knowledge graph is a read-only bundle snapshot"}
+            return {"error": "this knowledge graph is read-only"}
         return {"error": f"unknown tool {name!r}"}
     error = _schema_error(spec, args)
     if error:
