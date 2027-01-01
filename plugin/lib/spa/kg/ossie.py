@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import os
 import re
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +15,7 @@ from sqlglot import exp
 
 from spa.errors import SpaError
 from spa.kg.loader import Graph, Node, load_graph
+from spa.paths import KG_ROOT
 
 OSSIE_VERSION = "0.3.0.dev0"
 KGA_EXTENSION = "Rajkumar-Ravichandran/knowledge-graph-data-agent"
@@ -45,6 +47,39 @@ def _grain_keys(node: Node) -> tuple[str, ...] | None:
     if len(set(keys)) != len(keys):
         return None
     return keys
+
+
+def _declared_unique_keys(node: Node) -> set[frozenset[str]]:
+    """Return valid declared keys for relationship cardinality inference."""
+    columns = node.get("columns")
+    if not isinstance(columns, dict):
+        return set()
+    valid_names = {name.casefold() for name in columns if isinstance(name, str)}
+    keys: set[frozenset[str]] = set()
+    grain = _grain_keys(node)
+    if grain is not None and {name.casefold() for name in grain} <= valid_names:
+        keys.add(frozenset(name.casefold() for name in grain))
+    raw_keys = node.get("unique_keys")
+    if isinstance(raw_keys, list):
+        for key in raw_keys:
+            normalized = _normalize_unique_key(key, columns)
+            if normalized is not None:
+                keys.add(frozenset(name.casefold() for name in normalized))
+    return keys
+
+
+def _normalize_unique_key(value: Any, columns: dict[str, Any]) -> list[str] | None:
+    if not isinstance(value, list) or not value:
+        return None
+    by_casefold = {name.casefold(): name for name in columns if isinstance(name, str)}
+    if any(not isinstance(name, str) or name.casefold() not in by_casefold for name in value):
+        return None
+    normalized = [by_casefold[name.casefold()] for name in value]
+    return normalized if len({name.casefold() for name in normalized}) == len(normalized) else None
+
+
+def _valid_unique_key(value: Any, columns: dict[str, Any]) -> bool:
+    return _normalize_unique_key(value, columns) is not None
 
 
 def _metric_expression(metric: Node, table: Node) -> str:
@@ -92,6 +127,35 @@ def _split_join_condition(condition: str) -> list[tuple[exp.Column, exp.Column]]
         return True
 
     return equalities if visit(parsed) else None
+
+
+def _has_join_pairs(
+    joins: list[Any], source: Node, target: Node, expected: list[tuple[str, str]]
+) -> bool:
+    """Match a KGA join by table and equality pairs, independent of operand order."""
+    source_alias = source.get("alias")
+    target_alias = target.get("alias")
+    for join in joins:
+        if not isinstance(join, dict) or join.get("table") != target.id:
+            continue
+        condition = join.get("condition")
+        if not isinstance(condition, str):
+            continue
+        parsed_pairs = _split_join_condition(condition)
+        if parsed_pairs is None or len(parsed_pairs) != len(expected):
+            continue
+        normalized: list[tuple[str, str]] = []
+        for left, right in parsed_pairs:
+            if left.table == source_alias and right.table == target_alias:
+                normalized.append((left.name, right.name))
+            elif left.table == target_alias and right.table == source_alias:
+                normalized.append((right.name, left.name))
+            else:
+                normalized = []
+                break
+        if len(normalized) == len(expected) and set(normalized) == set(expected):
+            return True
+    return False
 
 
 def _relationships(tables: list[Node]) -> tuple[list[dict[str, Any]], list[str]]:
@@ -173,10 +237,12 @@ def _relationships(tables: list[Node]) -> tuple[list[dict[str, Any]], list[str]]
         from_table, to_table = by_id[from_id], by_id[to_id]
         from_columns = [pair[0] for pair in column_pairs]
         to_columns = [pair[1] for pair in column_pairs]
-        from_grain = _grain_keys(from_table)
-        to_grain = _grain_keys(to_table)
-        from_unique = from_grain is not None and set(from_grain) == set(from_columns)
-        to_unique = to_grain is not None and set(to_grain) == set(to_columns)
+        from_unique = frozenset(name.casefold() for name in from_columns) in _declared_unique_keys(
+            from_table
+        )
+        to_unique = frozenset(name.casefold() for name in to_columns) in _declared_unique_keys(
+            to_table
+        )
         if from_unique and to_unique:
             cardinality = "OneToOne"
         elif to_unique:
@@ -212,6 +278,7 @@ def build_ossie_document(graph: Graph) -> tuple[dict[str, Any], list[str]]:
     if not tables:
         raise SpaError("cannot export an empty graph: no table nodes were found")
     datasets: list[dict[str, Any]] = []
+    warnings: list[str] = []
     for table in tables:
         columns = table.get("columns")
         if not isinstance(columns, dict) or not columns:
@@ -223,8 +290,26 @@ def build_ossie_document(graph: Graph) -> tuple[dict[str, Any], list[str]]:
             "fields": [],
         }
         keys = _grain_keys(table)
-        if keys is not None and all(key in columns for key in keys):
-            dataset["primary_key"] = list(keys)
+        normalized_primary_key = (
+            _normalize_unique_key(list(keys), columns) if keys is not None else None
+        )
+        if normalized_primary_key is not None:
+            dataset["primary_key"] = normalized_primary_key
+        declared_unique_keys = table.get("unique_keys")
+        if declared_unique_keys is not None:
+            if not isinstance(declared_unique_keys, list):
+                warnings.append(f"table {table.id}: skipped malformed unique_keys metadata")
+            else:
+                valid_unique_keys = []
+                for index, key in enumerate(declared_unique_keys, start=1):
+                    if _valid_unique_key(key, columns):
+                        valid_unique_keys.append(_normalize_unique_key(key, columns) or key)
+                    else:
+                        warnings.append(
+                            f"table {table.id}: skipped invalid unique key definition {index}"
+                        )
+                if valid_unique_keys:
+                    dataset["unique_keys"] = valid_unique_keys
         date_column = table.get("date_column")
         if isinstance(date_column, str):
             date_name = date_column.rsplit(".", 1)[-1]
@@ -307,7 +392,8 @@ def build_ossie_document(graph: Graph) -> tuple[dict[str, Any], list[str]]:
         if "metrics" in dataset:
             dataset["metrics"].sort(key=lambda item: item["name"])
 
-    relationships, warnings = _relationships(tables)
+    relationships, relationship_warnings = _relationships(tables)
+    warnings.extend(relationship_warnings)
     document = {
         "version": OSSIE_VERSION,
         "name": "service_performance",
@@ -378,24 +464,95 @@ def _unique_yaml_load(text: str) -> Any:
     return yaml.load(text, Loader=UniqueLoader)
 
 
-def _extension_data(item: dict[str, Any], vendor: str) -> dict[str, Any]:
+def _checked_kga_extension(
+    item: dict[str, Any], label: str, supported_keys: set[str]
+) -> dict[str, Any]:
     extensions = item.get("nonportable_extensions", [])
     if not isinstance(extensions, list):
-        return {}
+        raise SpaError(f"{label} nonportable_extensions must be a list; nothing was staged")
+    kga_data: list[dict[str, Any]] = []
     for extension in extensions:
         if (
-            isinstance(extension, dict)
-            and extension.get("vendor_name") == vendor
-            and isinstance(extension.get("data"), dict)
+            not isinstance(extension, dict)
+            or not isinstance(extension.get("vendor_name"), str)
+            or not isinstance(extension.get("data"), dict)
         ):
-            return extension["data"]
-    return {}
+            raise SpaError(f"{label} has a malformed nonportable extension; nothing was staged")
+        if extension["vendor_name"] != KGA_EXTENSION:
+            raise SpaError(
+                f"{label} has an unsupported nonportable extension that KGA cannot preserve; "
+                "nothing was staged"
+            )
+        kga_data.append(extension["data"])
+    if len(kga_data) > 1:
+        raise SpaError(f"{label} has multiple KGA extensions; nothing was staged")
+    data = kga_data[0] if kga_data else {}
+    unknown = sorted(set(data) - supported_keys)
+    if unknown:
+        raise SpaError(
+            f"{label} has unsupported KGA extension keys "
+            + ", ".join(unknown)
+            + "; nothing was staged"
+        )
+    return data
 
 
 def _safe_id(value: object, label: str) -> str:
     if not isinstance(value, str) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", value):
         raise SpaError(f"{label} must be a lowercase KGA node id: {value!r}")
     return value
+
+
+def _canonical_key(value: Any, fields: dict[str, str], label: str) -> list[str]:
+    if not isinstance(value, list) or not value:
+        raise SpaError(f"{label} must be a non-empty list of dataset fields")
+    resolved: list[str] = []
+    for field in value:
+        if not isinstance(field, str) or field.casefold() not in fields:
+            raise SpaError(f"{label} references an undeclared dataset field {field!r}")
+        resolved.append(fields[field.casefold()])
+    if len({field.casefold() for field in resolved}) != len(resolved):
+        raise SpaError(f"{label} repeats a dataset field")
+    return resolved
+
+
+def _stage_import_batch(
+    prepared: list[tuple[dict[str, Any], str, str, str, str]],
+    root: str | Path | None,
+    label: str,
+) -> list[str]:
+    """Stage one OSSIE import as a batch and remove only drafts from a failed batch."""
+    from spa.kg import review
+
+    kg_root = Path(root or KG_ROOT)
+    batch_marker = f" [ossie-import:{uuid.uuid4().hex}]"
+    staged: list[str] = []
+    try:
+        for meta, body, target, change_type, evidence in prepared:
+            path = review.stage(
+                meta, body, target, change_type, f"{evidence}{batch_marker}", kg_root
+            )
+            staged.append(str(path))
+    except Exception as exc:
+        rollback_errors: list[str] = []
+        try:
+            for draft in review.list_drafts(kg_root):
+                if draft.staging.get("evidence", "").endswith(batch_marker):
+                    relative = draft.path.relative_to(review.staged_dir(kg_root))
+                    try:
+                        review._unlink_relative_file(kg_root, Path("_staged") / relative)
+                    except Exception as rollback_error:
+                        rollback_errors.append(f"{draft.id}: {rollback_error}")
+        except Exception as rollback_error:
+            rollback_errors.append(str(rollback_error))
+        if rollback_errors:
+            raise SpaError(
+                f"{label} failed and rollback was incomplete: " + "; ".join(rollback_errors)
+            ) from exc
+        if isinstance(exc, (OSError, ValueError)):
+            raise SpaError(f"{label} failed; drafts from this batch were removed: {exc}") from exc
+        raise
+    return staged
 
 
 def import_ossie_drafts(input_path: str | Path, root: str | Path | None = None) -> dict[str, Any]:
@@ -428,9 +585,8 @@ def import_ossie_drafts(input_path: str | Path, root: str | Path | None = None) 
     warnings: list[str] = []
     if document.get("ai_context"):
         warnings.append("model ai_context was not mapped to KGA fields")
-    model_extensions = document.get("nonportable_extensions", [])
-    if model_extensions and not _extension_data(document, KGA_EXTENSION):
-        warnings.append("model non-KGA extensions were not interpreted")
+    if "nonportable_extensions" in document:
+        _checked_kga_extension(document, "model", set())
     for dataset in datasets:
         if not isinstance(dataset, dict):
             raise SpaError("each OSSIE dataset must be a mapping; nothing was staged")
@@ -467,14 +623,36 @@ def import_ossie_drafts(input_path: str | Path, root: str | Path | None = None) 
                 raise SpaError(f"dataset {node_id!r} repeats field {field_name!r}")
             description = field.get("description", "")
             columns[field_name] = description if isinstance(description, str) else ""
-        extension = _extension_data(dataset, KGA_EXTENSION)
-        primary_key = dataset.get("primary_key", [])
-        if not isinstance(primary_key, list) or any(
-            not isinstance(key, str) or key not in columns for key in primary_key
-        ):
-            raise SpaError(f"dataset {node_id!r} has an invalid primary_key; nothing was staged")
-        if len({key.casefold() for key in primary_key}) != len(primary_key):
-            raise SpaError(f"dataset {node_id!r} repeats a primary_key field")
+        known_table_extension_keys = {
+            "alias",
+            "grain",
+            "date_column",
+            "mandatory_filters",
+            "known_literals",
+            "joins",
+            "refresh",
+            "freshness_column",
+            "related",
+        }
+        extension = _checked_kga_extension(
+            dataset, f"dataset {node_id}", known_table_extension_keys
+        )
+        fields_by_casefold = {name.casefold(): name for name in columns}
+        primary_key_value = dataset.get("primary_key", [])
+        if primary_key_value == []:
+            primary_key: list[str] = []
+        else:
+            primary_key = _canonical_key(
+                primary_key_value, fields_by_casefold, f"dataset {node_id!r} primary_key"
+            )
+        unique_key_values = dataset.get("unique_keys", [])
+        if not isinstance(unique_key_values, list):
+            raise SpaError(f"dataset {node_id!r} unique_keys must be a list; nothing was staged")
+        unique_keys: list[list[str]] = []
+        for index, key in enumerate(unique_key_values, start=1):
+            unique_keys.append(
+                _canonical_key(key, fields_by_casefold, f"dataset {node_id!r} unique_keys[{index}]")
+            )
         meta: dict[str, Any] = {
             "id": node_id,
             "title": str(dataset.get("description") or node_id),
@@ -491,6 +669,8 @@ def import_ossie_drafts(input_path: str | Path, root: str | Path | None = None) 
             "known_literals": {},
             "joins": [],
         }
+        if unique_keys:
+            meta["unique_keys"] = unique_keys
         for key in (
             "alias",
             "grain",
@@ -504,18 +684,44 @@ def import_ossie_drafts(input_path: str | Path, root: str | Path | None = None) 
         ):
             if key in extension:
                 meta[key] = extension[key]
-        raw_extensions = dataset.get("nonportable_extensions", [])
-        if raw_extensions and not extension:
-            warnings.append(f"dataset {node_id}: non-KGA extensions were not interpreted")
         if dataset.get("ai_context"):
             warnings.append(f"dataset {node_id}: ai_context was not mapped to KGA fields")
         for field in fields:
+            if "nonportable_extensions" in field:
+                _checked_kga_extension(field, f"dataset {node_id} field {field['name']}", set())
             dimension = field.get("dimension")
             if isinstance(dimension, dict) and dimension.get("is_time") is True:
                 meta.setdefault("date_column", field["name"])
-            if field.get("ai_context") or field.get("label") or field.get("display_name"):
+            supported_field_keys = {
+                "name",
+                "expression",
+                "dimension",
+                "label",
+                "display_name",
+                "description",
+                "datatype",
+                "ai_context",
+                "extended_metadata",
+                "nonportable_extensions",
+            }
+            unmapped_field_keys = sorted(set(field) - supported_field_keys)
+            unmapped_field_keys.extend(
+                set(field)
+                & {"datatype", "ai_context", "display_name", "extended_metadata", "label"}
+            )
+            if isinstance(dimension, dict) and (
+                dimension.get("is_time") is not True or set(dimension) != {"is_time"}
+            ):
+                unmapped_field_keys.append("dimension")
+            expression = field.get("expression")
+            if isinstance(expression, dict) and set(expression) - {"sql"}:
+                unmapped_field_keys.extend(
+                    "expression." + key for key in sorted(set(expression) - {"sql"})
+                )
+            if unmapped_field_keys:
                 warnings.append(
-                    f"dataset {node_id}: some field presentation metadata was not mapped"
+                    f"dataset {node_id}: field {field['name']} metadata was not mapped: "
+                    + ", ".join(sorted(set(unmapped_field_keys)))
                 )
         body = f"## Purpose\n\n{dataset.get('description') or 'Imported semantic dataset.'}\n\n"
         body += (
@@ -533,10 +739,39 @@ def import_ossie_drafts(input_path: str | Path, root: str | Path | None = None) 
             if metric_id in ids or metric_id in existing_ids:
                 raise SpaError(f"metric id {metric_id!r} already exists; nothing was staged")
             ids.add(metric_id)
-            metric_ext = _extension_data(metric, KGA_EXTENSION)
+            known_metric_extension_keys = {
+                "numerator",
+                "denominator",
+                "volume",
+                "unit",
+                "direction",
+                "valid_range",
+                "typical_range",
+                "min_volume",
+                "date_column",
+                "related",
+            }
+            metric_ext = _checked_kga_extension(
+                metric, f"metric {metric_id}", known_metric_extension_keys
+            )
             if not isinstance(metric_ext.get("numerator"), str):
                 raise SpaError(
                     f"metric {metric_id!r} lacks KGA formula metadata; nothing was staged"
+                )
+            unmapped_metric_keys = sorted(
+                set(metric)
+                & {
+                    "datatype",
+                    "ai_context",
+                    "display_name",
+                    "extended_metadata",
+                    "nonportable_dialects",
+                }
+            )
+            if unmapped_metric_keys:
+                warnings.append(
+                    f"metric {metric_id}: metadata was not mapped: "
+                    + ", ".join(unmapped_metric_keys)
                 )
             metric_meta = {
                 "id": metric_id,
@@ -573,20 +808,15 @@ def import_ossie_drafts(input_path: str | Path, root: str | Path | None = None) 
             f"{len(relationships)} relationship(s) were not staged; add them after the table drafts are approved"
         )
 
-    staged: list[str] = []
-    try:
-        for meta, body, target in prepared:
-            path = review.stage(
-                meta,
-                body,
-                target,
-                "new",
-                f"Imported from Apache OSSIE model {document.get('name', source.stem)}; requires human review",
-                root,
-            )
-            staged.append(str(path))
-    except (OSError, ValueError) as exc:
-        raise SpaError(f"OSSIE import stopped while staging drafts: {exc}") from exc
+    evidence = (
+        f"Imported from Apache OSSIE model {document.get('name', source.stem)}; "
+        "requires human review"
+    )
+    staged = _stage_import_batch(
+        [(meta, body, target, "new", evidence) for meta, body, target in prepared],
+        root,
+        "OSSIE import",
+    )
     return {
         "staged_count": len(staged),
         "paths": staged,
@@ -757,13 +987,16 @@ def import_ossie_relationship_drafts(
             f"{from_alias}.{left} = {to_alias}.{right}" for left, right in normalized_pairs
         )
         existing_joins = updates.get(from_id, from_table.meta).get("joins") or []
-        if not isinstance(existing_joins, list):
+        reverse_joins = updates.get(to_id, to_table.meta).get("joins") or []
+        if not isinstance(existing_joins, list) or not isinstance(reverse_joins, list):
             raise SpaError(f"KGA table {from_id!r} has an invalid joins list")
-        if any(
-            isinstance(join, dict)
-            and join.get("table") == to_id
-            and join.get("condition") == condition
-            for join in existing_joins
+        if _has_join_pairs(
+            existing_joins, from_table, to_table, normalized_pairs
+        ) or _has_join_pairs(
+            reverse_joins,
+            to_table,
+            from_table,
+            [(right, left) for left, right in normalized_pairs],
         ):
             already_present_count += 1
             continue
@@ -780,21 +1013,23 @@ def import_ossie_relationship_drafts(
         )
 
     warnings = [
-        "OSSIE relationship names and cardinality are not stored in KGA; KGA export infers cardinality from declared table grain."
+        "OSSIE relationship names and cardinality are not stored in KGA; KGA export infers cardinality from declared table grain and unique keys."
     ]
-    staged: list[str] = []
+    prepared: list[tuple[dict[str, Any], str, str, str, str]] = []
     for table_id, meta in sorted(updates.items()):
         table = graph.require(table_id, "table")
         target = table.path.relative_to(graph.root).as_posix()
-        path = review.stage(
-            meta,
-            table.body,
-            target,
-            "update",
-            f"Imported equality joins from Apache OSSIE model {document.get('name', source.stem)}; review before approval",
-            root,
+        prepared.append(
+            (
+                meta,
+                table.body,
+                target,
+                "update",
+                f"Imported equality joins from Apache OSSIE model "
+                f"{document.get('name', source.stem)}; review before approval",
+            )
         )
-        staged.append(str(path))
+    staged = _stage_import_batch(prepared, root, "OSSIE relationship import")
     return {
         "staged_count": len(staged),
         "paths": staged,
