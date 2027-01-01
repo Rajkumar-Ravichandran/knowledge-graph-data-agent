@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 from datetime import date
 
@@ -93,7 +94,7 @@ def test_as_of_uses_snapshot_query_independent_of_history_limit(tmp_path, monkey
         calls.append(args)
         if args[0] == "show":
             return _markdown("2026-10-30", "src-policy", "Old version.")
-        if "--before=2026-11-01T23:59:59" in args:
+        if "--before=2026-11-01T23:59:59+00:00" in args:
             return old + "\x002026-10-31T12:00:00+00:00\x00Old version\n"
         return recent + "\x002026-12-20T12:00:00+00:00\x00Recent version\n"
 
@@ -102,7 +103,39 @@ def test_as_of_uses_snapshot_query_independent_of_history_limit(tmp_path, monkey
 
     assert report["snapshot"]["commit"] == old
     assert report["snapshot"]["source_ids"] == ["src-policy"]
-    assert any("--before=2026-11-01T23:59:59" in call for call in calls)
+    assert any("--before=2026-11-01T23:59:59+00:00" in call for call in calls)
+
+
+def test_as_of_date_uses_utc_not_host_timezone(tmp_path, monkeypatch):
+    repo = tmp_path / "repo"
+    path = repo / "knowledge_graph/core/metrics/fcr_rate.md"
+    path.parent.mkdir(parents=True)
+    subprocess.run(["git", "init", "-b", "main", str(repo)], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.name", "History Test"], check=True)
+    subprocess.run(
+        ["git", "-C", str(repo), "config", "user.email", "history-test@example.invalid"],
+        check=True,
+    )
+    path.write_text(_markdown("2026-12-31", "src-policy", "Boundary definition."), encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", str(path)], check=True)
+    commit_env = {
+        **os.environ,
+        "GIT_AUTHOR_DATE": "2027-01-01T00:30:00+01:00",
+        "GIT_COMMITTER_DATE": "2027-01-01T00:30:00+01:00",
+    }
+    subprocess.run(
+        ["git", "-C", str(repo), "commit", "-m", "UTC boundary"],
+        check=True,
+        capture_output=True,
+        env=commit_env,
+    )
+    monkeypatch.setenv("TZ", "Asia/Kolkata")
+
+    report = history.node_history(path, repo=repo, as_of=date(2026, 12, 31))
+
+    assert report["snapshot"] is not None
+    assert report["snapshot"]["source_ids"] == ["src-policy"]
+    assert "requested UTC date" in report["date_semantics"]
 
 
 def test_history_rejects_external_paths_and_limits(tmp_path):

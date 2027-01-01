@@ -126,7 +126,7 @@ def node_history(
             "log",
             "--format=%H%x00%cI%x00%s",
             "--max-count=1",
-            f"--before={as_of.isoformat()}T23:59:59",
+            f"--before={as_of.isoformat()}T23:59:59+00:00",
             "--",
             relative_path,
         )
@@ -160,7 +160,7 @@ def node_history(
             "snapshot": clean_selected,
             "history": clean_entries,
             "history_truncated": has_more,
-            "date_semantics": "latest commit to this path with committer date on or before the requested date",
+            "date_semantics": "latest commit to this path with committer date on or before the requested UTC date",
             "limitation": "Git commit dates do not prove when a business fact became true; path renames are not followed.",
         }
 
