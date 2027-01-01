@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+- Include bounded printable MinerU source type, producer version, parse tier, and parse mode in local parse-audit reports when supplied by Middle JSON. This supports run comparison without exposing document content or adding a MinerU dependency.
+- Rebuild the generated plugin and Codex plugin bundles from current sources. Installed copies now include UTC relative-date handling, committed knowledge-graph history, and the updated MinerU audit fields.
 - Resolve implicit relative date windows against the UTC calendar date so host timezone does not change query boundaries.
 - Add read-only `spa kg history` to inspect committed versions of a knowledge-graph node, including source IDs and `last_verified` metadata. Add an as-of commit lookup, bounded output, JSON support, and tests. The command does not expose prior node text or treat Git dates as business-effective dates.
 - Make `spa kg history --as-of` use explicit UTC day boundaries so the same query returns the same snapshot on machines in different timezones.

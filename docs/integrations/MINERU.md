@@ -2,8 +2,10 @@
 
 MinerU can parse documents into structured JSON with zero-based source page indices and
 per-page block indices. KGA can validate those identifiers without installing MinerU or
-loading its models. This supports local document-ingestion review while keeping parsed content
-out of the validator report.
+loading its models. The report also retains the source file type, producer version, parse tier,
+and parse mode when MinerU supplies them. These values help compare document-ingestion runs;
+they do not prove that OCR or layout recognition is correct. Parsed content stays out of the
+validator report.
 
 ## Run it
 
@@ -25,6 +27,10 @@ spa evidence verify-mineru examples/mineru-middle-json-demo.json --require-full-
 The check requires `docvortex.middle` schema version `2.1`, a non-empty page list, valid
 non-negative page and block indices, and unique page indices and per-page block indices. The
 full-document option fails when the file does not explicitly mark `is_full_document` as true.
+The report reads `metadata.file_suffix`, `metadata.producer.version`, and
+`extensions.mineru.tier` and `extensions.mineru.parse_mode` when those fields contain bounded,
+printable strings. Missing or unsafe optional values appear as `null` in JSON or `not reported`
+in text output.
 Input must be a regular file no larger than 100 MiB. The validator rejects symlinks and checks
 that the file does not change while it opens it.
 It can detect structural problems and partial-parse metadata. It cannot confirm that OCR or

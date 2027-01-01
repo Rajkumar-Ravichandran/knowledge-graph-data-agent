@@ -14,7 +14,11 @@ from spa.evidence import verify_mineru_middle_json
 
 def _document() -> dict:
     return {
-        "metadata": {"producer": {"name": "mineru", "version": "4.5.6"}},
+        "metadata": {
+            "file_suffix": "pdf",
+            "producer": {"name": "mineru", "version": "4.5.6"},
+        },
+        "extensions": {"mineru": {"tier": "flash", "parse_mode": "ocr"}},
         "pages": [
             {
                 "page_idx": 0,
@@ -47,8 +51,33 @@ def test_validates_page_and_block_provenance_without_copying_content(tmp_path: P
 
     assert report.ok
     assert (report.pages, report.blocks) == (2, 3)
+    assert report.file_suffix == "pdf"
     assert report.producer_version == "4.5.6"
+    assert (report.tier, report.parse_mode) == ("flash", "ocr")
     assert "private source" not in json.dumps(report.to_dict())
+
+
+def test_missing_parse_provenance_is_reported_as_unavailable_not_an_error(tmp_path: Path) -> None:
+    payload = _document()
+    payload.pop("extensions")
+    payload["metadata"].pop("file_suffix")
+
+    report = verify_mineru_middle_json(_write(tmp_path / "middle.json", payload))
+
+    assert report.ok
+    assert (report.file_suffix, report.tier, report.parse_mode) == (None, None, None)
+
+
+def test_unprintable_or_oversized_provenance_is_omitted(tmp_path: Path) -> None:
+    payload = _document()
+    payload["extensions"]["mineru"]["parse_mode"] = "ocr\n\x1b[31m"
+    payload["metadata"]["producer"]["version"] = "v" * 129
+
+    report = verify_mineru_middle_json(_write(tmp_path / "middle.json", payload))
+
+    assert report.ok
+    assert report.producer_version is None
+    assert report.parse_mode is None
 
 
 @pytest.mark.parametrize(
@@ -133,8 +162,15 @@ def test_cli_reports_partial_document_and_can_fail_closed(
     path = str(_write(tmp_path / "middle.json", payload))
 
     assert main(["evidence", "verify-mineru", path]) == 0
-    assert "full document: False" in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert "full document: False" in output
+    assert "source: pdf" in output
+    assert "producer: 4.5.6" in output
+    assert "tier: flash" in output
+    assert "parse mode: ocr" in output
     assert main(["evidence", "verify-mineru", path, "--require-full-document", "--json"]) == 1
     report = json.loads(capsys.readouterr().out)
     assert report["full_document_required"] is True
     assert report["ok"] is False
+    assert report["tier"] == "flash"
+    assert report["parse_mode"] == "ocr"
