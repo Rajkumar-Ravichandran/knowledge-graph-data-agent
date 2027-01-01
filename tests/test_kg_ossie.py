@@ -17,6 +17,7 @@ from spa.kg.ossie import (
     import_ossie_relationship_drafts,
 )
 from spa.kg.review import approve, check_draft, find_draft, render, stage
+from spa.kg.validate import check_node
 from spa.paths import KG_ROOT
 
 
@@ -59,6 +60,56 @@ def test_exports_project_graph_with_kga_policy_extensions(tmp_path: Path) -> Non
     assert summary["dataset_count"] == len(document["datasets"])
     assert summary["metric_count"] == len(graph.of_type("metric"))
     assert os.stat(output).st_mode & 0o777 == 0o600
+
+
+def test_export_uses_alternate_unique_keys_for_relationship_cardinality() -> None:
+    contacts = _node(
+        "contacts",
+        "table",
+        {
+            "alias": "c",
+            "grain": "one row per contact_id",
+            "columns": {"contact_id": "Contact key", "email": "Email address"},
+            "joins": [{"table": "people", "condition": "c.email = p.email"}],
+        },
+    )
+    people = _node(
+        "people",
+        "table",
+        {
+            "alias": "p",
+            "grain": "one row per person_id",
+            "unique_keys": [["email"]],
+            "columns": {"person_id": "Person key", "email": "Email address"},
+            "joins": [],
+        },
+    )
+
+    document, warnings = build_ossie_document(
+        Graph(root=Path("."), nodes={"contacts": contacts, "people": people})
+    )
+
+    people_dataset = next(item for item in document["datasets"] if item["name"] == "people")
+    assert people_dataset["unique_keys"] == [["email"]]
+    assert document["relationships"][0]["cardinality"] == "ManyToOne"
+    assert warnings == []
+
+
+def test_export_normalizes_grain_key_case_to_declared_columns() -> None:
+    table = _node(
+        "contacts",
+        "table",
+        {
+            "grain": "one row per CONTACT_ID",
+            "columns": {"contact_id": "Contact key"},
+            "joins": [],
+        },
+    )
+
+    document, warnings = build_ossie_document(Graph(root=Path("."), nodes={"contacts": table}))
+
+    assert document["datasets"][0]["primary_key"] == ["contact_id"]
+    assert warnings == []
 
 
 def test_export_does_not_overwrite_existing_target(tmp_path: Path) -> None:
@@ -144,6 +195,172 @@ def test_import_stages_supported_tables_and_kga_metrics(tmp_path: Path) -> None:
     assert "target_node: core/metrics/contact_count.md" in metric
     assert "numerator: COUNT(*)" in metric
     assert "## Caveats" in table and "## Caveats" in metric
+
+
+def test_import_preserves_case_insensitive_alternate_unique_keys(tmp_path: Path) -> None:
+    model = _ossie_model()
+    model["datasets"][0]["fields"].append({"name": "email", "expression": {"sql": "email"}})
+    model["datasets"][0]["unique_keys"] = [["EMAIL"]]
+    source = tmp_path / "model.yaml"
+    source.write_text(yaml.safe_dump(model), encoding="utf-8")
+
+    result = import_ossie_drafts(source, tmp_path / "knowledge_graph")
+
+    assert result["staged_count"] == 2
+    table = find_draft("contacts", tmp_path / "knowledge_graph")
+    assert table.node_meta()["unique_keys"] == [["email"]]
+    assert check_draft(table, tmp_path / "knowledge_graph") == []
+
+
+def test_import_rejects_repeated_fields_in_unique_key_before_staging(tmp_path: Path) -> None:
+    model = _ossie_model()
+    model["datasets"][0]["fields"].append({"name": "email", "expression": {"sql": "email"}})
+    model["datasets"][0]["unique_keys"] = [["email", "EMAIL"]]
+    source = tmp_path / "model.yaml"
+    source.write_text(yaml.safe_dump(model), encoding="utf-8")
+    root = tmp_path / "knowledge_graph"
+
+    with pytest.raises(SpaError, match=r"unique_keys\[1\].*repeats"):
+        import_ossie_drafts(source, root)
+    assert not (root / "_staged").exists()
+
+
+def test_import_reports_field_metadata_it_does_not_preserve(tmp_path: Path) -> None:
+    model = _ossie_model()
+    model["datasets"][0]["fields"][0]["datatype"] = "String"
+    model["datasets"][0]["fields"][0]["extended_metadata"] = {"hidden": True}
+    source = tmp_path / "model.yaml"
+    source.write_text(yaml.safe_dump(model), encoding="utf-8")
+
+    result = import_ossie_drafts(source, tmp_path / "knowledge_graph")
+
+    warnings = "\n".join(result["warnings"])
+    assert "field contact_id metadata was not mapped: datatype, extended_metadata" in warnings
+
+
+@pytest.mark.parametrize(
+    ("location", "extension", "message"),
+    [
+        (
+            "model",
+            [{"vendor_name": "Example", "data": {"x": 1}}],
+            "model has an unsupported nonportable extension",
+        ),
+        (
+            "dataset",
+            [{"vendor_name": "Example", "data": {"source_hint": "private"}}],
+            "dataset contacts has an unsupported nonportable extension",
+        ),
+        (
+            "metric",
+            [
+                {"vendor_name": KGA_EXTENSION, "data": {"numerator": "count(*)"}},
+                {"vendor_name": "Example", "data": {"x": 1}},
+            ],
+            "metric contact_count has an unsupported nonportable extension",
+        ),
+        (
+            "dataset",
+            [{"vendor_name": KGA_EXTENSION, "data": {"future_key": True}}],
+            "dataset contacts has unsupported KGA extension keys future_key",
+        ),
+    ],
+)
+def test_import_rejects_extensions_it_cannot_preserve_before_staging(
+    tmp_path: Path, location: str, extension: list[dict], message: str
+) -> None:
+    model = _ossie_model()
+    if location == "model":
+        model["nonportable_extensions"] = extension
+    elif location == "dataset":
+        model["datasets"][0]["nonportable_extensions"] = extension
+    else:
+        model["datasets"][0]["metrics"][0]["nonportable_extensions"] = extension
+    source = tmp_path / "model.yaml"
+    source.write_text(yaml.safe_dump(model), encoding="utf-8")
+    root = tmp_path / "knowledge_graph"
+
+    with pytest.raises(SpaError, match=message):
+        import_ossie_drafts(source, root)
+
+    assert not (root / "_staged").exists()
+
+
+def test_import_removes_its_drafts_if_a_later_stage_write_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = tmp_path / "model.yaml"
+    source.write_text(yaml.safe_dump(_ossie_model()), encoding="utf-8")
+    root = tmp_path / "knowledge_graph"
+    original_stage = stage
+    calls = 0
+
+    def fail_second_stage(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise OSError("simulated disk failure")
+        return original_stage(*args, **kwargs)
+
+    monkeypatch.setattr("spa.kg.review.stage", fail_second_stage)
+
+    with pytest.raises(SpaError, match="drafts from this batch were removed"):
+        import_ossie_drafts(source, root)
+
+    assert calls == 2
+    assert not list((root / "_staged").rglob("*.md"))
+
+
+def test_import_rolls_back_before_propagating_unexpected_stage_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = tmp_path / "model.yaml"
+    source.write_text(yaml.safe_dump(_ossie_model()), encoding="utf-8")
+    root = tmp_path / "knowledge_graph"
+    original_stage = stage
+    calls = 0
+
+    def fail_second_stage(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise RuntimeError("unexpected staging failure")
+        return original_stage(*args, **kwargs)
+
+    monkeypatch.setattr("spa.kg.review.stage", fail_second_stage)
+
+    with pytest.raises(RuntimeError, match="unexpected staging failure"):
+        import_ossie_drafts(source, root)
+
+    assert calls == 2
+    assert not list((root / "_staged").rglob("*.md"))
+
+
+@pytest.mark.parametrize(
+    ("unique_keys", "expected_severity"),
+    [
+        ([["email", 7]], "error"),
+        ([["email"], ["email", 7]], "error"),
+        ([["missing_column"]], "error"),
+        ([], None),
+    ],
+)
+def test_unique_key_validation_handles_malformed_and_empty_values(
+    unique_keys: list, expected_severity: str | None
+) -> None:
+    table = _node(
+        "contacts",
+        "table",
+        {"columns": {"email": "Email"}, "unique_keys": unique_keys},
+    )
+    issues = check_node(table, Graph(root=Path("."), nodes={"contacts": table}))
+    unique_key_issues = [issue for issue in issues if "unique_keys" in issue.message]
+
+    if expected_severity is None:
+        assert unique_key_issues == []
+    else:
+        assert unique_key_issues
+        assert all(issue.severity == expected_severity for issue in unique_key_issues)
 
 
 def test_exported_model_imports_into_review_drafts(tmp_path: Path) -> None:
