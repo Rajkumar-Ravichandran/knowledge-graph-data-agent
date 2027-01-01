@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -51,6 +53,16 @@ def test_bundle_has_codex_manifest_and_complete_shared_skills(bundle):
     assert (output / "scripts" / "spa-python").is_file()
     assert (output / "knowledge_graph" / "SCHEMA.md").is_file()
     assert (output / "lib" / "spa" / "cli.py").is_file()
+    assert (output / "mcp_server" / "server.py").is_file()
+    assert (output / "scripts" / "spa-mcp").stat().st_mode & 0o111
+    mcp_config = json.loads((output / ".mcp.json").read_text("utf-8"))
+    assert mcp_config["mcpServers"]["spa_kg"] == {
+        "command": "bash",
+        "args": ["./scripts/spa-mcp"],
+        "cwd": ".",
+    }
+    assert plugin["mcpServers"] == "./.mcp.json"
+    assert plugin["requires_local_executor"] is True
     assert not (output / ".claude-plugin" / "plugin.json").exists()
     for source in (REPO / "skills").glob("*/SKILL.md"):
         target = output / "skills" / source.parent.name / "SKILL.md"
@@ -123,3 +135,43 @@ def test_bundle_excludes_secrets_and_local_runtime_data(bundle):
         assert not path.name.startswith(".env."), path
         assert path.suffix not in forbidden_suffixes, path
         assert not path.is_symlink(), path
+
+
+def test_codex_plugin_mcp_launcher_forces_local_read_only_mode():
+    launcher = (REPO / "scripts" / "spa-mcp").read_text("utf-8")
+    assert "SPA_EXTRAS=mcp" in launcher
+    assert 'SPA_KG_ROOT="$root/knowledge_graph"' in launcher
+    assert "-m mcp_server --read-only" in launcher
+
+
+def test_generated_plugin_runs_read_only_mcp_tools_over_stdio(bundle, tmp_path):
+    pytest.importorskip("mcp")
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+
+    output, _manifest = bundle
+    env = dict(os.environ)
+    env["SPA_HOME"] = str(tmp_path / "spa")
+    env["SPA_PYTHON"] = sys.executable
+    params = StdioServerParameters(
+        command="bash",
+        args=["./scripts/spa-mcp"],
+        cwd=str(output),
+        env=env,
+    )
+
+    async def exercise() -> None:
+        async with stdio_client(params) as (read, write):
+            async with ClientSession(read, write) as session:
+                await session.initialize()
+                listed = await session.list_tools()
+                names = {tool.name for tool in listed.tools}
+                assert "kg_search" in names
+                assert "kg_explain_path" in names
+                assert "kg_stage_draft" not in names
+                result = await session.call_tool("kg_search", {"query": "fcr_rate"})
+                is_error = getattr(result, "is_error", getattr(result, "isError", False))
+                assert not is_error
+                assert any("fcr_rate" in item.text for item in result.content)
+
+    asyncio.run(exercise())

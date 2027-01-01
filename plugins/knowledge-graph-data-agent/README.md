@@ -11,13 +11,16 @@ Add this GitHub repository as a Codex plugin marketplace. Then install
 
 ## Local use and limits
 
-- The plugin exposes skills. It does not start an MCP server or connect to a cloud API.
+- The plugin starts a local, read-only MCP server over its bundled synthetic knowledge graph.
+- The server hides draft-writing tools. It does not connect to a cloud API.
+- The plugin requires a local executor. Hosted threads do not run its local MCP server.
 - The bundle includes a synthetic Acme Support knowledge graph for offline practice.
 - No API key is needed for the bundled example. Some optional skills can use external
   services only when you configure and invoke them.
 - The plugin does not include a production database, credentials, or customer data.
 - Review each skill before use. Skills can run local commands when the user requests them.
 - The first CLI use may install the declared Python runtime dependencies.
+- First MCP startup also installs the optional `mcp` dependency into the managed local Python environment.
 
 The package is generated from `skills/`, `agents/`, `knowledge_graph/`, `src/spa/`, and
 the approved runtime scripts. Do not edit this directory by hand. Run
