@@ -59,7 +59,7 @@ The last two commands find that `vendor x channel = partner_b | chat` explains 8
 drop, and the judge returns `L1 verdict: PASS`. New to the project? Start with
 [docs/ONBOARDING.md](docs/ONBOARDING.md).
 
-The resolver accepts relative periods against the current date: `yesterday`, `last week`, `last month`,
+The resolver accepts relative periods against the current UTC date: `yesterday`, `last week`, `last month`,
 `last quarter` or `previous quarter` (the previous Sunday-based reporting week, calendar month or
 calendar quarter), rolling windows such as `last 7 days`, `past 30 days`, or `last 2 weeks` (1–366
 inclusive days ending today; `N weeks` means `7 × N` days; standalone `previous N days/weeks` ends
