@@ -16,6 +16,7 @@ from typing import Any
 from eval import run_eval
 from spa.evals import local_ollama
 from spa.kg.loader import load_graph
+from spa.kg.resolve import resolve
 from spa.paths import output_dir
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -90,6 +91,22 @@ def _score_variant(
     card["answers_file"] = answers_path.name
     run_eval.write_scorecard(card, variant_dir)
     return card
+
+
+def _filter_sql_ready_prompts(
+    prompts: list[dict[str, Any]], graph
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Keep only prompts that reach SQL generation, and record resolver exclusions."""
+    eligible = []
+    excluded = []
+    for prompt in prompts:
+        resolution = resolve(prompt["question"], graph)
+        reasons = [*resolution.needs_clarification, *resolution.unavailable]
+        if reasons:
+            excluded.append({"id": prompt["id"], "reasons": reasons})
+        else:
+            eligible.append(prompt)
+    return eligible, excluded
 
 
 def _comparison(
@@ -189,6 +206,12 @@ def _render_markdown(summary: dict[str, Any]) -> str:
             f"| {category} | {values['cases']} | {values['baseline_passed']} | "
             f"{values['with_skill_passed']} | {values['wins']} | {values['losses']} | {values['ties']} |"
         )
+    excluded = summary.get("excluded_prompts", [])
+    if excluded:
+        lines.extend(["", "## Excluded before SQL generation", ""])
+        for item in excluded:
+            reasons = "; ".join(item["reasons"])
+            lines.append(f"- `{item['id']}`: {reasons}")
     lines.extend(
         [
             "",
@@ -236,6 +259,12 @@ def _run_single_skill_ablation(
     if not prompts:
         raise local_ollama.LocalModelError("No SQL golden prompts were selected.")
     skill_context, skill_name = load_skill_text(skill_path)
+    graph = local_ollama.require_loadable_graph(load_graph())
+    prompts, excluded_prompts = _filter_sql_ready_prompts(prompts, graph)
+    if not prompts:
+        raise local_ollama.LocalModelError(
+            "No selected SQL prompts reach SQL generation after knowledge-graph resolution."
+        )
 
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
     parent = Path(out_dir) if out_dir else output_dir() / "eval" / "skill-ablation"
@@ -245,7 +274,6 @@ def _run_single_skill_ablation(
     for path in variant_dirs.values():
         path.mkdir()
 
-    graph = load_graph()
     executor, executor_label = run_eval.get_executor("spa")
     records: dict[str, list[dict[str, Any]]] = {"baseline": [], "with-skill": []}
     completed = 0
@@ -286,6 +314,7 @@ def _run_single_skill_ablation(
         )
 
     summary = _comparison(prompts, cards["baseline"], cards["with-skill"], skill_name)
+    summary["excluded_prompts"] = excluded_prompts
     summary["model_settings"] = {
         "temperature": temperature,
         "thinking": False,
@@ -344,6 +373,7 @@ def aggregate_replicates(
 
     reference = summaries[0]
     reference_cases = [case["id"] for case in reference["case_results"]]
+    reference_excluded = reference.get("excluded_prompts", [])
     reference_model_settings = reference.get("model_settings", {})
     if not isinstance(reference_model_settings, dict):
         raise ValueError("replicate model_settings must be an object")
@@ -361,6 +391,7 @@ def aggregate_replicates(
                 "skill_sha256",
                 "golden_sha256",
                 "cases",
+                "excluded_prompts",
             )
         ):
             raise ValueError("replicate summaries must use the same model, skill, and prompts")
@@ -526,6 +557,7 @@ def aggregate_replicates(
         "skill_sha256": reference["skill_sha256"],
         "golden_sha256": reference["golden_sha256"],
         "cases": reference["cases"],
+        "excluded_prompts": reference_excluded,
         "replicates": len(summaries),
         "seed_results": seed_results,
         "baseline_pass_rate_mean": sum(row["baseline_pass_rate"] for row in seed_results)
@@ -582,6 +614,10 @@ def _render_repeated_markdown(summary: dict[str, Any]) -> str:
             "- Prompt-and-seed 95% interval: "
             f"[{prompt_interval['lower_95']:+.1%}, {prompt_interval['upper_95']:+.1%}]"
         )
+    if summary.get("excluded_prompts"):
+        lines.extend(["", "## Excluded before SQL generation", ""])
+        for item in summary["excluded_prompts"]:
+            lines.append(f"- `{item['id']}`: {'; '.join(item['reasons'])}")
     lines.extend(
         [
             "",

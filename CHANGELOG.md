@@ -51,6 +51,15 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## 2027-01-01
+
+### Fixed
+
+- Stop local model evaluation and SQL skill ablation before they write results when the knowledge
+  graph is empty or any graph node fails to load. This prevents false benchmark results when the
+  resolver cannot reach SQL generation. Exclude and report SQL ablation prompts that the resolver
+  marks for clarification or as unavailable, because those prompts never call the SQL model stage.
+
 ## Unreleased
 
 ### Added

@@ -34,6 +34,15 @@ class LocalModelError(RuntimeError):
     """A safe, user-facing error from the local model adapter."""
 
 
+def require_loadable_graph(graph: Graph) -> Graph:
+    """Stop a local model evaluation when the knowledge graph is empty or incomplete."""
+    if not graph.nodes or graph.errors:
+        raise LocalModelError(
+            "The knowledge graph is empty or has load errors; local evaluation was stopped."
+        )
+    return graph
+
+
 class _NoRedirect(BaseHandler):
     """HTTP handler that prevents urllib from forwarding local prompts after redirects."""
 
@@ -724,7 +733,7 @@ def run_local_eval(
         if not prompts:
             raise LocalModelError("No golden prompts match the requested ids.")
 
-    graph = load_graph()
+    graph = require_loadable_graph(load_graph())
     _, executor_label = run_eval.get_executor("spa")
     run_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
     output = output_dir() / "eval" / "local-ollama" / run_id

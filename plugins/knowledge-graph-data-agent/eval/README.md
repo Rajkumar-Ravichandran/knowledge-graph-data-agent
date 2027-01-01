@@ -97,6 +97,10 @@ The command requires the exact model to be installed and the synthetic warehouse
 does not pull models. Outputs include separate answer files and scorecards for each condition,
 plus `comparison.json` and `comparison.md` under
 `$SPA_HOME/output/eval/skill-ablation/<run-id>/`.
+The command stops before writing a run if the graph is empty or any node fails to load. It also
+excludes and lists prompts that the resolver marks for clarification or as unavailable, because
+those prompts do not reach SQL generation. The reported denominator contains only SQL-eligible
+prompts. If no selected prompt is eligible, the command stops with an error.
 The command prints progress after each model call and checkpoints completed answer records to
 each condition's `answers.jsonl` file. If a later model call fails, these partial files remain in
 the run directory for diagnosis. A comparison summary is written only after both conditions

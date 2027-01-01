@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 
 import pandas as pd
 import pytest
@@ -28,6 +29,24 @@ def test_load_skill_text_rejects_files_outside_skill_root(tmp_path):
         skill_ablation.load_skill_text(external_skill)
 
 
+def test_filter_sql_ready_prompts_excludes_questions_before_sql_generation(monkeypatch):
+    prompts = [
+        {"id": "ready", "question": "known metric"},
+        {"id": "needs_clarification", "question": "ambiguous metric"},
+    ]
+
+    def fake_resolve(question, _graph):
+        reasons = ["Which metric?"] if question == "ambiguous metric" else []
+        return SimpleNamespace(needs_clarification=reasons, unavailable=[])
+
+    monkeypatch.setattr(skill_ablation, "resolve", fake_resolve)
+
+    eligible, excluded = skill_ablation._filter_sql_ready_prompts(prompts, object())
+
+    assert [prompt["id"] for prompt in eligible] == ["ready"]
+    assert excluded == [{"id": "needs_clarification", "reasons": ["Which metric?"]}]
+
+
 def test_run_skill_ablation_writes_paired_case_results(tmp_path, monkeypatch):
     prompts = [
         {
@@ -48,7 +67,16 @@ def test_run_skill_ablation_writes_paired_case_results(tmp_path, monkeypatch):
         },
     ]
     monkeypatch.setattr(skill_ablation.run_eval, "load_golden", lambda _path: prompts)
-    monkeypatch.setattr(skill_ablation.local_ollama, "load_graph", lambda: object())
+    monkeypatch.setattr(
+        skill_ablation,
+        "load_graph",
+        lambda: SimpleNamespace(nodes={"metric": object()}, errors=[]),
+    )
+    monkeypatch.setattr(
+        skill_ablation,
+        "resolve",
+        lambda *_args: SimpleNamespace(needs_clarification=[], unavailable=[]),
+    )
     monkeypatch.setattr(
         skill_ablation.run_eval,
         "get_executor",
@@ -132,7 +160,16 @@ def test_repeated_skill_ablation_pairs_each_seed_and_aggregates_seed_effects(tmp
         },
     ]
     monkeypatch.setattr(skill_ablation.run_eval, "load_golden", lambda _path: prompts)
-    monkeypatch.setattr(skill_ablation.local_ollama, "load_graph", lambda: object())
+    monkeypatch.setattr(
+        skill_ablation,
+        "load_graph",
+        lambda: SimpleNamespace(nodes={"metric": object()}, errors=[]),
+    )
+    monkeypatch.setattr(
+        skill_ablation,
+        "resolve",
+        lambda *_args: SimpleNamespace(needs_clarification=[], unavailable=[]),
+    )
     monkeypatch.setattr(
         skill_ablation.run_eval,
         "get_executor",
@@ -481,6 +518,34 @@ def test_skill_ablation_rejects_invalid_sampling_designs(tmp_path, options):
         skill_ablation.run_skill_ablation("local-test-model", out_dir=tmp_path, **options)
 
 
+@pytest.mark.parametrize(
+    "graph",
+    [
+        SimpleNamespace(nodes={}, errors=[]),
+        SimpleNamespace(nodes={"metric": object()}, errors=[("metric.md", "invalid YAML")]),
+    ],
+)
+def test_skill_ablation_stops_before_writing_when_graph_is_empty_or_incomplete(
+    tmp_path, monkeypatch, graph
+):
+    prompt = {
+        "id": "case_one",
+        "question": "Question one",
+        "tier": 2,
+        "category": "single_metric",
+        "gold_sql": "SELECT 1 AS value",
+        "checks": {},
+    }
+    output = tmp_path / "results"
+    monkeypatch.setattr(skill_ablation.run_eval, "load_golden", lambda _path: [prompt])
+    monkeypatch.setattr(skill_ablation, "load_graph", lambda: graph)
+
+    with pytest.raises(local_ollama.LocalModelError, match="empty or has load errors"):
+        skill_ablation.run_skill_ablation("local-test-model", out_dir=output, client=FakeClient())
+
+    assert not output.exists()
+
+
 def test_run_skill_ablation_checkpoints_completed_records_on_model_error(tmp_path, monkeypatch):
     prompt = {
         "id": "case_one",
@@ -491,7 +556,16 @@ def test_run_skill_ablation_checkpoints_completed_records_on_model_error(tmp_pat
         "checks": {},
     }
     monkeypatch.setattr(skill_ablation.run_eval, "load_golden", lambda _path: [prompt])
-    monkeypatch.setattr(skill_ablation.local_ollama, "load_graph", lambda: object())
+    monkeypatch.setattr(
+        skill_ablation,
+        "load_graph",
+        lambda: SimpleNamespace(nodes={"metric": object()}, errors=[]),
+    )
+    monkeypatch.setattr(
+        skill_ablation,
+        "resolve",
+        lambda *_args: SimpleNamespace(needs_clarification=[], unavailable=[]),
+    )
 
     def fail_with_skill(
         _prompt,

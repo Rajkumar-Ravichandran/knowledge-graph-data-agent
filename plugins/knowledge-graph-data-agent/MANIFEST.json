@@ -37,7 +37,7 @@
       "source": "config/warehouse.yaml"
     },
     "eval/README.md": {
-      "sha256": "707c804c1e40f85bae06bc1ef8a8071f26861aaa0fb7c8c8e4a2a8a1ada39187",
+      "sha256": "cfb6fee17d14c88d5d0b2847b5cbaf7d333506edf6ffd6087095077a5a87c3a8",
       "source": "eval/README.md"
     },
     "eval/__init__.py": {
@@ -969,7 +969,7 @@
       "source": "src/spa/evals/baseline.py"
     },
     "lib/spa/evals/local_ollama.py": {
-      "sha256": "25ca85ad0215e553ef1612c6c39757dfc10bf9deccd535ddd2791045311c09fe",
+      "sha256": "8d254b8b0768be08117681512c5dcc360c4a1c6cab15925b4c84020ae5511cf9",
       "source": "src/spa/evals/local_ollama.py"
     },
     "lib/spa/evals/prompt_boundary.py": {
@@ -981,7 +981,7 @@
       "source": "src/spa/evals/runner.py"
     },
     "lib/spa/evals/skill_ablation.py": {
-      "sha256": "3fce492398abfb584cabfdc006d51beb663ddae117347d08f7ef1942b82cbaf1",
+      "sha256": "1dfa4f1785c2a345c26851bc24edf7a57ec278246c4e4c9eaa7647741f554d72",
       "source": "src/spa/evals/skill_ablation.py"
     },
     "lib/spa/evidence.py": {

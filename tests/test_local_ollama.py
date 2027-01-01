@@ -607,3 +607,26 @@ def test_run_local_eval_writes_unique_answers_and_scorecard_outside_repo(
     )
     assert "local-ollama" in str(answers)
     assert (answers.parent / saved["resolution_artifact"]).is_file()
+
+
+@pytest.mark.parametrize(
+    "graph",
+    [
+        SimpleNamespace(nodes={}, errors=[]),
+        SimpleNamespace(nodes={"metric": object()}, errors=[("metric.md", "invalid YAML")]),
+    ],
+)
+def test_run_local_eval_stops_before_writing_when_graph_is_empty_or_incomplete(
+    monkeypatch, tmp_path, graph
+):
+    class Client(FakeClient):
+        def require_installed_model(self, _model):
+            return None
+
+    monkeypatch.setattr(local_ollama, "load_graph", lambda: graph)
+    monkeypatch.setattr(local_ollama, "output_dir", lambda: tmp_path)
+
+    with pytest.raises(local_ollama.LocalModelError, match="empty or has load errors"):
+        local_ollama.run_local_eval("qwen3.5:4b", ids={"def_fcr"}, client=Client())
+
+    assert not (tmp_path / "eval").exists()
