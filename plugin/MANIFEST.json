@@ -1069,7 +1069,7 @@
       "source": "src/spa/kg/loader.py"
     },
     "lib/spa/kg/ossie.py": {
-      "sha256": "ee388362ee75ad477d2dca233c1f7a84562eec9b9ead04f3a8717271cb93735d",
+      "sha256": "6bf0532729270dad36b9156a60dfb0eab9d99adedb4963db30203896eb2de6ae",
       "source": "src/spa/kg/ossie.py"
     },
     "lib/spa/kg/provenance.py": {
@@ -1089,7 +1089,7 @@
       "source": "src/spa/kg/taxonomy.py"
     },
     "lib/spa/kg/validate.py": {
-      "sha256": "f232086b48a10fedd8202b2245b656f0aa09ea7e0fc2ed4df7f1ef3e66939868",
+      "sha256": "51b8d58d575f39587d3a7b24c60a5c68a7ff059311127dc1b9b8968ac8d0c366",
       "source": "src/spa/kg/validate.py"
     },
     "lib/spa/logging_config.py": {

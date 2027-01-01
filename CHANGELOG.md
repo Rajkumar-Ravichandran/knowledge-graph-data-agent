@@ -2,6 +2,7 @@
 
 ## 2027-01-01
 
+- Rebuilt both generated agent bundles after OSSIE importer changes. Their packaged importer and validator now match the reviewed source files.
 - Preserve OSSIE alternate unique keys on import and export, and use declared unique keys when the exporter infers relationship cardinality.
 - Reject nonportable extensions that the OSSIE importer cannot preserve, and report other unsupported field metadata.
 - Roll back drafts from an OSSIE import batch when a later staging write fails.
