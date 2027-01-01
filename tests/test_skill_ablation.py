@@ -187,6 +187,7 @@ def test_repeated_skill_ablation_pairs_each_seed_and_aggregates_seed_effects(tmp
     assert summary["pass_rate_delta_mean"] == pytest.approx(0.0)
     assert [row["pass_rate_delta"] for row in summary["seed_results"]] == [-0.5, 0.5]
     assert summary["pass_rate_delta_ci_95"] is None
+    assert summary["prompt_and_seed_bootstrap_ci_95"] is None
     assert {row["seed"] for row in summary["seed_results"]} == {10, 11}
     assert {call[0] for call in calls} == {10, 11}
     assert all(call[3] == 0.2 for call in calls)
@@ -200,6 +201,73 @@ def test_repeated_skill_ablation_pairs_each_seed_and_aggregates_seed_effects(tmp
     }
     assert (run_dir / "comparison.json").is_file()
     assert "at least 10 seeds are required" in (run_dir / "comparison.md").read_text()
+    assert (
+        "at least 10 prompts and 10 seeds are required" in (run_dir / "comparison.md").read_text()
+    )
+
+
+def test_prompt_and_seed_bootstrap_resamples_both_axes_deterministically():
+    summaries = []
+    for seed in range(10, 20):
+        case_results = []
+        for index in range(12):
+            baseline_passed = index % 2 == 0
+            with_skill_passed = baseline_passed or (index % 3 == 1 and seed % 2 == 0)
+            outcome = (
+                "win"
+                if with_skill_passed and not baseline_passed
+                else "loss"
+                if baseline_passed and not with_skill_passed
+                else "tie"
+            )
+            case_results.append(
+                {
+                    "id": f"case-{index}",
+                    "baseline_passed": baseline_passed,
+                    "with_skill_passed": with_skill_passed,
+                    "outcome": outcome,
+                }
+            )
+        baseline_passed = sum(case["baseline_passed"] for case in case_results)
+        with_skill_passed = sum(case["with_skill_passed"] for case in case_results)
+        wins = sum(case["outcome"] == "win" for case in case_results)
+        losses = sum(case["outcome"] == "loss" for case in case_results)
+        ties = len(case_results) - wins - losses
+        summaries.append(
+            {
+                "model": "local-model",
+                "model_metadata": {"digest": "model-digest"},
+                "skill": "sql/SKILL.md",
+                "skill_sha256": "skill-digest",
+                "golden_sha256": "golden-digest",
+                "cases": len(case_results),
+                "case_results": case_results,
+                "model_settings": {"temperature": 0.2, "thinking": False, "seed": seed},
+                "baseline_passed": baseline_passed,
+                "with_skill_passed": with_skill_passed,
+                "baseline_pass_rate": baseline_passed / len(case_results),
+                "with_skill_pass_rate": with_skill_passed / len(case_results),
+                "pass_rate_delta": (with_skill_passed - baseline_passed) / len(case_results),
+                "wins": wins,
+                "losses": losses,
+                "ties": ties,
+                "run_id": f"run-{seed}",
+            }
+        )
+
+    first = skill_ablation.aggregate_replicates(summaries, bootstrap_draws=500)
+    second = skill_ablation.aggregate_replicates(summaries, bootstrap_draws=500)
+
+    interval = first["prompt_and_seed_bootstrap_ci_95"]
+    assert first == second
+    assert first["schema_version"] == 3
+    assert interval["method"] == "two-way percentile bootstrap over prompt IDs and paired run seeds"
+    assert interval["prompts"] == 12
+    assert interval["replicates"] == 10
+    assert interval["lower_95"] <= first["pass_rate_delta_mean"] <= interval["upper_95"]
+    assert "does not establish external validity" in interval["scope"]
+    markdown = skill_ablation._render_repeated_markdown(first)
+    assert "Prompt-and-seed 95% interval:" in markdown
 
 
 def test_seed_level_interval_requires_ten_replicates_and_resamples_runs():

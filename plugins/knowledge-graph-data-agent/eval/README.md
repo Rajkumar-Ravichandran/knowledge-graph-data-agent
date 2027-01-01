@@ -108,8 +108,12 @@ use at least two repetitions and a temperature above 0. Each repetition uses a d
 the baseline and skill condition use the same seed within that repetition. The repeated report
 shows each seed result and the mean paired pass-rate change. It withholds a 95% percentile
 bootstrap interval until there are at least 10 seeds. The interval resamples seed-level paired
-changes. It does not treat repeated prompts as independent. Repeated runs can use many local model
-calls; five repetitions of the full SQL prompt set can require hundreds of model generations.
+changes and holds the prompt set fixed. When there are at least 10 prompts and 10 seeds, the report
+also gives a two-way prompt-and-seed bootstrap interval. This interval resamples prompt IDs and
+paired seed runs as separate axes. It shows sensitivity to both axes for this benchmark. It treats
+prompt IDs as exchangeable and does not establish external validity or represent other models,
+skill hosts, or user workloads. Repeated runs can use many local model calls; five repetitions of
+the full SQL prompt set can require hundreds of model generations.
 Each comparison records the installed Ollama model digest, quantization, and size when the local
 Ollama version provides them.
 

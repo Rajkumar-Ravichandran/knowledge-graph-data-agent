@@ -23,6 +23,9 @@ SKILLS_ROOT = REPO_ROOT / "skills"
 DEFAULT_SKILL = SKILLS_ROOT / "sql" / "SKILL.md"
 MAX_SKILL_BYTES = 50_000
 MIN_SEEDS_FOR_INTERVAL = 10
+MIN_PROMPTS_FOR_INTERVAL = 10
+SEED_BOOTSTRAP_RANDOM_SEED = 20261221
+PROMPT_SEED_BOOTSTRAP_RANDOM_SEED = 20261222
 
 
 def load_skill_text(path: str | Path = DEFAULT_SKILL) -> tuple[str, str]:
@@ -452,7 +455,7 @@ def aggregate_replicates(
     deltas = [float(summary["pass_rate_delta"]) for summary in summaries]
     interval = None
     if len(summaries) >= MIN_SEEDS_FOR_INTERVAL:
-        rng = random.Random(20261221)
+        rng = random.Random(SEED_BOOTSTRAP_RANDOM_SEED)
         bootstrap_means = [
             sum(rng.choice(deltas) for _ in deltas) / len(deltas) for _ in range(bootstrap_draws)
         ]
@@ -461,10 +464,45 @@ def aggregate_replicates(
             "upper_95": _percentile(bootstrap_means, 0.975),
             "method": "percentile bootstrap over seed-level paired pass-rate changes",
             "draws": bootstrap_draws,
-            "seed": 20261221,
+            "seed": SEED_BOOTSTRAP_RANDOM_SEED,
             "scope": (
                 "Variation across the listed model seeds for this fixed prompt set and model. "
                 "This interval does not cover prompt, model, host, or user-workload variation."
+            ),
+        }
+    prompt_seed_interval = None
+    if (
+        len(summaries) >= MIN_SEEDS_FOR_INTERVAL
+        and len(reference_cases) >= MIN_PROMPTS_FOR_INTERVAL
+    ):
+        case_deltas = [
+            [
+                int(case["with_skill_passed"]) - int(case["baseline_passed"])
+                for case in summary["case_results"]
+            ]
+            for summary in summaries
+        ]
+        rng = random.Random(PROMPT_SEED_BOOTSTRAP_RANDOM_SEED)
+        bootstrap_means = []
+        for _ in range(bootstrap_draws):
+            sampled_runs = [rng.randrange(len(summaries)) for _ in summaries]
+            sampled_cases = [rng.randrange(len(reference_cases)) for _ in reference_cases]
+            bootstrap_means.append(
+                sum(case_deltas[run][case] for run in sampled_runs for case in sampled_cases)
+                / (len(sampled_runs) * len(sampled_cases))
+            )
+        prompt_seed_interval = {
+            "lower_95": _percentile(bootstrap_means, 0.025),
+            "upper_95": _percentile(bootstrap_means, 0.975),
+            "method": "two-way percentile bootstrap over prompt IDs and paired run seeds",
+            "draws": bootstrap_draws,
+            "seed": PROMPT_SEED_BOOTSTRAP_RANDOM_SEED,
+            "prompts": len(reference_cases),
+            "replicates": len(summaries),
+            "scope": (
+                "Resampling sensitivity across this fixed prompt set and these model seeds. "
+                "Prompt IDs are treated as exchangeable. This does not establish external "
+                "validity or represent other models, skill hosts, or user workloads."
             ),
         }
     seed_results = [
@@ -480,8 +518,8 @@ def aggregate_replicates(
         for seed, summary in zip(seeds, summaries, strict=True)
     ]
     return {
-        "schema_version": 2,
-        "method": "Paired SQL skill ablation, summarized by model seed",
+        "schema_version": 3,
+        "method": "Paired SQL skill ablation with seed-level and prompt-and-seed bootstrap summaries",
         "model": reference["model"],
         "model_metadata": reference.get("model_metadata"),
         "skill": reference["skill"],
@@ -496,14 +534,16 @@ def aggregate_replicates(
         / len(seed_results),
         "pass_rate_delta_mean": sum(deltas) / len(deltas),
         "pass_rate_delta_ci_95": interval,
+        "prompt_and_seed_bootstrap_ci_95": prompt_seed_interval,
         "paired_wins": sum(row["wins"] for row in seed_results),
         "paired_losses": sum(row["losses"] for row in seed_results),
         "paired_ties": sum(row["ties"] for row in seed_results),
         "runs": [summary["run_id"] for summary in summaries],
         "interpretation": (
-            "The interval describes variation across these seeds on this fixed prompt set and "
-            "model. It is not evidence for other prompts, models, skill hosts, or user workloads. "
-            "Intervals from few seeds are unstable."
+            "The seed-level interval describes variation across these seeds on this fixed prompt "
+            "set and model. The prompt-and-seed interval is a resampling sensitivity check that "
+            "treats prompt IDs as exchangeable. Neither interval establishes performance on other "
+            "models, skill hosts, or user workloads. Intervals from few seeds are unstable."
         ),
     }
 
@@ -525,11 +565,22 @@ def _render_repeated_markdown(summary: dict[str, Any]) -> str:
     ]
     if interval is None:
         lines.append(
-            f"- 95% interval: unavailable; at least {MIN_SEEDS_FOR_INTERVAL} seeds are required"
+            f"- Seed-level 95% interval: unavailable; at least {MIN_SEEDS_FOR_INTERVAL} seeds are required"
         )
     else:
         lines.append(
             f"- Seed-level 95% interval: [{interval['lower_95']:+.1%}, {interval['upper_95']:+.1%}]"
+        )
+    if summary["prompt_and_seed_bootstrap_ci_95"] is None:
+        lines.append(
+            "- Prompt-and-seed 95% interval: unavailable; at least "
+            f"{MIN_PROMPTS_FOR_INTERVAL} prompts and {MIN_SEEDS_FOR_INTERVAL} seeds are required"
+        )
+    else:
+        prompt_interval = summary["prompt_and_seed_bootstrap_ci_95"]
+        lines.append(
+            "- Prompt-and-seed 95% interval: "
+            f"[{prompt_interval['lower_95']:+.1%}, {prompt_interval['upper_95']:+.1%}]"
         )
     lines.extend(
         [
@@ -693,7 +744,14 @@ def main(argv: list[str] | None = None) -> int:
             f"Mean baseline {summary['baseline_pass_rate_mean']:.1%}; "
             f"with skill {summary['with_skill_pass_rate_mean']:.1%}; "
             f"mean change {summary['pass_rate_delta_mean']:+.1%}; "
-            f"seed-level 95% interval {interval_text}"
+            f"seed-level 95% interval {interval_text}; "
+            f"prompt-and-seed interval "
+            + (
+                "unavailable"
+                if summary["prompt_and_seed_bootstrap_ci_95"] is None
+                else f"[{summary['prompt_and_seed_bootstrap_ci_95']['lower_95']:+.1%}, "
+                f"{summary['prompt_and_seed_bootstrap_ci_95']['upper_95']:+.1%}]"
+            )
         )
     else:
         print(
