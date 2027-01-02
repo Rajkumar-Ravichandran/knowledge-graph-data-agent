@@ -26,7 +26,21 @@ def test_build_cards_from_sketch_failures() -> None:
     card = export["cards"][0]
     assert card["id"] == "kg-resolver"
     assert card["pattern"] == "harness_description_budget"
-    assert "byte budget" in card["excerpts"][0]["redacted_text"]
+    assert card["excerpts"][0]["redacted_text"] == (
+        "skill=kg-resolver; tier=1; source=kga.skillevaluator.tier1; Skill gate did not pass"
+    )
+
+
+def test_failure_reason_is_not_exported() -> None:
+    doc = json.loads(ROWS.read_text(encoding="utf-8"))
+    doc["skill_results"][1]["failure_reason"] = "private marker CUSTOMER-SECRET-DO-NOT-EXPORT"
+
+    export = build_autofa_export(doc, export_id="kga-private-reason-test")
+
+    assert "CUSTOMER-SECRET-DO-NOT-EXPORT" not in json.dumps(export)
+    assert export["cards"][0]["excerpts"][0]["redacted_text"].endswith(
+        "Skill gate did not pass"
+    )
 
 
 def test_all_pass_raises() -> None:

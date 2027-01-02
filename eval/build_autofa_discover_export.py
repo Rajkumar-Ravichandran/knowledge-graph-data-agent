@@ -64,9 +64,8 @@ def build_autofa_export(
     cards: list[dict[str, Any]] = []
     for row in failures:
         skill_id = row["skill_id"]
-        reason = row.get("failure_reason") or "Skill gate did not pass"
         tier = row.get("tier", 1)
-        detail = f"skill={skill_id}; tier={tier}; source={source_label}; {reason}"
+        detail = f"skill={skill_id}; tier={tier}; source={source_label}; Skill gate did not pass"
         cards.append(
             {
                 "id": _card_id(skill_id),
