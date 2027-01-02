@@ -392,7 +392,7 @@ def test_schema_drift_redacts_warehouse_exception_details(graph):
     assert "synthetic-private-value" not in message
 
 
-@pytest.mark.parametrize("ttl_s", [-1, float("nan"), float("inf"), float("-inf")])
+@pytest.mark.parametrize("ttl_s", [-1, float("nan"), float("inf"), float("-inf"), 10**1000, True])
 def test_schema_cache_rejects_invalid_ttl(ttl_s):
     with pytest.raises(ValueError, match="ttl_s must be finite and non-negative"):
         SchemaCache(ttl_s=ttl_s)

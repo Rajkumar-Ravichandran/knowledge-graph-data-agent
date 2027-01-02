@@ -7,7 +7,6 @@ two so the table node can be updated through the review flow.
 
 from __future__ import annotations
 
-import math
 import re
 from pathlib import Path
 
@@ -16,7 +15,7 @@ import pandas as pd
 from spa.kg.loader import Graph
 from spa.paths import cache_dir
 from spa.sql.backends import Backend, get_backend
-from spa.sql.cache import QueryCache
+from spa.sql.cache import QueryCache, _valid_ttl
 from spa.sql.guard import check_read_only
 
 _IDENT = re.compile(r"^[A-Za-z_][\w.]*$")
@@ -26,7 +25,7 @@ class SchemaCache:
     def __init__(
         self, backend: Backend | None = None, root: Path | None = None, ttl_s: float = 24 * 3600
     ):
-        if not math.isfinite(ttl_s) or ttl_s < 0:
+        if not _valid_ttl(ttl_s):
             raise ValueError("ttl_s must be finite and non-negative")
         self.backend = backend or get_backend()
         self.root = Path(root or cache_dir() / "schemas")

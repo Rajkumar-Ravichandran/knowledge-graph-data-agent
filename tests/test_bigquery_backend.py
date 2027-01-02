@@ -114,6 +114,8 @@ def test_bigquery_requires_project_and_positive_billing_limit():
         )
     with pytest.raises(BackendNotConfigured, match="timeout_s"):
         backends.BigQueryBackend(project="billing-project", timeout_s=0).query("SELECT 1")
+    with pytest.raises(BackendNotConfigured, match="timeout_s"):
+        backends.BigQueryBackend(project="billing-project", timeout_s=10**1000).query("SELECT 1")
 
 
 def test_bigquery_explains_missing_optional_driver(monkeypatch):
