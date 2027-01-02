@@ -279,8 +279,9 @@ The demo domain is an example, not a dependency. To point the template at your o
 metadata, the recorded `last_verified` value, source IDs, and a content digest. It does not
 print old node text or change files. `--as-of` selects the latest recorded commit on or before
 the requested date, using UTC day boundaries so the result does not depend on the machine's
-timezone. A commit date is not proof of when a business fact became true, and the
-command does not follow file renames.
+timezone. The command follows Git-detected renames of a node file. It does not follow copies or
+renames that Git cannot identify, and a commit date is not proof of when a business fact became
+true.
 
 ### Portable knowledge graph snapshots
 
