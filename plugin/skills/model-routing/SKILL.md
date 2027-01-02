@@ -1,6 +1,12 @@
 ---
 name: model-routing
 description: Choose model size by task. Use "which model should run this" or "use a cheaper model". Delegate mechanical work; retain analysis and stakeholder writing.
+metadata:
+  author: Rajkumar-Ravichandran
+  tags:
+    - model-routing
+    - privacy
+    - cost-control
 ---
 
 # model-routing

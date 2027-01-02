@@ -13,7 +13,9 @@ Run the catalog and tier-1 checks locally. This repository has no hosted workflo
 ## Local commands
 
 ```bash
-pip install 'skillevaluator==1.5.0'
+# SkillEvaluator 1.5.0 supports Python 3.12–3.14. Install it as a separate CLI tool;
+# keep the KGA project environment on Python 3.15.
+uv tool install --python 3.12 'skillevaluator==1.5.0'
 skillevaluator validate skills/sql --tiers 1
 
 # Full catalog (slow — ~25 × tier-1 runtime):

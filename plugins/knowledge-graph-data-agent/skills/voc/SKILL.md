@@ -1,6 +1,12 @@
 ---
 name: voc
 description: Search contact and survey text for themes, trends, and friction. Use "what are customers saying" or "top friction points". Counts come from queries.
+metadata:
+  author: Rajkumar-Ravichandran
+  tags:
+    - voice-of-customer
+    - feedback
+    - surveys
 ---
 
 # voc

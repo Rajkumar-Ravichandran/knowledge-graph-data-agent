@@ -1,6 +1,12 @@
 ---
 name: agent-hub
 description: Route support-agent and team-lead analysis. Use "top agents" or "who needs coaching". Applies people-level policy and selects metric, SQL, or RCA skills.
+metadata:
+  author: Rajkumar-Ravichandran
+  tags:
+    - agents
+    - orchestration
+    - tool-routing
 ---
 
 # agent-hub

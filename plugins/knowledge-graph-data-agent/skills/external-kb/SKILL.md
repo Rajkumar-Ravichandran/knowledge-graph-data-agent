@@ -1,6 +1,12 @@
 ---
 name: external-kb
 description: Check or contribute to a shared metric catalogue through an advisory adapter. Use "check the central catalogue" or "contribute this definition upstream". Local KG wins.
+metadata:
+  author: Rajkumar-Ravichandran
+  tags:
+    - knowledge-retrieval
+    - external-sources
+    - evidence
 ---
 
 # external-kb

@@ -1,6 +1,12 @@
 ---
 name: pr-review
 description: Review labeled repository PRs with deterministic checks and one model review. Use "schedule the PR reviewer" or "how does the PR review sweep work". Posting needs approval.
+metadata:
+  author: Rajkumar-Ravichandran
+  tags:
+    - pull-requests
+    - code-review
+    - github
 ---
 
 # pr-review

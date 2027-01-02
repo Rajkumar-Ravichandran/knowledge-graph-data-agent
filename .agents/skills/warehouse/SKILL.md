@@ -1,6 +1,12 @@
 ---
 name: warehouse
 description: Configure the offline or read-only warehouse backend. Use "connect to my warehouse" or "set up Snowflake". Cloud adapter support depends on configuration.
+metadata:
+  author: Rajkumar-Ravichandran
+  tags:
+    - warehouse
+    - data-quality
+    - schema
 ---
 
 # warehouse

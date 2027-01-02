@@ -1,6 +1,12 @@
 ---
 name: orchestration
 description: Coordinate independent work for Tier 3 or 4 analysis, such as broad reviews and multi-segment RCA. Use "across all segments" or "work in parallel".
+metadata:
+  author: Rajkumar-Ravichandran
+  tags:
+    - agent-workflows
+    - task-routing
+    - execution
 ---
 
 # orchestration

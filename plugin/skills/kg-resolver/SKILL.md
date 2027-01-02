@@ -1,6 +1,12 @@
 ---
 name: kg-resolver
 description: Internal first-step gate for every data question. Resolve metrics, tables, segments, filters, joins, and period into kg_resolution.md before SQL.
+metadata:
+  author: Rajkumar-Ravichandran
+  tags:
+    - knowledge-graph
+    - metric-resolution
+    - contracts
 ---
 
 # kg-resolver

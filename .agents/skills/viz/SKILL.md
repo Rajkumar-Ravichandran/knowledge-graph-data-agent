@@ -1,6 +1,12 @@
 ---
 name: viz
 description: Create support-data charts with the neutral accessible palette and rate-volume rules. Use "plot the trend" or "chart FCR by vendor".
+metadata:
+  author: Rajkumar-Ravichandran
+  tags:
+    - visualization
+    - charts
+    - reporting
 ---
 
 # viz

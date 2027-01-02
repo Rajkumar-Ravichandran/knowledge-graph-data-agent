@@ -73,6 +73,19 @@ def test_skill_frontmatter(path):
     assert body.strip(), "empty body"
 
 
+@pytest.mark.parametrize("path", SKILLS, ids=_id)
+def test_skill_metadata_has_author_and_search_tags(path):
+    metadata = frontmatter(path)[0].get("metadata")
+    assert isinstance(metadata, dict)
+    assert metadata.get("author") == "Rajkumar-Ravichandran"
+    tags = metadata.get("tags")
+    assert isinstance(tags, list) and 1 <= len(tags) <= 5
+    assert all(
+        isinstance(tag, str) and re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", tag) for tag in tags
+    )
+    assert len(tags) == len(set(tags))
+
+
 @pytest.mark.parametrize("name", PLUGIN_SKILLS)
 def test_plugin_skill_present_with_sections(name):
     path = REPO / "skills" / name / "SKILL.md"

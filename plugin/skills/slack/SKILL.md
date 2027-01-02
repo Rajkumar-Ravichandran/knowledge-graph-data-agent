@@ -1,6 +1,12 @@
 ---
 name: slack
 description: Format analysis for Slack through the approval-gated bridge. Use "post this to Slack" or "send the summary to the team channel". Dry run by default.
+metadata:
+  author: Rajkumar-Ravichandran
+  tags:
+    - slack
+    - communication
+    - alerts
 ---
 
 # slack

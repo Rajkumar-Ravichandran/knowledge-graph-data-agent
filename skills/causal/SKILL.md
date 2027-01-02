@@ -1,6 +1,12 @@
 ---
 name: causal
 description: Estimate causal effects on support metrics with a confirmed modeling brief and sensitivity checks. Use "estimate launch impact" or "did policy cause the drop". Not for RCA.
+metadata:
+  author: Rajkumar-Ravichandran
+  tags:
+    - causal-inference
+    - experimentation
+    - treatment-effects
 ---
 
 # causal

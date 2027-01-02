@@ -1,6 +1,12 @@
 ---
 name: judge
 description: Check an analysis deliverable for required sections, grounded numbers, valid metric values, and review quality. Use "check this report" or "review my RCA".
+metadata:
+  author: Rajkumar-Ravichandran
+  tags:
+    - evaluation
+    - quality
+    - reporting
 ---
 
 # judge

@@ -1,6 +1,12 @@
 ---
 name: stats
 description: Run statistical tests, intervals, change detection, forecasts, or regression with a confirmed Modeling Brief. Use "is this decline real" or "forecast contact volume". Causal work uses causal.
+metadata:
+  author: Rajkumar-Ravichandran
+  tags:
+    - statistics
+    - inference
+    - uncertainty
 ---
 
 # stats

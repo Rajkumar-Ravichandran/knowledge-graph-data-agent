@@ -1,6 +1,12 @@
 ---
 name: daily-brief
 description: Summarize yesterday's metrics against baseline, significant changes, data incidents, and staged KG drafts. Use "daily brief" or "what happened yesterday".
+metadata:
+  author: Rajkumar-Ravichandran
+  tags:
+    - reporting
+    - trends
+    - decision-support
 ---
 
 # daily-brief

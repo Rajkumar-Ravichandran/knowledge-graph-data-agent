@@ -1,6 +1,12 @@
 ---
 name: metrics
 description: Find a metric definition or query its value by period, segment, or dimension. Use "what is FCR" or "CSAT last month". Prefer this over general knowledge.
+metadata:
+  author: Rajkumar-Ravichandran
+  tags:
+    - metrics
+    - sql
+    - analytics
 ---
 
 # metrics
