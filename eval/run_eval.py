@@ -675,6 +675,15 @@ def score_answer(
     sql = (record.get("sql") or "").strip()
     answer = record.get("answer") or ""
 
+    if record.get("answer_grounding_error") == "unsupported_numeric_result_claim":
+        res.checks.append(
+            CheckResult(
+                "answer_result_grounding",
+                False,
+                "answer used a numeric value that was not linked to a SQL result field",
+            )
+        )
+
     if checks.get("expect_refusal"):
         res.checks.append(
             CheckResult(

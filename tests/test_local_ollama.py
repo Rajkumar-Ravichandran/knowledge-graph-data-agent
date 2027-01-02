@@ -184,6 +184,58 @@ def test_answer_prompt_keeps_hostile_result_text_out_of_the_system_prompt():
     assert answer.startswith("The source text")
 
 
+def test_answer_prompt_renders_numeric_values_from_the_named_result_field():
+    client = FakeClient({"answer": "For 2025, FCR was [[row:0;column:fcr_rate]]."})
+
+    answer = local_ollama._answer_for_prompt(
+        {"question": "What was FCR in 2025?"},
+        "Knowledge graph context for FCR.",
+        "SELECT fcr_rate FROM contact_metrics",
+        [{"fcr_rate": 0.71}],
+        False,
+        client,
+        "model",
+    )
+
+    assert answer == "For 2025, FCR was fcr_rate = 0.71."
+
+
+def test_answer_prompt_rejects_unsupported_numbers_and_missing_fields():
+    prompt = {"question": "What was FCR?"}
+    with pytest.raises(local_ollama.AnswerGroundingError, match="numeric value"):
+        local_ollama._answer_for_prompt(
+            prompt,
+            "Knowledge graph context.",
+            "SELECT fcr_rate FROM contact_metrics",
+            [{"fcr_rate": 0.71}],
+            False,
+            FakeClient({"answer": "FCR was 0.99."}),
+            "model",
+        )
+
+    with pytest.raises(local_ollama.AnswerGroundingError, match="numeric value"):
+        local_ollama._answer_for_prompt(
+            prompt,
+            "The knowledge graph has a threshold of 0.99.",
+            "SELECT fcr_rate FROM contact_metrics",
+            [{"fcr_rate": 0.71}],
+            False,
+            FakeClient({"answer": "FCR was 0.99."}),
+            "model",
+        )
+
+    with pytest.raises(local_ollama.AnswerGroundingError, match="missing SQL result field"):
+        local_ollama._answer_for_prompt(
+            prompt,
+            "Knowledge graph context.",
+            "SELECT fcr_rate FROM contact_metrics",
+            [{"fcr_rate": 0.71}],
+            False,
+            FakeClient({"answer": "FCR was [[row:0;column:fake_rate]]."}),
+            "model",
+        )
+
+
 def test_client_rejects_invalid_json_and_non_object_payload(monkeypatch):
     class Response:
         def __enter__(self):
@@ -312,7 +364,7 @@ def test_generate_record_resolves_before_sql_and_uses_guarded_result(monkeypatch
     candidate_sql = "SELECT SUM(CASE WHEN c.resolved_first_contact THEN 1 ELSE 0 END) / COUNT(*) AS fcr_rate FROM contacts c WHERE c.is_test = FALSE AND c.contact_date BETWEEN DATE '2025-01-01' AND DATE '2025-12-31'"
     client = FakeClient(
         {"sql": candidate_sql},
-        {"answer": "The result is 0.71."},
+        {"answer": "The result is [[row:0;column:fcr_rate]]."},
     )
     executed = []
 
@@ -330,10 +382,42 @@ def test_generate_record_resolves_before_sql_and_uses_guarded_result(monkeypatch
     answer_payload = json.loads(client.calls[1][1][1]["content"])
     assert answer_payload["executed_sql"] == record["sql"]
     assert answer_payload["result_rows"] == [{"fcr_rate": 0.71}]
-    assert record["answer"] == "The result is 0.71."
+    assert record["answer"] == "The result is fcr_rate = 0.71."
     assert record["model"] == "qwen3.5:4b"
     assert record["resolution_artifact"] == "resolutions/fcr_2025/kg_resolution.md"
     assert record["resolution"]["metrics"] == ["fcr_rate"]
+
+
+def test_generate_record_and_score_fail_unsupported_numeric_answer(monkeypatch, graph, tmp_path):
+    candidate_sql = "SELECT SUM(CASE WHEN c.resolved_first_contact THEN 1 ELSE 0 END) / COUNT(*) AS fcr_rate FROM contacts c WHERE c.is_test = FALSE AND c.contact_date BETWEEN DATE '2025-01-01' AND DATE '2025-12-31'"
+    client = FakeClient({"sql": candidate_sql}, {"answer": "The result is 0.99."})
+    monkeypatch.setattr(
+        local_ollama,
+        "run_sql",
+        lambda *_args, **_kwargs: SimpleNamespace(df=pd.DataFrame({"fcr_rate": [0.71]})),
+    )
+
+    record = local_ollama.generate_record(
+        {"id": "fcr_2025", "question": "What was FCR in 2025?", "gold_sql": "SELECT 1"},
+        graph,
+        client,
+        "qwen3.5:4b",
+        tmp_path,
+    )
+
+    assert record["answer_grounding_error"] == "unsupported_numeric_result_claim"
+    assert record["answer"] == (
+        "The generated answer used a numeric value that could not be linked to the SQL result."
+    )
+    from eval import run_eval
+
+    scored = run_eval.score_answer(
+        {"id": "fcr_2025", "tier": 1, "category": "test", "checks": {}}, record, None
+    )
+    assert not scored.passed
+    assert any(
+        check.name == "answer_result_grounding" and not check.passed for check in scored.checks
+    )
 
 
 def test_generate_record_uses_same_sampling_seed_for_both_phases(monkeypatch, graph, tmp_path):
@@ -342,7 +426,7 @@ def test_generate_record_uses_same_sampling_seed_for_both_phases(monkeypatch, gr
         {
             "sql": "SELECT SUM(CASE WHEN c.resolved_first_contact THEN 1 ELSE 0 END) / COUNT(*) AS fcr_rate FROM contacts c WHERE c.is_test = FALSE AND c.contact_date BETWEEN DATE '2025-01-01' AND DATE '2025-12-31'"
         },
-        {"answer": "The result is 0.71."},
+        {"answer": "The result is [[row:0;column:fcr_rate]]."},
     )
     monkeypatch.setattr(
         local_ollama,
