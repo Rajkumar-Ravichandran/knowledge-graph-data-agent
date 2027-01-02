@@ -19,8 +19,13 @@ or diagnosing a connection problem. Writing queries is the `sql` skill's job.
 - PostgreSQL is an optional built-in adapter. It uses a read-only transaction, a server-side
   statement timeout, a server-side cursor, and the shared result bounds. Install it with
   `python -m pip install '.[postgres]'`, then provide `POSTGRES_DSN` through the environment.
-- Databricks, Snowflake and BigQuery are stubs. They read settings from the environment but
-  have no connection implementation.
+- BigQuery is an optional built-in adapter. It sets a billed-bytes cap and uses the shared result
+  bounds. Install `.[bigquery]` and use Application Default Credentials.
+- Snowflake is an optional built-in adapter. It uses login, network, and query timeouts with the
+  shared result bounds. Install `.[snowflake]` and provide connection settings through the
+  environment. Configure a role that can only read the documented tables.
+- Databricks remains a stub. It reads settings from the environment but has no connection
+  implementation.
 
 ## Gates
 
@@ -40,9 +45,10 @@ or diagnosing a connection problem. Writing queries is the `sql` skill's job.
 1. Check the current state: `spa doctor` reports the configured backend, whether its settings
    are present and whether a trivial query runs.
 2. Demo backend: `spa data generate`, then `spa sql "SELECT COUNT(*) AS n FROM contacts c WHERE c.is_test = FALSE"`.
-3. PostgreSQL: install the optional driver, set `backend: postgres` and `POSTGRES_DSN`, then
-   rerun `spa doctor` and the count query. Other cloud backends remain stubs. If a user asks
-   for one, say so and point at `spa.sql.backends`.
+3. PostgreSQL or Snowflake: install its optional driver, set the backend and credentials through
+   environment variables, then rerun `spa doctor` and a guarded count query. BigQuery uses
+   Application Default Credentials. Databricks remains a stub; if a user asks for it, say so and
+   point at `spa.sql.backends`.
 4. On a connection error, report the error class and message without echoing settings.
 
 ## Output

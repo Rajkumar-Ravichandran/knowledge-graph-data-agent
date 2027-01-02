@@ -2,6 +2,7 @@
 
 ## 2027-01-01
 
+- Add an optional Snowflake adapter with environment-backed settings, configured timeouts, bounded result batches, safe error messages, doctor checks, tests, and install guidance. Lock `snowflake-connector-python` 5.4.0 as an optional extra.
 - Correct the Make target reference so the documented setup default matches Python 3.15.
 
 - Include bounded printable MinerU source type, producer version, parse tier, and parse mode in local parse-audit reports when supplied by Middle JSON. This supports run comparison without exposing document content or adding a MinerU dependency.

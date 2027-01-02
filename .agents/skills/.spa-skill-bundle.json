@@ -24,7 +24,7 @@
     "stats/SKILL.md": "c2bfa5d3f339c32b256c43df72f28cb4d8ffa5c75622ca2a8dc8f445c349caf4",
     "viz/SKILL.md": "cb61f6c0814d05e774fe2af65d67393f5a9d232a107fbec4241f71dfa517f4d8",
     "voc/SKILL.md": "fa2fa1ee7e35c8b67d7afbf00b885a95658c0a0588b1f51f3b00cb37d50594e3",
-    "warehouse/SKILL.md": "acc118010cd43557f3afeafc93831ba4757ffb1296e4764c500fe44031852d6c"
+    "warehouse/SKILL.md": "32e46e0cde4e86f75792fac257ab08a4f5d95498f66908fbf76dfb0ae92028f1"
   },
   "generator": "scripts/build_codex_skills.py",
   "schema_version": 1,

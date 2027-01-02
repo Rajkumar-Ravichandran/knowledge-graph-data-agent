@@ -106,7 +106,7 @@ flowchart LR
     B --> G[Read-only guard<br/>sqlglot AST]
     G --> C[Query contract<br/>mandatory filters, literals, columns]
     KG --> C
-    C --> X[Cache / backend<br/>DuckDB, PostgreSQL, BigQuery, adapter stubs]
+    C --> X[Cache / backend<br/>DuckDB, PostgreSQL, BigQuery, Snowflake; Databricks stub]
     X --> A[Analysis<br/>RCA, stats]
     A --> J[L1 judge<br/>structure, ranges, grounding]
     J --> O[Deliverable]

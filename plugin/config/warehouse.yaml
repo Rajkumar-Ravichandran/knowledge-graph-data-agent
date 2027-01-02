@@ -7,7 +7,7 @@ duckdb:
   path: ${SPA_DEMO_DB}
   timeout_s: 60
 
-# The adapters below are optional. PostgreSQL and BigQuery are implemented.
+# The adapters below are optional. PostgreSQL, BigQuery, and Snowflake are implemented.
 databricks:
   server_hostname: ${DATABRICKS_SERVER_HOSTNAME}
   http_path: ${DATABRICKS_HTTP_PATH}
@@ -16,9 +16,14 @@ databricks:
 snowflake:
   account: ${SNOWFLAKE_ACCOUNT}
   user: ${SNOWFLAKE_USER}
+  password: ${SNOWFLAKE_PASSWORD}
   warehouse: ${SNOWFLAKE_WAREHOUSE}
   database: ${SNOWFLAKE_DATABASE}
   schema: ${SNOWFLAKE_SCHEMA}
+  role: ${SNOWFLAKE_ROLE}
+  timeout_s: 60
+  login_timeout_s: 20
+  network_timeout_s: 20
 
 bigquery:
   project: ${BIGQUERY_PROJECT}

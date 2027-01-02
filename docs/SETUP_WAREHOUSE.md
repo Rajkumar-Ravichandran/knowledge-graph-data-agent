@@ -6,9 +6,9 @@ Everything that keeps the agent safe and correct (the read-only guard, the query
 cache, retries, tracing) runs before the backend, in `spa.sql.executor.run_sql`, so a new
 backend inherits it without extra work.
 
-DuckDB, PostgreSQL and BigQuery are implemented. Databricks and Snowflake remain stubs.
-PostgreSQL and BigQuery support are optional and require their matching extras. All connection
-values on this page are placeholders.
+DuckDB, PostgreSQL, BigQuery, and Snowflake are implemented. Databricks remains a stub.
+PostgreSQL, BigQuery, and Snowflake support are optional and require their matching extras. All
+connection values on this page are placeholders.
 
 ## 1. How a backend is chosen
 
@@ -19,7 +19,7 @@ values on this page are placeholders.
 3. The settings: the mapping under that name in the config file, with every `${NAME}`
    replaced by the environment variable `NAME` (an unset variable becomes an empty string).
 4. The implementation: a backend registered with `register_backend` wins; then the built-in
-   DuckDB, PostgreSQL or BigQuery backend; then a stub for `databricks` or `snowflake`.
+   DuckDB, PostgreSQL, BigQuery, or Snowflake backend; then a stub for `databricks`.
    Any other name fails with `Unknown backend '<name>'. Choose from [...]`.
 
 `config/warehouse.yaml` ships like this:
@@ -39,9 +39,14 @@ databricks:
 snowflake:
   account: ${SNOWFLAKE_ACCOUNT}
   user: ${SNOWFLAKE_USER}
+  password: ${SNOWFLAKE_PASSWORD}
   warehouse: ${SNOWFLAKE_WAREHOUSE}
   database: ${SNOWFLAKE_DATABASE}
   schema: ${SNOWFLAKE_SCHEMA}
+  role: ${SNOWFLAKE_ROLE}       # optional
+  timeout_s: 60
+  login_timeout_s: 20
+  network_timeout_s: 20
 
 bigquery:
   project: ${BIGQUERY_PROJECT}
@@ -58,12 +63,12 @@ postgres:
 Keep only `${NAME}` placeholders in this file. Values come from the environment, a git-ignored
 `.env` (see `.env.example`), or your secret manager.
 
-Selecting a stub without implementing it gives:
+Selecting the remaining Databricks stub without implementing it gives:
 
 ```text
-error: The snowflake backend is a stub. Unset settings: account, user, warehouse, database,
-schema. Implement StubBackend.query for snowflake in src/spa/sql/backends.py using
-snowflake-connector-python; read credentials from the environment via config/warehouse.yaml,
+error: The databricks backend is a stub. Unset settings: server_hostname, http_path,
+access_token. Implement StubBackend.query for databricks in src/spa/sql/backends.py using
+databricks-sql-connector; read credentials from the environment via config/warehouse.yaml,
 never from the repo.
 ```
 
@@ -143,7 +148,32 @@ export BIGQUERY_DATASET='<default-dataset>'
 Set `maximum_bytes_billed` and `timeout_s` under `bigquery` in `config/warehouse.yaml` to change
 the defaults. Fully qualified table names can omit `dataset`.
 
-## 5. Write and register another adapter
+## 5. Use the built-in Snowflake adapter
+
+Install the optional connector and set `backend: snowflake`. Keep all credentials in environment
+variables or a secret manager. The configured Snowflake role must have only the required `SELECT`
+privileges. The SQL executor guard is an additional control; the adapter does not grant or verify
+warehouse permissions.
+
+```bash
+python -m pip install -e '.[snowflake]'
+export SNOWFLAKE_ACCOUNT='<account>'
+export SNOWFLAKE_USER='<user>'
+export SNOWFLAKE_PASSWORD='<password>'
+export SNOWFLAKE_WAREHOUSE='<warehouse>'
+export SNOWFLAKE_DATABASE='<database>'
+export SNOWFLAKE_SCHEMA='<schema>'
+# Optional:
+export SNOWFLAKE_ROLE='<read-only-role>'
+```
+
+The adapter applies login, network, and query timeouts. It fetches in batches and enforces the
+shared 100,000-row and 32 MiB estimated DataFrame-size limits. It does not enable result caching
+because it has no reliable snapshot identity. `spa doctor` checks settings and driver presence
+without connecting. Use a real query through `spa sql` to verify an account. Local tests use a
+fake driver and do not require a Snowflake account.
+
+## 6. Write and register another adapter
 
 Keep the adapter in your own module, outside `src/spa/`, so template updates do not conflict
 with it.
@@ -188,7 +218,7 @@ python spa_local.py doctor            # "warehouse backend  custom_warehouse"
 The alternative is to edit `src/spa/sql/backends.py` directly, but then you carry a change to
 the template's code.
 
-## 5. Configure it
+## 7. Configure a custom adapter
 
 1. Put the backend's settings in `config/warehouse.yaml` (or in a separate file you point
    `SPA_WAREHOUSE_CONFIG` at), using `${NAME}` placeholders only:
@@ -220,7 +250,7 @@ They apply the guard but not the contract (they read metadata, not rows). `spa k
 always re-reads the live schema and stores it under `$SPA_HOME/cache/schemas/`;
 `spa cache clear` empties that folder.
 
-## 6. Things that change with a real warehouse
+## 8. Things that change with a real warehouse
 
 - **Table names.** A table node's `full_name` is what appears in `FROM` (for example
   `analytics.orders`). By default, the contract folds identifiers using ASCII case rules, as
@@ -244,7 +274,7 @@ always re-reads the live schema and stores it under `$SPA_HOME/cache/schemas/`;
   the tenant/source identity and a data revision (such as a load timestamp or snapshot id), so
   results cannot cross sources and a reloaded table gets a new cache namespace.
 
-## 7. Checklist
+## 9. Checklist
 
 - [ ] The role can only `SELECT` the tables the graph documents.
 - [ ] A server-side statement timeout is set.

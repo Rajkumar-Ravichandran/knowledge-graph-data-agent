@@ -22,7 +22,7 @@ plugin), not the internal business domain or infrastructure.
 
 | Internal piece | Public template |
 |---|---|
-| Warehouse SQL client | DuckDB demo, optional read-only PostgreSQL and bounded BigQuery adapters, and Databricks/Snowflake stubs |
+| Warehouse SQL client | DuckDB demo, optional read-only PostgreSQL, bounded BigQuery and Snowflake adapters; Databricks stub |
 | Company-specific segments, exec deck automation | Acme domain; `business-review` skill |
 | Manager Hub / IES CS routing | `agent-hub`, `account-health` (fictional) |
 | Tier 5 VOC ML semantic search (Mode B) | Needs full repo + models; plugin documents gap |

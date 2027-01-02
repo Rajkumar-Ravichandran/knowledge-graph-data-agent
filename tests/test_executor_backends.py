@@ -298,8 +298,8 @@ def test_missing_demo_db_explains_next_step(tmp_path):
         backends.DuckDBBackend(path=tmp_path / "nope.duckdb").query("SELECT 1")
 
 
-@pytest.mark.parametrize("name", ["databricks", "snowflake"])
-def test_stub_backends_explain_what_to_implement(name, monkeypatch):
+def test_databricks_stub_explains_what_to_implement(monkeypatch):
+    name = "databricks"
     for var in ("DATABRICKS_TOKEN", "POSTGRES_DSN", "SNOWFLAKE_ACCOUNT", "BIGQUERY_PROJECT"):
         monkeypatch.delenv(var, raising=False)
     from spa.paths import REPO_ROOT
