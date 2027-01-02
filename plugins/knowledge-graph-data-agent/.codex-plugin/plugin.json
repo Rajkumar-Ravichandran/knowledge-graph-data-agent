@@ -23,12 +23,18 @@
     "longDescription": "Use a local knowledge graph to resolve metrics, tables, filters, and joins before analysis. The bundle includes a synthetic offline example.",
     "developerName": "Rajkumar Ravichandran",
     "category": "Developer Tools",
+    "capabilities": [
+      "Resolve warehouse metrics and tables",
+      "Check SQL against knowledge graph contracts",
+      "Investigate metric changes with evidence"
+    ],
+    "composerIcon": "./assets/knowledge-graph-data-agent.svg",
+    "logo": "./assets/knowledge-graph-data-agent.svg",
     "defaultPrompt": [
       "Explain a metric from the local knowledge graph.",
       "Check this SQL against the graph contract.",
       "Investigate this metric change with evidence."
     ]
   },
-  "mcpServers": "./.mcp.json",
-  "requires_local_executor": true
+  "mcpServers": "./.mcp.json"
 }

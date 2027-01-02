@@ -52,6 +52,7 @@ TREES: tuple[tuple[str, str, bool], ...] = (
     ("AGENTS.md", "AGENTS.md", False),
     ("CLAUDE.md", "CLAUDE.md", False),
     ("skills", "skills", True),
+    ("assets", "assets", False),
     ("agents", "agents", False),
     ("commands", "commands", True),
     ("hooks", "hooks", False),

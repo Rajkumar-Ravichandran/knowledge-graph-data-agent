@@ -1,6 +1,6 @@
 ---
 name: kg-resolver
-description: Internal first-step gate for every data question. Resolve metrics, tables, segments, filters, joins, and period into kg_resolution.md before SQL.
+description: Use before every warehouse data question to resolve metrics, segments, tables, filters, joins, and periods. Do not use for non-warehouse tasks.
 metadata:
   author: Rajkumar-Ravichandran
   tags:
@@ -11,6 +11,11 @@ metadata:
 
 # kg-resolver
 
+## Purpose
+
+Resolve the current warehouse question against the knowledge graph before any SQL or data
+answer. Keep one traceable resolution artifact for the full analysis.
+
 ## When to use
 
 - Before the first query of any data question. No exceptions.
@@ -18,7 +23,7 @@ metadata:
 - Tier 1 questions (definitions, "what does X mean") also go through the resolver, but the
   answer comes from the KG node and no SQL is run.
 
-## Steps
+## Instructions
 
 1. **Extract terms.** List every metric, segment, dimension value, period and unfamiliar
    token in the question.
@@ -75,7 +80,7 @@ metadata:
    confirmed.
 7. **Announce** the tier and plan in one line, then hand off to the next skill.
 
-## Example (completed artifact)
+## Examples
 
 ```markdown
 # KG resolution
@@ -127,3 +132,22 @@ metadata:
 ## Output
 
 The path to `kg_resolution.md` plus a one-line summary: tier, metrics, tables, period.
+
+## Prerequisites
+
+- The project knowledge graph must be available in `knowledge_graph/` or `$SPA_KG_ROOT`.
+- The `spa` command must be installed and available on `PATH`.
+- A writable scratch directory is required. The skill creates `SPA_SCRATCH` when it is unset.
+
+## Troubleshooting
+
+- **`spa` is not found:** activate the project environment or install the project CLI.
+- **A term has no KG match:** stop and ask the user what it means. Do not infer a mapping.
+- **The resolver reports unavailable data:** explain the limit. Do not replace it with an estimate.
+- **The output directory is missing:** set `SPA_SCRATCH` and create that directory, then rerun.
+
+## Limitations
+
+- The resolver can use only definitions and data coverage recorded in the available KG.
+- It does not run SQL or confirm that warehouse rows exist. The SQL and result checks happen
+  after the resolution artifact is complete.

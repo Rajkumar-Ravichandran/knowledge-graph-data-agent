@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <title>Knowledge Graph Data Agent</title>
+  <rect width="512" height="512" rx="112" fill="#101827"/>
+  <path d="M150 168 255 112l108 59M150 168l3 173 102 58m108-228-1 171-105 59M153 341l209-170" stroke="#5BC8D6" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" opacity=".82"/>
+  <circle cx="150" cy="168" r="35" fill="#17283A" stroke="#72D9E2" stroke-width="12"/>
+  <circle cx="363" cy="171" r="35" fill="#17283A" stroke="#72D9E2" stroke-width="12"/>
+  <circle cx="153" cy="341" r="35" fill="#17283A" stroke="#72D9E2" stroke-width="12"/>
+  <circle cx="360" cy="342" r="35" fill="#17283A" stroke="#72D9E2" stroke-width="12"/>
+  <circle cx="255" cy="112" r="35" fill="#17283A" stroke="#72D9E2" stroke-width="12"/>
+  <circle cx="255" cy="399" r="35" fill="#17283A" stroke="#72D9E2" stroke-width="12"/>
+  <rect x="224" y="220" width="64" height="64" rx="20" fill="#1C3044" stroke="#9CE7C8" stroke-width="12"/>
+  <path d="M240 267v-15m16 15v-30m16 30v-21" stroke="#9CE7C8" stroke-width="9" stroke-linecap="round"/>
+</svg>

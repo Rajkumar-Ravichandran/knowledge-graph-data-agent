@@ -5,7 +5,7 @@
   "version": "0.1.0",
   "files": {
     ".codex-plugin/plugin.json": {
-      "sha256": "42f2ecf903cb863ec4bb1233a9650644a71553d7a2c930397408eb401224bbb4",
+      "sha256": "983a92dbaac7dba24e37fcfb9ea2b0201044fe4907c07ae0c4d006a27db119fe",
       "source": "generated"
     },
     ".mcp.json": {
@@ -27,6 +27,10 @@
     "agents/specialist.md": {
       "sha256": "4ed30eaad376f7ed9d1665d74b79fcbf7bd934404da89cde54c83b6e7417efff",
       "source": "agents/specialist.md"
+    },
+    "assets/knowledge-graph-data-agent.svg": {
+      "sha256": "bcfbdf1058fab780289fc55983e318b7b7172085e302dc380097cf139ff0faaa",
+      "source": "assets/knowledge-graph-data-agent.svg"
     },
     "config/palette.yaml": {
       "sha256": "046bdea5b1b808ce93b895768c852fa5e88bf864eec0bd1b52a5fe6ac0859bed",
@@ -1093,7 +1097,7 @@
       "source": "src/spa/sql/__init__.py"
     },
     "lib/spa/sql/backends.py": {
-      "sha256": "4e31a17df5337d21a4ac42671ac663c5d3503784938e3dc88a4423fd458a9873",
+      "sha256": "d2219a7b22aadeb3143220f212f3cb1b562287b7267d0af87eb0d63701e819f0",
       "source": "src/spa/sql/backends.py"
     },
     "lib/spa/sql/builder.py": {
@@ -1101,7 +1105,7 @@
       "source": "src/spa/sql/builder.py"
     },
     "lib/spa/sql/cache.py": {
-      "sha256": "e32792681bb4fcb344ef481cb8a9a984a4c5990a20d11a70d9d822887e3d39ef",
+      "sha256": "2afc9e100f573a912d5320ac03109a5cbdc8c6b21d4da7764eb1f110a24e67a9",
       "source": "src/spa/sql/cache.py"
     },
     "lib/spa/sql/contract.py": {
@@ -1121,7 +1125,7 @@
       "source": "src/spa/sql/guard.py"
     },
     "lib/spa/sql/schema_cache.py": {
-      "sha256": "a806fc3f354d1ac978a92b3e46f8048dd012f437aa9c0e948c4a8b130c7fb808",
+      "sha256": "2a5f4c63e2e58680972442e62b5201777aa6d322e2fff8646c5c86b2d62c7980",
       "source": "src/spa/sql/schema_cache.py"
     },
     "lib/spa/sql_executor.py": {
@@ -1285,7 +1289,7 @@
       "source": "skills/judge/SKILL.md"
     },
     "skills/kg-resolver/SKILL.md": {
-      "sha256": "3416b5bf1a63135be2d07b90f9711d40a7bdebbbf6c2913ba490c2cd05c9fbe4",
+      "sha256": "7861c116d1c9c5d01b55a1d7925880879fcd124503572c9d99441a32f8035ab5",
       "source": "skills/kg-resolver/SKILL.md"
     },
     "skills/metrics/SKILL.md": {

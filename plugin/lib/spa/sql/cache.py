@@ -54,6 +54,15 @@ _VOLATILE_FUNCTIONS = {
 }
 
 
+def _valid_ttl(ttl_s: float) -> bool:
+    if isinstance(ttl_s, bool):
+        return False
+    try:
+        return math.isfinite(float(ttl_s)) and ttl_s >= 0
+    except (OverflowError, TypeError, ValueError):
+        return False
+
+
 def _cacheable(sql: str) -> bool:
     """Whether reusing a previous result can preserve the query's meaning."""
     try:
@@ -122,7 +131,7 @@ def _write_private_json(path: Path, payload: dict) -> None:
 
 class QueryCache:
     def __init__(self, root: Path | None = None, ttl_s: float = 6 * 3600):
-        if not math.isfinite(ttl_s) or ttl_s < 0:
+        if not _valid_ttl(ttl_s):
             raise ValueError("ttl_s must be finite and non-negative")
         self.root = Path(root or cache_dir() / "queries")
         self.ttl_s = ttl_s

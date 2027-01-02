@@ -37,6 +37,7 @@ def _included(path: str) -> bool:
     return path == "AGENTS.md" or path.startswith(
         (
             "skills/",
+            "assets/",
             "agents/",
             "knowledge_graph/",
             "lib/spa/",
@@ -90,6 +91,13 @@ def _plugin_metadata(repo: Path) -> dict[str, Any]:
             ),
             "developerName": "Rajkumar Ravichandran",
             "category": "Developer Tools",
+            "capabilities": [
+                "Resolve warehouse metrics and tables",
+                "Check SQL against knowledge graph contracts",
+                "Investigate metric changes with evidence",
+            ],
+            "composerIcon": "./assets/knowledge-graph-data-agent.svg",
+            "logo": "./assets/knowledge-graph-data-agent.svg",
             "defaultPrompt": [
                 "Explain a metric from the local knowledge graph.",
                 "Check this SQL against the graph contract.",
@@ -180,7 +188,6 @@ def assemble(out: Path, repo: Path = REPO) -> dict[str, Any]:
 
     metadata = _plugin_metadata(repo)
     metadata["mcpServers"] = "./.mcp.json"
-    metadata["requires_local_executor"] = True
     metadata_path = out / ".codex-plugin" / "plugin.json"
     metadata_path.parent.mkdir(parents=True, exist_ok=True)
     metadata_path.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")

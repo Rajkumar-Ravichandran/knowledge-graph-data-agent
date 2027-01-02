@@ -2,6 +2,7 @@
 
 ## 2027-01-02
 
+- Improve `kg-resolver` skill discovery and onboarding: state its trigger early, and document prerequisites, troubleshooting, and scope limits. Add capability and icon metadata to the Codex plugin, then rebuild all bundles so they include current sources.
 - Reject non-finite, negative, boolean, and oversized cache TTL and BigQuery timeout values with clear configuration errors.
 - Reject Codex skill bundles with missing or invalid author and searchable tag metadata. This applies the tested discovery contract at the packaging boundary, too.
 - Add author and searchable topic tags to all 25 portable skills, and test the metadata contract. Document the separate Python 3.12 evaluator install so SkillEvaluator does not require changing the project Python 3.15 environment.
