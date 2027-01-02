@@ -41,7 +41,9 @@ def _load_rows(path: Path) -> dict[str, Any]:
             "success": success,
             "tier": tier,
         }
-        for key in ("failure_reason", "finding_id", "severity"):
+        # Free-text failure reasons can contain private data from native reports.
+        # Keep only structured, bounded labels in the portable summary.
+        for key in ("finding_id", "severity"):
             val = row.get(key)
             if val is None:
                 continue
@@ -68,8 +70,16 @@ def build_portable_summary(
     evaluator_version: str,
     skill_results: list[dict[str, Any]],
 ) -> dict[str, Any]:
-    failed = sum(1 for row in skill_results if not row["success"])
-    total = len(skill_results)
+    safe_rows = [
+        {
+            key: row[key]
+            for key in ("skill_id", "success", "tier", "finding_id", "severity")
+            if key in row
+        }
+        for row in skill_results
+    ]
+    failed = sum(1 for row in safe_rows if not row["success"])
+    total = len(safe_rows)
     return {
         "schema_version": 1,
         "run_id": run_id,
@@ -79,7 +89,7 @@ def build_portable_summary(
             "successful_skills": total - failed,
             "failed_skills": failed,
         },
-        "skill_results": skill_results,
+        "skill_results": safe_rows,
     }
 
 

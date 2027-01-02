@@ -11,8 +11,7 @@
       "success": false,
       "tier": 1,
       "severity": "high",
-      "finding_id": "harness.description_budget",
-      "failure_reason": "description exceeds harness byte budget"
+      "finding_id": "harness.description_budget"
     }
   ]
 }
