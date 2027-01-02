@@ -1,6 +1,12 @@
 ---
 name: new-domain
 description: Adapt the template to another business domain with a KG, warehouse adapter, and golden evals. Use "set up a new domain" or "replace the Acme demo".
+metadata:
+  author: Rajkumar-Ravichandran
+  tags:
+    - data-modeling
+    - knowledge-graph
+    - domain-setup
 ---
 
 # new-domain

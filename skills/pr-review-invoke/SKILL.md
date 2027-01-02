@@ -1,6 +1,12 @@
 ---
 name: pr-review-invoke
 description: Run the PR review sweep now. Use "/spa-pr-review-sweep" or "review the open PRs now". Label-gated; comments need approval.
+metadata:
+  author: Rajkumar-Ravichandran
+  tags:
+    - pull-requests
+    - review-sweep
+    - automation
 ---
 
 # pr-review-invoke

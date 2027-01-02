@@ -1,6 +1,12 @@
 ---
 name: business-review
 description: Build weekly or monthly reviews from completed-period metrics, targets, movers, and commentary. Use "run the WBR" or "fill the review deck". Dry run by default.
+metadata:
+  author: Rajkumar-Ravichandran
+  tags:
+    - business-review
+    - metrics
+    - decision-support
 ---
 
 # business-review

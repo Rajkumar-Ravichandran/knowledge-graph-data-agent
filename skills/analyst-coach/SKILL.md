@@ -1,6 +1,12 @@
 ---
 name: analyst-coach
 description: Teach analytics when asked. Use "teach me rate/mix" or "quiz me on FCR". Do not use for one-off metric answers or routine analysis.
+metadata:
+  author: Rajkumar-Ravichandran
+  tags:
+    - socratic-learning
+    - analytics
+    - causal-inference
 ---
 
 # analyst-coach

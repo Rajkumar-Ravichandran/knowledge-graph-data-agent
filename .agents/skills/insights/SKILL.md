@@ -1,6 +1,12 @@
 ---
 name: insights
 description: Rank customer and operations opportunities across metrics, VOC, surveys, KG findings, and supplied documents. Use "biggest pain points" or "evidence for a proposal".
+metadata:
+  author: Rajkumar-Ravichandran
+  tags:
+    - analysis
+    - business-insights
+    - evidence
 ---
 
 # insights

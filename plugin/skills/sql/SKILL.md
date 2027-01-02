@@ -1,6 +1,12 @@
 ---
 name: sql
 description: Run read-only, contract-checked warehouse SQL after kg-resolver creates kg_resolution.md. Use "query the contacts table" or "break down by channel".
+metadata:
+  author: Rajkumar-Ravichandran
+  tags:
+    - sql
+    - warehouse
+    - data-analysis
 ---
 
 # sql

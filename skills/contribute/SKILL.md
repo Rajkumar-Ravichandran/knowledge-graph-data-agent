@@ -1,6 +1,12 @@
 ---
 name: contribute
 description: Stage knowledge-graph updates for human review. Use "add this to the KG" or "log this data issue" for new terms, corrections, caveats, incidents, or SQL patterns.
+metadata:
+  author: Rajkumar-Ravichandran
+  tags:
+    - knowledge-graph
+    - contribution
+    - review
 ---
 
 # contribute

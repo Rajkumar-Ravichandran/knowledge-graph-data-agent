@@ -1,6 +1,12 @@
 ---
 name: rca
 description: Explain a metric move with rate/mix decomposition and significance checks before the narrative. Use "why did FCR change" or "what drove the drop".
+metadata:
+  author: Rajkumar-Ravichandran
+  tags:
+    - root-cause-analysis
+    - operations
+    - metrics
 ---
 
 # rca

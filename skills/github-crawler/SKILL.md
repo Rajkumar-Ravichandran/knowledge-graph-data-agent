@@ -1,6 +1,12 @@
 ---
 name: github-crawler
 description: Import repository tables and SQL patterns as staged KG drafts. Use "crawl this repo" or "document upstream tables". Config and docs are recorded only. Human promotion is required.
+metadata:
+  author: Rajkumar-Ravichandran
+  tags:
+    - github
+    - repository-research
+    - source-control
 ---
 
 # github-crawler

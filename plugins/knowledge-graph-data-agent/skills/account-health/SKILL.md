@@ -1,6 +1,12 @@
 ---
 name: account-health
 description: Route portfolio health questions about named accounts, account managers, risk, tiers, or regions. Use "my portfolio" or "at-risk customers". Applies account-health routing.
+metadata:
+  author: Rajkumar-Ravichandran
+  tags:
+    - account-health
+    - monitoring
+    - data-quality
 ---
 
 # account-health
