@@ -57,6 +57,19 @@ def _skills(source: Path) -> list[Path]:
             raise ValueError(f"{manifest} name must be a valid skill name matching its directory")
         if not isinstance(description, str) or not description.strip() or len(description) > 1024:
             raise ValueError(f"{manifest} description must contain 1–1024 characters")
+        skill_metadata = metadata.get("metadata")
+        if not isinstance(skill_metadata, dict):
+            raise ValueError(f"{manifest} metadata must be a YAML object")
+        if skill_metadata.get("author") != "Rajkumar-Ravichandran":
+            raise ValueError(f"{manifest} metadata.author must identify the skill author")
+        tags = skill_metadata.get("tags")
+        if (
+            not isinstance(tags, list)
+            or not 1 <= len(tags) <= 5
+            or any(not isinstance(tag, str) or not NAME_PATTERN.fullmatch(tag) for tag in tags)
+            or len(tags) != len(set(tags))
+        ):
+            raise ValueError(f"{manifest} metadata.tags must contain 1–5 unique slug values")
     return skills
 
 

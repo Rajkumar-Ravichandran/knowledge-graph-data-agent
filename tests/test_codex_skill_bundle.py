@@ -105,3 +105,40 @@ def test_build_rejects_symlinked_source_directory(tmp_path):
 
     with pytest.raises(ValueError, match="skills source directory cannot be a symlink"):
         builder.build(linked_source, tmp_path / "out")
+
+
+@pytest.mark.parametrize(
+    "metadata, message",
+    [
+        ("", "metadata must be a YAML object"),
+        ("metadata: []", "metadata must be a YAML object"),
+        (
+            "metadata:\n  author: someone-else\n  tags: [analytics]",
+            "metadata.author must identify the skill author",
+        ),
+        (
+            "metadata:\n  author: Rajkumar-Ravichandran\n  tags: []",
+            "metadata.tags must contain 1–5 unique slug values",
+        ),
+        (
+            "metadata:\n  author: Rajkumar-Ravichandran\n  tags: [analytics, analytics]",
+            "metadata.tags must contain 1–5 unique slug values",
+        ),
+        (
+            "metadata:\n  author: Rajkumar-Ravichandran\n  tags: [bad tag]",
+            "metadata.tags must contain 1–5 unique slug values",
+        ),
+    ],
+)
+def test_build_rejects_invalid_skill_discovery_metadata(tmp_path, metadata, message):
+    source = tmp_path / "source"
+    skill = source / "sample-skill"
+    skill.mkdir(parents=True)
+    (skill / "SKILL.md").write_text(
+        "---\nname: sample-skill\ndescription: A sample skill for metadata validation.\n"
+        f"{metadata}\n---\n# Sample\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match=message):
+        builder.build(source, tmp_path / "out")
