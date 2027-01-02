@@ -249,12 +249,14 @@ class BigQueryBackend:
             or self.maximum_bytes_billed < 1
         ):
             raise BackendNotConfigured("bigquery.maximum_bytes_billed must be a positive integer.")
-        if (
-            isinstance(self.timeout_s, bool)
-            or not isinstance(self.timeout_s, (int, float))
-            or not math.isfinite(self.timeout_s)
-            or self.timeout_s <= 0
-        ):
+        timeout_is_finite = False
+        if isinstance(self.timeout_s, bool) or not isinstance(self.timeout_s, (int, float)):
+            raise BackendNotConfigured("bigquery.timeout_s must be a positive number.")
+        try:
+            timeout_is_finite = math.isfinite(float(self.timeout_s))
+        except OverflowError:
+            pass
+        if not timeout_is_finite or self.timeout_s <= 0:
             raise BackendNotConfigured("bigquery.timeout_s must be a positive number.")
 
         try:

@@ -27,6 +27,17 @@ def test_checked_in_codex_bundle_matches_all_source_skills():
     builder.check(REPO / "skills", REPO / ".agents" / "skills")
 
 
+def test_resolver_description_shows_its_trigger_before_menu_truncation():
+    skill = (REPO / "skills" / "kg-resolver" / "SKILL.md").read_text(encoding="utf-8")
+    description = next(
+        line.removeprefix("description:").strip()
+        for line in skill.splitlines()
+        if line.startswith("description:")
+    )
+    assert "Use before every warehouse data question" in description[:57]
+    assert "Do not use for non-warehouse tasks" in description
+
+
 def test_build_is_repeatable_and_preserves_unmanaged_skills(tmp_path):
     out = tmp_path / "skills"
     custom = out / "personal-helper"

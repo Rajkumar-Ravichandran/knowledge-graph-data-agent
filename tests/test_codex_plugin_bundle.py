@@ -62,7 +62,15 @@ def test_bundle_has_codex_manifest_and_complete_shared_skills(bundle):
         "cwd": ".",
     }
     assert plugin["mcpServers"] == "./.mcp.json"
-    assert plugin["requires_local_executor"] is True
+    assert "requires_local_executor" not in plugin
+    assert plugin["interface"]["capabilities"] == [
+        "Resolve warehouse metrics and tables",
+        "Check SQL against knowledge graph contracts",
+        "Investigate metric changes with evidence",
+    ]
+    for icon_field in ("composerIcon", "logo"):
+        icon_path = plugin["interface"][icon_field].removeprefix("./")
+        assert (output / icon_path).is_file()
     assert not (output / ".claude-plugin" / "plugin.json").exists()
     for source in (REPO / "skills").glob("*/SKILL.md"):
         target = output / "skills" / source.parent.name / "SKILL.md"
