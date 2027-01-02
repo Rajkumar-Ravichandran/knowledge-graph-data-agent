@@ -53,7 +53,7 @@
       "source": "config/palette.yaml"
     },
     "config/warehouse.yaml": {
-      "sha256": "035382e624946b8ded26e42823bcd1205cfa8d4b1ca100bd97de17e711997368",
+      "sha256": "6f124edd23856fdde33a96f6c283379c3143e11d922f19aabe82fae5e74f3ff7",
       "source": "config/warehouse.yaml"
     },
     "eval/README.md": {
@@ -1129,7 +1129,7 @@
       "source": "src/spa/sql/__init__.py"
     },
     "lib/spa/sql/backends.py": {
-      "sha256": "42c4b24d6b3f6702dbfda76312ce078709a6321c1202b5df13ef719b60e22008",
+      "sha256": "4e31a17df5337d21a4ac42671ac663c5d3503784938e3dc88a4423fd458a9873",
       "source": "src/spa/sql/backends.py"
     },
     "lib/spa/sql/builder.py": {

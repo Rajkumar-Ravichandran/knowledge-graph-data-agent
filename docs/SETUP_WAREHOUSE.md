@@ -46,7 +46,7 @@ snowflake:
   role: ${SNOWFLAKE_ROLE}       # optional
   timeout_s: 60
   login_timeout_s: 20
-  network_timeout_s: 20
+  request_timeout_s: 20
 
 bigquery:
   project: ${BIGQUERY_PROJECT}
@@ -167,7 +167,7 @@ export SNOWFLAKE_SCHEMA='<schema>'
 export SNOWFLAKE_ROLE='<read-only-role>'
 ```
 
-The adapter applies login, network, and query timeouts. It fetches in batches and enforces the
+The adapter applies login, request, and query timeouts. It fetches in batches and enforces the
 shared 100,000-row and 32 MiB estimated DataFrame-size limits. It does not enable result caching
 because it has no reliable snapshot identity. `spa doctor` checks settings and driver presence
 without connecting. Use a real query through `spa sql` to verify an account. Local tests use a

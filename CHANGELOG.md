@@ -1,5 +1,9 @@
 # Changelog
 
+## 2027-01-02
+
+- Use Snowflake Connector's current `request_timeout` option instead of deprecated `network_timeout`. Keep support for existing `network_timeout_s` config values.
+
 ## 2027-01-01
 
 - Add an optional Snowflake adapter with environment-backed settings, configured timeouts, bounded result batches, safe error messages, doctor checks, tests, and install guidance. Lock `snowflake-connector-python` 5.4.0 as an optional extra.

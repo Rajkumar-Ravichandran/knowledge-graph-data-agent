@@ -95,7 +95,7 @@ def configured_backend(**overrides):
 def test_snowflake_executes_with_timeouts_and_returns_bounded_frame(monkeypatch):
     cursor, connection, calls = install_fake_snowflake(monkeypatch, rows=[(7, "ok"), (8, "fine")])
 
-    frame = configured_backend(timeout_s=9, login_timeout_s=4, network_timeout_s=6).query(
+    frame = configured_backend(timeout_s=9, login_timeout_s=4, request_timeout_s=6).query(
         "SELECT id, label FROM facts"
     )
 
@@ -109,7 +109,7 @@ def test_snowflake_executes_with_timeouts_and_returns_bounded_frame(monkeypatch)
             "database": "analytics",
             "schema": "public",
             "login_timeout": 4,
-            "network_timeout": 6,
+            "request_timeout": 6,
             "query_timeout": 9,
             "autocommit": False,
             "role": "reader",
@@ -210,11 +210,37 @@ def test_snowflake_backend_is_selected_and_reports_its_dialect(monkeypatch):
                 "database": "analytics",
                 "schema": "public",
                 "timeout_s": 45,
+                "request_timeout_s": 11,
             },
         }
     )
     assert isinstance(backend, backends.SnowflakeBackend)
     assert backend.timeout_s == 45
+    assert backend.request_timeout_s == 11
     assert (
         backends.configured_dialect(config={"backend": "snowflake", "snowflake": {}}) == "snowflake"
     )
+
+
+def test_snowflake_keeps_legacy_network_timeout_config(monkeypatch):
+    monkeypatch.delenv("SPA_BACKEND", raising=False)
+    _cursor, _connection, calls = install_fake_snowflake(monkeypatch)
+    backend = backends.get_backend(
+        config={
+            "backend": "snowflake",
+            "snowflake": {
+                "account": "acct",
+                "user": "analyst",
+                "password": "fixture",
+                "warehouse": "reporting",
+                "database": "analytics",
+                "schema": "public",
+                "network_timeout_s": 7,
+            },
+        }
+    )
+
+    backend.query("SELECT 1")
+
+    assert calls[0]["request_timeout"] == 7
+    assert "network_timeout" not in calls[0]
