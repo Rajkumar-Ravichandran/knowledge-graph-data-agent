@@ -2,6 +2,7 @@
 
 ## 2027-01-02
 
+- Follow Git-detected renames in committed knowledge-graph node history, including `--as-of` lookups. State that copied nodes and renames Git cannot identify are not joined.
 - Remove native SkillEvaluator free-text failure details from portable public summaries. Keep structured finding IDs and severity.
 - Improve `kg-resolver` skill discovery and onboarding: state its trigger early, and document prerequisites, troubleshooting, and scope limits. Add capability and icon metadata to the Codex plugin, then rebuild all bundles so they include current sources.
 - Reject non-finite, negative, boolean, and oversized cache TTL and BigQuery timeout values with clear configuration errors.

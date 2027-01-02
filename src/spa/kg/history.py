@@ -15,6 +15,7 @@ from spa.paths import REPO_ROOT
 
 _SOURCE_SECTION = re.compile(r"(?ms)^## Source\s*\n(.*?)(?=^## |\Z)")
 _SOURCE_ID = re.compile(r"\bsrc-[a-z0-9][a-z0-9_-]*\b")
+_COMMIT_ID = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -62,6 +63,64 @@ def _safe_subject(subject: str) -> str:
     return "".join(character for character in subject if character.isprintable())[:240]
 
 
+def _path_history(
+    repo: Path,
+    relative_path: str,
+    *,
+    max_count: int | None,
+) -> list[tuple[str, str, str, str]]:
+    """Return commit metadata with the path used at each point in Git-detected history."""
+    args = [
+        "log",
+        "--follow",
+        "--find-renames",
+        "--name-status",
+        "-z",
+        "--format=%H%x00%cI%x00%s%x00",
+    ]
+    if max_count is not None:
+        args.append(f"--max-count={max_count}")
+    args.extend(("--", relative_path))
+    tokens = _git(repo, *args).split("\x00")
+    current_path = relative_path
+    records: list[tuple[str, str, str, str]] = []
+    index = 0
+    while index < len(tokens):
+        if not tokens[index]:
+            index += 1
+            continue
+        if index + 3 >= len(tokens):
+            raise SpaError("cannot interpret committed KG path history")
+        commit, committed_at, subject = tokens[index : index + 3]
+        if not _COMMIT_ID.fullmatch(commit):
+            raise SpaError("cannot interpret committed KG path history")
+        index += 3
+        if not tokens[index]:
+            index += 1
+        if index >= len(tokens):
+            raise SpaError("cannot interpret committed KG path history")
+        status = tokens[index].lstrip("\r\n")
+        index += 1
+        if status.startswith(("R", "C")):
+            if index + 1 >= len(tokens):
+                raise SpaError("cannot interpret committed KG rename history")
+            old_path, new_path = tokens[index : index + 2]
+            index += 2
+            if new_path != current_path:
+                raise SpaError("committed KG rename history does not match the current path")
+            record_path = current_path
+            current_path = old_path
+        else:
+            if index >= len(tokens):
+                raise SpaError("cannot interpret committed KG path history")
+            record_path = tokens[index]
+            index += 1
+            if record_path != current_path:
+                raise SpaError("committed KG path history does not match the tracked path")
+        records.append((commit, committed_at, subject, record_path))
+    return records
+
+
 def node_history(
     node_path: Path,
     *,
@@ -73,7 +132,8 @@ def node_history(
 
     The command reads Git objects only. It does not expose historical node bodies or
     change the worktree. Commit dates are repository metadata, not proof of when a fact
-    became true. Renames are not followed; history is scoped to the current node path.
+    became true. Git-detected renames are followed. Copies and renames that Git cannot
+    identify are not treated as continuous node history.
     """
     if not 1 <= limit <= 100:
         raise SpaError("history limit must be from 1 to 100")
@@ -88,21 +148,10 @@ def node_history(
     if not relative_path.startswith("knowledge_graph/"):
         raise SpaError("KG node path is not inside the repository knowledge_graph directory")
 
-    # NUL separates fields so punctuation in commit subjects does not change the record.
-    output = _git(
-        resolved_repo,
-        "log",
-        "--format=%H%x00%cI%x00%s",
-        f"--max-count={limit + 1}",
-        "--",
-        relative_path,
-    )
     entries: list[dict[str, Any]] = []
-    for row in output.split("\n"):
-        parts = row.split("\x00", 2)
-        if len(parts) != 3:
-            continue
-        commit, committed_at, subject = parts
+    for commit, committed_at, subject, version_path in _path_history(
+        resolved_repo, relative_path, max_count=limit + 1
+    ):
         try:
             committed = datetime.fromisoformat(committed_at)
         except ValueError:
@@ -112,7 +161,7 @@ def node_history(
                 "commit": commit,
                 "committed_at": committed_at,
                 "subject": _safe_subject(subject),
-                **(_version(resolved_repo, commit, relative_path) or {}),
+                **(_version(resolved_repo, commit, version_path) or {}),
                 "_committed": committed,
             }
         )
@@ -121,19 +170,20 @@ def node_history(
     has_more = len(entries) > limit
     entries = entries[:limit]
     if as_of is not None:
-        snapshot_output = _git(
-            resolved_repo,
-            "log",
-            "--format=%H%x00%cI%x00%s",
-            "--max-count=1",
-            f"--before={as_of.isoformat()}T23:59:59+00:00",
-            "--",
-            relative_path,
-        )
-        snapshot_parts = snapshot_output.rstrip("\n").split("\x00", 2)
         selected = None
-        if len(snapshot_parts) == 3:
-            commit, committed_at, subject = snapshot_parts
+        as_of_end = datetime.fromisoformat(f"{as_of.isoformat()}T23:59:59+00:00")
+        snapshots = []
+        for record in _path_history(resolved_repo, relative_path, max_count=None):
+            try:
+                committed = datetime.fromisoformat(record[1])
+            except ValueError:
+                continue
+            if committed <= as_of_end:
+                snapshots.append((committed, record))
+        if snapshots:
+            _, (commit, committed_at, subject, version_path) = max(
+                snapshots, key=lambda item: item[0]
+            )
             try:
                 committed = datetime.fromisoformat(committed_at)
             except ValueError:
@@ -143,7 +193,7 @@ def node_history(
                     "commit": commit,
                     "committed_at": committed_at,
                     "subject": _safe_subject(subject),
-                    **(_version(resolved_repo, commit, relative_path) or {}),
+                    **(_version(resolved_repo, commit, version_path) or {}),
                     "_committed": committed,
                 }
         clean_entries = [
@@ -160,8 +210,8 @@ def node_history(
             "snapshot": clean_selected,
             "history": clean_entries,
             "history_truncated": has_more,
-            "date_semantics": "latest commit to this path with committer date on or before the requested UTC date",
-            "limitation": "Git commit dates do not prove when a business fact became true; path renames are not followed.",
+            "date_semantics": "latest commit to this node path, including Git-detected renames, with committer date on or before the requested UTC date",
+            "limitation": "Git commit dates do not prove when a business fact became true. Git may not detect heavily rewritten renames; copies are not followed.",
         }
 
     clean_entries = [
@@ -171,5 +221,5 @@ def node_history(
         "node_path": relative_path,
         "history": clean_entries,
         "history_truncated": has_more,
-        "limitation": "Git commit dates do not prove when a business fact became true; path renames are not followed.",
+        "limitation": "Git commit dates do not prove when a business fact became true. Git may not detect heavily rewritten renames; copies are not followed.",
     }
