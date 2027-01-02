@@ -64,6 +64,10 @@ LightGBM model files from untrusted sources or request SHAP contributions for th
 The upstream parser fix is still in review. Recheck the advisory before using this optional
 extra with externally supplied models.
 
+`spa doctor` checks the installed LightGBM version. It warns for versions in the known affected
+range and does not treat a version string outside that range as proof that the parser fix is
+present. The check does not make a network request.
+
 References: [GitHub advisory GHSA-fhjh-xqqj-cjf5](https://github.com/advisories/GHSA-fhjh-xqqj-cjf5),
 [LightGBM issue #7357](https://github.com/lightgbm-org/LightGBM/issues/7357), and the
 [upstream model-parser work](https://github.com/lightgbm-org/LightGBM/pull/7583).

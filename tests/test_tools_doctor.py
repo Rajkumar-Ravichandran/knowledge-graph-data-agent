@@ -30,6 +30,40 @@ def test_optional_extras_warn_with_pip_names(monkeypatch):
     assert "google-api-python-client" in checks["extra: google"].fix
 
 
+def test_lightgbm_advisory_is_clear_when_not_installed(monkeypatch):
+    def missing(_name):
+        raise doctor.importlib.metadata.PackageNotFoundError("lightgbm")
+
+    monkeypatch.setattr(doctor.importlib.metadata, "version", missing)
+    check = doctor.check_lightgbm_advisory()
+    assert check.status == "ok"
+    assert check.detail == "LightGBM is not installed"
+
+
+@pytest.mark.parametrize("version", ["4.6.0", "4.7.0"])
+def test_lightgbm_advisory_warns_for_affected_versions(monkeypatch, version):
+    monkeypatch.setattr(doctor.importlib.metadata, "version", lambda _name: version)
+    check = doctor.check_lightgbm_advisory()
+    assert check.status == "warn"
+    assert "CVE-2026-92786" in check.detail
+    assert "untrusted LightGBM text models" in check.fix
+
+
+@pytest.mark.parametrize("version", ["4.8.0rc1", "unknown"])
+def test_lightgbm_advisory_does_not_guess_on_unreleased_or_unknown_versions(monkeypatch, version):
+    monkeypatch.setattr(doctor.importlib.metadata, "version", lambda _name: version)
+    check = doctor.check_lightgbm_advisory()
+    assert check.status == "warn"
+    assert "cannot confirm advisory status" in check.detail
+
+
+def test_lightgbm_advisory_does_not_call_newer_versions_fixed(monkeypatch):
+    monkeypatch.setattr(doctor.importlib.metadata, "version", lambda _name: "4.8.0")
+    check = doctor.check_lightgbm_advisory()
+    assert check.status == "warn"
+    assert "does not confirm" in check.detail
+
+
 def test_optional_extras_match_pyproject(monkeypatch):
     import tomllib
 

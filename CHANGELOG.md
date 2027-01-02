@@ -2,6 +2,7 @@
 
 ## 2027-01-02
 
+- Make `spa doctor` warn when an installed LightGBM version is in the current high-severity affected range. Keep unknown and pre-release versions unverified; make no network requests.
 - Keep free-text SkillEvaluator failure reasons out of portable AutoFA cards. Preserve the structured finding pattern and use a fixed failure summary.
 - Make the successful SkillEvaluator report-mapping test self-contained. Fresh checkouts no longer skip it while waiting for a local generated report.
 - Follow Git-detected renames in committed knowledge-graph node history, including `--as-of` lookups. State that copied nodes and renames Git cannot identify are not joined.

@@ -11,9 +11,11 @@ workflow will not work). Exit code 1 if any check fails.
 from __future__ import annotations
 
 import argparse
+import importlib.metadata
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Callable
@@ -23,6 +25,8 @@ from pathlib import Path
 from spa.paths import KG_ROOT, REPO_ROOT, demo_db
 
 MIN_PYTHON = (3, 11)
+_LIGHTGBM_VERSION = re.compile(r"^(\d+)\.(\d+)\.(\d+)(.*)$")
+_LIGHTGBM_ADVISORY = "https://github.com/advisories/GHSA-fhjh-xqqj-cjf5"
 CORE_MODULES = ("duckdb", "pandas", "numpy", "yaml", "sqlglot")
 PIP_NAMES = {
     "googleapiclient": "google-api-python-client",
@@ -95,6 +99,41 @@ def check_optional() -> list[Check]:
         else:
             out.append(Check(f"extra: {group}", "ok", purpose))
     return out
+
+
+def check_lightgbm_advisory() -> Check:
+    """Warn when the optional causal extra exposes the known LightGBM issue."""
+    try:
+        version = importlib.metadata.version("lightgbm")
+    except importlib.metadata.PackageNotFoundError:
+        return Check("LightGBM advisory", "ok", "LightGBM is not installed")
+
+    match = _LIGHTGBM_VERSION.fullmatch(version)
+    if match is None or match.group(4):
+        return Check(
+            "LightGBM advisory",
+            "warn",
+            f"cannot confirm advisory status for LightGBM {version}",
+            f"check {_LIGHTGBM_ADVISORY} and the upstream release notes",
+        )
+
+    release = tuple(int(part) for part in match.groups()[:3])
+    if release <= (4, 7, 0):
+        return Check(
+            "LightGBM advisory",
+            "warn",
+            f"LightGBM {version} is in the affected range (<= 4.7.0; CVE-2026-92786)",
+            "do not load untrusted LightGBM text models or request SHAP contributions; "
+            f"check {_LIGHTGBM_ADVISORY} for a fixed release",
+        )
+
+    return Check(
+        "LightGBM advisory",
+        "warn",
+        f"LightGBM {version} is outside the listed affected range; this check does not "
+        "confirm that the upstream parser fix is present",
+        f"verify {_LIGHTGBM_ADVISORY} and the upstream release notes",
+    )
 
 
 def check_demo_db(path: Path | None = None, expected: list[str] | None = None) -> Check:
@@ -384,6 +423,7 @@ def run_checks(kg_root: Path | None = None, db: Path | None = None) -> list[Chec
     checks: list[Check] = [check_python(), check_core_deps()]
     steps: list[Callable[[], Check | list[Check]]] = [
         check_optional,
+        check_lightgbm_advisory,
         lambda: check_demo_db(db, _expected_tables()),
         check_backend,
         lambda: check_kg(kg_root),
