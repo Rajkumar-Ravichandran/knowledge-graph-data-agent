@@ -91,6 +91,12 @@ Year-over-year questions such as `FCR 2025 vs 2024` also resolve to separate ful
    writes, every number, direction and driver checked against what the queries returned.
 5. **Propose** what it learned as a staged draft that a person reviews (`spa kg review`).
 
+The optional local Ollama answer evaluator requires exact row and column references for numeric
+values taken from executed SQL results. It replaces each reference with the value from that field.
+An unsupported numeric value gets a fixed response and a failing evaluation check. Numbers copied
+unchanged from the question are allowed. This check does not verify the meaning of free-form prose
+or numbers written as words.
+
 ### Optional analyst coaching
 
 Users can ask the agent to teach an analytics topic, practice a workflow, or quiz them. The
