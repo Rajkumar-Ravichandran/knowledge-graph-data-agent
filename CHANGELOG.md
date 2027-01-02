@@ -2,6 +2,7 @@
 
 ## 2027-01-02
 
+- Remove native SkillEvaluator free-text failure details from portable public summaries. Keep structured finding IDs and severity.
 - Improve `kg-resolver` skill discovery and onboarding: state its trigger early, and document prerequisites, troubleshooting, and scope limits. Add capability and icon metadata to the Codex plugin, then rebuild all bundles so they include current sources.
 - Reject non-finite, negative, boolean, and oversized cache TTL and BigQuery timeout values with clear configuration errors.
 - Reject Codex skill bundles with missing or invalid author and searchable tag metadata. This applies the tested discovery contract at the packaging boundary, too.

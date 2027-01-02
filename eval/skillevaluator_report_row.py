@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 _SEVERITY_ORDER = ("critical", "high", "medium", "low", "info")
+_SAFE_FAILURE_REASON = "SkillEvaluator tier-1 gate did not pass"
 
 
 def _severity_from_result(result: Mapping[str, Any]) -> str | None:
@@ -26,26 +27,6 @@ def _severity_from_result(result: Mapping[str, Any]) -> str | None:
                 if isinstance(count, int) and count > 0:
                     return level
     return None
-
-
-def _failure_reason(result: Mapping[str, Any]) -> str:
-    legacy = result.get("legacy")
-    if isinstance(legacy, dict):
-        errors = legacy.get("errors")
-        if isinstance(errors, list) and errors:
-            first = errors[0]
-            if isinstance(first, str) and first.strip():
-                return first.strip()[:200]
-    summary = result.get("summary")
-    if isinstance(summary, dict):
-        for key in ("first_error", "headline", "status_message"):
-            value = summary.get(key)
-            if isinstance(value, str) and value.strip():
-                return value.strip()[:200]
-    validator = result.get("validator")
-    if isinstance(validator, str) and validator.strip():
-        return f"{validator.strip()} did not pass tier-1"
-    return "SkillEvaluator tier-1 gate did not pass"
 
 
 def _top_finding_id(report: Mapping[str, Any], severity: str | None) -> str | None:
@@ -86,7 +67,7 @@ def portable_row_from_native_report(skill_id: str, report: Mapping[str, Any]) ->
             blocking_failure = result
             break
     if blocking_failure is None:
-        row["failure_reason"] = report.get("overall_status") or "tier-1 failed"
+        row["failure_reason"] = _SAFE_FAILURE_REASON
         return row
     severity = _severity_from_result(blocking_failure)
     if severity in ("critical", "high", "medium", "low"):
@@ -94,7 +75,9 @@ def portable_row_from_native_report(skill_id: str, report: Mapping[str, Any]) ->
     finding_id = _top_finding_id(report, severity)
     if finding_id:
         row["finding_id"] = finding_id
-    row["failure_reason"] = _failure_reason(blocking_failure)
+    # Native report messages can include private paths, prompts, or credentials.
+    # Keep only structured finding IDs and severity in portable public evidence.
+    row["failure_reason"] = _SAFE_FAILURE_REASON
     return row
 
 
