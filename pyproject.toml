@@ -31,6 +31,8 @@ integrations = ["boto3>=1.34", "requests>=2.31", "opentelemetry-api>=1.24"]
 postgres = ["psycopg[binary]>=3.2"]
 # Optional BigQuery adapter. Queries use a configurable maximum bytes billed.
 bigquery = ["google-cloud-bigquery>=3.25"]
+# Optional Snowflake adapter with query and network timeouts.
+snowflake = ["snowflake-connector-python>=5.4,<6"]
 # Optional Google Drive/Docs helpers.
 google = [
     "google-auth>=2.29",

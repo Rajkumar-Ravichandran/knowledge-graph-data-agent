@@ -74,8 +74,9 @@ Every query the agent writes goes through one function, `spa.sql.executor.run_sq
    result limit. The byte estimate includes deep Python object sizes. Oversized results fail
    instead of being silently truncated. PostgreSQL also runs in a read-only transaction with a
    server-side statement timeout and cursor. BigQuery applies a maximum bytes-billed cap, query
-   timeout, and the same result limits. Databricks and Snowflake are stubs that say exactly what
-   to implement; settings come from `config/warehouse.yaml` with `${ENV}`
+   timeout, and the same result limits. Snowflake applies login, network, and query timeouts with
+   the same result limits; its configured role must have read-only privileges. Databricks remains
+   a stub. Settings come from `config/warehouse.yaml` with `${ENV}`
    placeholders, and `register_backend` plugs in your own adapter
    (see [SETUP_WAREHOUSE.md](SETUP_WAREHOUSE.md)). Transient connection errors are retried
    with backoff; SQL and contract errors never are.

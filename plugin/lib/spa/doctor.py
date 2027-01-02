@@ -126,7 +126,7 @@ def check_demo_db(path: Path | None = None, expected: list[str] | None = None) -
 
 def check_backend() -> Check:
     try:
-        from spa.sql.backends import BigQueryBackend, PostgresBackend, get_backend
+        from spa.sql.backends import BigQueryBackend, PostgresBackend, SnowflakeBackend, get_backend
     except ImportError:
         return Check("warehouse backend", "warn", "backends unavailable (ImportError)")
     try:
@@ -177,6 +177,31 @@ def check_backend() -> Check:
             "warehouse backend",
             "ok",
             "BigQuery is configured; doctor does not test credentials or network access",
+        )
+    if isinstance(backend, SnowflakeBackend):
+        missing = [
+            name
+            for name in ("account", "user", "password", "warehouse", "database", "schema")
+            if not getattr(backend, name).strip()
+        ]
+        if missing:
+            return Check(
+                "warehouse backend",
+                "fail",
+                f"Snowflake settings are missing: {', '.join(missing)}",
+                "set the matching SNOWFLAKE_* environment variables and select backend: snowflake",
+            )
+        if not _has("snowflake.connector"):
+            return Check(
+                "warehouse backend",
+                "warn",
+                "Snowflake driver is not installed",
+                "pip install -e '.[snowflake]'",
+            )
+        return Check(
+            "warehouse backend",
+            "ok",
+            "Snowflake is configured; doctor does not test credentials or network access",
         )
     missing = backend.missing_settings() if hasattr(backend, "missing_settings") else []
     if hasattr(backend, "missing_settings"):

@@ -40,6 +40,9 @@ mcp = [
 postgres = [
     "psycopg[binary]>=3.2",
 ]
+snowflake = [
+    "snowflake-connector-python>=5.4,<6",
+]
 stats = [
     "scipy>=1.11",
     "statsmodels>=0.14",

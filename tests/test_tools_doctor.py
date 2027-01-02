@@ -215,6 +215,51 @@ def test_bigquery_backend_doctor_reports_project_and_optional_driver(monkeypatch
     assert "does not test credentials or network access" in configured.detail
 
 
+def test_snowflake_backend_doctor_reports_missing_settings_and_driver(monkeypatch, tmp_path):
+    config = tmp_path / "warehouse.yaml"
+    config.write_text(
+        "backend: snowflake\nsnowflake:\n"
+        "  account: ${SNOWFLAKE_ACCOUNT}\n  user: ${SNOWFLAKE_USER}\n"
+        "  password: ${SNOWFLAKE_PASSWORD}\n  warehouse: ${SNOWFLAKE_WAREHOUSE}\n"
+        "  database: ${SNOWFLAKE_DATABASE}\n  schema: ${SNOWFLAKE_SCHEMA}\n"
+    )
+    monkeypatch.setenv("SPA_WAREHOUSE_CONFIG", str(config))
+    monkeypatch.delenv("SPA_BACKEND", raising=False)
+    for var in (
+        "SNOWFLAKE_ACCOUNT",
+        "SNOWFLAKE_USER",
+        "SNOWFLAKE_PASSWORD",
+        "SNOWFLAKE_WAREHOUSE",
+        "SNOWFLAKE_DATABASE",
+        "SNOWFLAKE_SCHEMA",
+    ):
+        monkeypatch.delenv(var, raising=False)
+
+    missing_settings = doctor.check_backend()
+    assert missing_settings.status == "fail"
+    assert "account" in missing_settings.detail
+    assert "password" in missing_settings.detail
+
+    for var in (
+        "SNOWFLAKE_ACCOUNT",
+        "SNOWFLAKE_USER",
+        "SNOWFLAKE_PASSWORD",
+        "SNOWFLAKE_WAREHOUSE",
+        "SNOWFLAKE_DATABASE",
+        "SNOWFLAKE_SCHEMA",
+    ):
+        monkeypatch.setenv(var, "synthetic")
+    monkeypatch.setattr(doctor, "_has", lambda module: module != "snowflake.connector")
+    missing_driver = doctor.check_backend()
+    assert missing_driver.status == "warn"
+    assert missing_driver.fix == "pip install -e '.[snowflake]'"
+
+    monkeypatch.setattr(doctor, "_has", lambda _module: True)
+    configured = doctor.check_backend()
+    assert configured.status == "ok"
+    assert "does not test credentials or network access" in configured.detail
+
+
 def test_denylist_terms_never_printed(monkeypatch, tmp_path):
     secret = tmp_path / "deny.txt"
     secret.write_text("supersecretterm\n")

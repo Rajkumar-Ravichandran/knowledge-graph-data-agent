@@ -1,4 +1,4 @@
-"""Warehouse backends. DuckDB and PostgreSQL are implemented; other adapters remain stubs.
+"""Warehouse backends. DuckDB, PostgreSQL, BigQuery, and Snowflake are implemented.
 
 A backend only executes SQL. Safety (the guard) and correctness (the contract) run before it,
 in `spa.sql.executor`, so a new backend inherits both for free.
@@ -13,6 +13,7 @@ import math
 import os
 import re
 import threading
+from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
@@ -331,6 +332,136 @@ class BigQueryBackend:
 
 
 @dataclass
+class SnowflakeBackend:
+    """Snowflake adapter with client timeouts and bounded pandas results."""
+
+    account: str = ""
+    user: str = ""
+    password: str = ""
+    warehouse: str = ""
+    database: str = ""
+    schema: str = ""
+    role: str = ""
+    timeout_s: int = 60
+    login_timeout_s: int = 20
+    network_timeout_s: int = 20
+    name: str = "snowflake"
+    dialect: str = "snowflake"
+
+    def query(self, sql: str) -> pd.DataFrame:
+        required = {
+            "account": self.account,
+            "user": self.user,
+            "password": self.password,
+            "warehouse": self.warehouse,
+            "database": self.database,
+            "schema": self.schema,
+        }
+        missing = [
+            name
+            for name, value in required.items()
+            if not isinstance(value, str) or not value.strip()
+        ]
+        if missing:
+            raise BackendNotConfigured(
+                "Snowflake is not configured. Set these environment-backed warehouse settings: "
+                + ", ".join(missing)
+                + "."
+            )
+        for name, value in (
+            ("timeout_s", self.timeout_s),
+            ("login_timeout_s", self.login_timeout_s),
+            ("network_timeout_s", self.network_timeout_s),
+        ):
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                raise BackendNotConfigured(f"snowflake.{name} must be a positive integer.")
+
+        try:
+            import snowflake.connector
+        except ImportError as exc:
+            raise BackendNotConfigured(
+                "Snowflake support is optional. Install it with `pip install -e '.[snowflake]'`."
+            ) from exc
+
+        connection = None
+        cursor = None
+        try:
+            options = {
+                "account": self.account.strip(),
+                "user": self.user.strip(),
+                "password": self.password,
+                "warehouse": self.warehouse.strip(),
+                "database": self.database.strip(),
+                "schema": self.schema.strip(),
+                "login_timeout": self.login_timeout_s,
+                "network_timeout": self.network_timeout_s,
+                "query_timeout": self.timeout_s,
+                "autocommit": False,
+            }
+            if isinstance(self.role, str) and self.role.strip():
+                options["role"] = self.role.strip()
+            connection = snowflake.connector.connect(**options)
+            cursor = connection.cursor()
+            cursor.execute(sql, timeout=self.timeout_s)
+            description = cursor.description or ()
+            columns = [
+                column.name if hasattr(column, "name") else column[0] for column in description
+            ]
+            chunks: list[pd.DataFrame] = []
+            row_count = 0
+            result_bytes = 0
+            while True:
+                rows = cursor.fetchmany(1_000)
+                if not rows:
+                    break
+                frame = pd.DataFrame.from_records(rows, columns=columns)
+                row_count, result_bytes = self._check_chunk(frame, row_count, result_bytes)
+                chunks.append(frame)
+            if not chunks:
+                return pd.DataFrame(columns=columns)
+            result = pd.concat(chunks, ignore_index=True) if len(chunks) > 1 else chunks[0]
+            if result_size_bytes(result) > MAX_RESULT_BYTES:
+                raise QueryResultTooLarge(
+                    f"Query result exceeds the {MAX_RESULT_BYTES:,}-byte limit. "
+                    "Filter or aggregate the query, or shorten large text columns."
+                )
+            return result
+        except snowflake.connector.errors.Error as exc:
+            if getattr(exc, "errno", None) == 604:
+                raise QueryTimeout(f"Snowflake query exceeded {self.timeout_s}s.") from exc
+            if isinstance(exc, snowflake.connector.errors.OperationalError):
+                raise ConnectionError(
+                    "Snowflake connection failed. Check account, network, and authentication settings."
+                ) from exc
+            raise BackendNotConfigured(
+                "Snowflake rejected the query or connection settings; check the configured role and SQL."
+            ) from exc
+        finally:
+            if cursor is not None:
+                with suppress(Exception):
+                    cursor.close()
+            if connection is not None:
+                with suppress(Exception):
+                    connection.close()
+
+    @staticmethod
+    def _check_chunk(frame: pd.DataFrame, row_count: int, result_bytes: int) -> tuple[int, int]:
+        row_count += len(frame)
+        if row_count > MAX_RESULT_ROWS:
+            raise QueryResultTooLarge(
+                f"Query result exceeds the {MAX_RESULT_ROWS:,}-row limit. "
+                "Filter or aggregate the query before retrying."
+            )
+        result_bytes += result_size_bytes(frame)
+        if result_bytes > MAX_RESULT_BYTES:
+            raise QueryResultTooLarge(
+                f"Query result exceeds the {MAX_RESULT_BYTES:,}-byte limit. "
+                "Filter or aggregate the query, or shorten large text columns."
+            )
+        return row_count, result_bytes
+
+
+@dataclass
 class StubBackend:
     """Placeholder for a real warehouse. Raises with what is missing and what to implement."""
 
@@ -354,9 +485,8 @@ class StubBackend:
 
 _STUBS = {
     "databricks": ("databricks", "databricks-sql-connector"),
-    "snowflake": ("snowflake", "snowflake-connector-python"),
 }
-BACKENDS = ("duckdb", "postgres", "bigquery", *_STUBS)
+BACKENDS = ("duckdb", "postgres", "bigquery", "snowflake", *_STUBS)
 _REGISTERED: dict[str, Any] = {}
 
 
@@ -385,6 +515,8 @@ def configured_dialect(name: str | None = None, config: dict[str, Any] | None = 
         dialect = "postgres"
     elif name == "bigquery":
         dialect = "bigquery"
+    elif name == "snowflake":
+        dialect = "snowflake"
     elif name in _STUBS:
         dialect = _STUBS[name][0]
     else:
@@ -431,6 +563,19 @@ def get_backend(name: str | None = None, config: dict[str, Any] | None = None) -
             dataset=str(settings.get("dataset") or ""),
             maximum_bytes_billed=settings.get("maximum_bytes_billed", 1_000_000_000),
             timeout_s=settings.get("timeout_s", 60),
+        )
+    if name == "snowflake":
+        return SnowflakeBackend(
+            account=str(settings.get("account") or ""),
+            user=str(settings.get("user") or ""),
+            password=str(settings.get("password") or ""),
+            warehouse=str(settings.get("warehouse") or ""),
+            database=str(settings.get("database") or ""),
+            schema=str(settings.get("schema") or ""),
+            role=str(settings.get("role") or ""),
+            timeout_s=settings.get("timeout_s", 60),
+            login_timeout_s=settings.get("login_timeout_s", 20),
+            network_timeout_s=settings.get("network_timeout_s", 20),
         )
     if name in _STUBS:
         dialect, client = _STUBS[name]
