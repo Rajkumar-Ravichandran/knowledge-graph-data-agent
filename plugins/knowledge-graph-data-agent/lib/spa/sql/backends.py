@@ -344,7 +344,8 @@ class SnowflakeBackend:
     role: str = ""
     timeout_s: int = 60
     login_timeout_s: int = 20
-    network_timeout_s: int = 20
+    request_timeout_s: int = 20
+    network_timeout_s: int | None = None  # Backward-compatible alias for request_timeout_s.
     name: str = "snowflake"
     dialect: str = "snowflake"
 
@@ -368,10 +369,13 @@ class SnowflakeBackend:
                 + ", ".join(missing)
                 + "."
             )
+        request_timeout = (
+            self.request_timeout_s if self.network_timeout_s is None else self.network_timeout_s
+        )
         for name, value in (
             ("timeout_s", self.timeout_s),
             ("login_timeout_s", self.login_timeout_s),
-            ("network_timeout_s", self.network_timeout_s),
+            ("request_timeout_s", request_timeout),
         ):
             if isinstance(value, bool) or not isinstance(value, int) or value < 1:
                 raise BackendNotConfigured(f"snowflake.{name} must be a positive integer.")
@@ -394,7 +398,7 @@ class SnowflakeBackend:
                 "database": self.database.strip(),
                 "schema": self.schema.strip(),
                 "login_timeout": self.login_timeout_s,
-                "network_timeout": self.network_timeout_s,
+                "request_timeout": request_timeout,
                 "query_timeout": self.timeout_s,
                 "autocommit": False,
             }
@@ -575,7 +579,9 @@ def get_backend(name: str | None = None, config: dict[str, Any] | None = None) -
             role=str(settings.get("role") or ""),
             timeout_s=settings.get("timeout_s", 60),
             login_timeout_s=settings.get("login_timeout_s", 20),
-            network_timeout_s=settings.get("network_timeout_s", 20),
+            request_timeout_s=settings.get(
+                "request_timeout_s", settings.get("network_timeout_s", 20)
+            ),
         )
     if name in _STUBS:
         dialect, client = _STUBS[name]

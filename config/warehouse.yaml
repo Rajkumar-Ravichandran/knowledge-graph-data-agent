@@ -23,7 +23,7 @@ snowflake:
   role: ${SNOWFLAKE_ROLE}
   timeout_s: 60
   login_timeout_s: 20
-  network_timeout_s: 20
+  request_timeout_s: 20
 
 bigquery:
   project: ${BIGQUERY_PROJECT}
